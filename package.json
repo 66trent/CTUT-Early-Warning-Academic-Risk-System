@@ -114,6 +114,10 @@
   "overrides": {
     "query-string": {
       "decode-uri-component": "0.5.1"
-    }
+    },
+    "exceljs": {
+      "unzipper": "0.12.5"
+    },
+    "cross-spawn": "^7.1.2"
   }
 }
