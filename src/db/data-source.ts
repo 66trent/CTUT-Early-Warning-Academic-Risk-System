@@ -48,6 +48,7 @@ import { Phase10bMoodleSync1794090492630 } from './migrations/1794090492630-Phas
 import { Phase10bExtendedDue1794091272457 } from './migrations/1794091272457-Phase10bExtendedDue';
 import { Phase10cMoodleAuto1794093584029 } from './migrations/1794093584029-Phase10cMoodleAuto';
 import { Phase10cUpdateNotifications1794112792767 } from './migrations/1794112792767-Phase10cUpdateNotifications';
+import { Phase12StudentEmail1797353996614 } from './migrations/1797353996614-Phase12StudentEmail';
 
 // Entity và migration: import trực tiếp từng class — KHÔNG dùng glob (docs/rules/01).
 export const ENTITIES = [
@@ -98,6 +99,7 @@ const MIGRATIONS = [
   Phase10bExtendedDue1794091272457,
   Phase10cMoodleAuto1794093584029,
   Phase10cUpdateNotifications1794112792767,
+  Phase12StudentEmail1797353996614,
 ];
 
 const POOL_MAX = { web: 20, worker: 10 } as const;

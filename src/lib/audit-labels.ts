@@ -38,6 +38,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   ALERT_STATUS_CHANGED: 'Đổi trạng thái cảnh báo',
   ALERTS_REASSIGNED: 'Chuyển cảnh báo sang Cố vấn học tập khác',
   INTERVENTION_RECORDED: 'Ghi can thiệp',
+  ALERT_STUDENT_EMAILED: 'Gửi email cho sinh viên',
   STUDENT_PROFILE_VIEWED: 'Xem hồ sơ sinh viên',
   ALERT_EXPORT: 'Xuất danh sách cảnh báo',
   MOODLE_LINK_UPDATED: 'Đổi liên kết khóa học Moodle',

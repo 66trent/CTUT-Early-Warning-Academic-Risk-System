@@ -41,7 +41,7 @@ export const ADVISOR_TRANSITIONS: Record<AlertStatus, readonly AlertStatus[]> = 
 const NEEDS_REASON: readonly AlertStatus[] = [AlertStatus.DISMISSED, AlertStatus.INVALIDATED];
 const CLOSING: readonly AlertStatus[] = [AlertStatus.RESOLVED, AlertStatus.DISMISSED];
 
-async function lockAlert(em: EntityManager, alertId: string): Promise<Alert> {
+export async function lockAlert(em: EntityManager, alertId: string): Promise<Alert> {
   const alert = await em.findOne(Alert, {
     where: { alertId },
     lock: { mode: 'pessimistic_write' },
@@ -60,33 +60,46 @@ export async function changeAlertStatus(
   const ds = await getDataSource();
   await ds.transaction(async (em) => {
     const alert = await lockAlert(em, alertId);
-    if (!ADVISOR_TRANSITIONS[alert.status].includes(to)) {
-      throw new AppError(
-        'INVALID_TRANSITION',
-        'Không chuyển được sang trạng thái này từ trạng thái hiện tại.',
-      );
-    }
-    const note = reason?.trim() || null;
-    if (NEEDS_REASON.includes(to) && !note) {
-      throw new AppError('REASON_REQUIRED', 'Hãy ghi lý do.');
-    }
-    if (to === AlertStatus.RESOLVED && !(await em.existsBy(Intervention, { alertId }))) {
-      throw new AppError(
-        'INTERVENTION_REQUIRED',
-        'Hãy ghi ít nhất 1 lần can thiệp trước khi đánh dấu đã xử lý.',
-      );
-    }
-    await em.update(
-      Alert,
-      { alertId },
-      {
-        status: to,
-        closedAt: CLOSING.includes(to) || to === AlertStatus.INVALIDATED ? new Date() : null,
-        closedReason: NEEDS_REASON.includes(to) ? note : null,
-      },
-    );
-    await recordAlertTransition(em, { alertId, from: alert.status, to, actorId, reason: note });
+    await applyAlertTransition(em, alert, to, actorId, reason);
   });
+}
+
+/** Chuyển trạng thái cảnh báo ĐÃ KHÓA trong transaction `em` của thao tác gọi; trả trạng thái mới. */
+export async function applyAlertTransition(
+  em: EntityManager,
+  alert: Alert,
+  to: AlertStatus,
+  actorId: string,
+  reason: string | null,
+): Promise<AlertStatus> {
+  const { alertId } = alert;
+  if (!ADVISOR_TRANSITIONS[alert.status].includes(to)) {
+    throw new AppError(
+      'INVALID_TRANSITION',
+      'Không chuyển được sang trạng thái này từ trạng thái hiện tại.',
+    );
+  }
+  const note = reason?.trim() || null;
+  if (NEEDS_REASON.includes(to) && !note) {
+    throw new AppError('REASON_REQUIRED', 'Hãy ghi lý do.');
+  }
+  if (to === AlertStatus.RESOLVED && !(await em.existsBy(Intervention, { alertId }))) {
+    throw new AppError(
+      'INTERVENTION_REQUIRED',
+      'Hãy ghi ít nhất 1 lần can thiệp trước khi đánh dấu đã xử lý.',
+    );
+  }
+  await em.update(
+    Alert,
+    { alertId },
+    {
+      status: to,
+      closedAt: CLOSING.includes(to) || to === AlertStatus.INVALIDATED ? new Date() : null,
+      closedReason: NEEDS_REASON.includes(to) ? note : null,
+    },
+  );
+  await recordAlertTransition(em, { alertId, from: alert.status, to, actorId, reason: note });
+  return to;
 }
 
 export interface InterventionInput {

@@ -12,7 +12,7 @@ Tên hiển thị của hệ thống (giao diện, email, tiêu đề trang) đ�
 
 ## Ranh giới phạm vi — bất biến, không được vi phạm dưới bất kỳ lý do nào
 
-Hệ thống CHỈ được: (1) phát hiện dấu hiệu, (2) tạo cảnh báo sớm, (3) gửi cảnh báo tới CVHT, (4) cho phép CVHT xác nhận/xử lý. ADMIN chỉ giám sát (chỉ đọc), không xử lý cảnh báo.
+Hệ thống CHỈ được: (1) phát hiện dấu hiệu, (2) tạo cảnh báo sớm, (3) gửi cảnh báo tới CVHT, (4) cho phép CVHT xác nhận/xử lý — kể cả gửi email cho sinh viên do CVHT CHỦ ĐỘNG bấm gửi (Phase 12, người dùng chốt 2026-12-15; hệ thống KHÔNG BAO GIỜ tự gửi email cảnh báo cho sinh viên). ADMIN chỉ giám sát (chỉ đọc), không xử lý cảnh báo.
 
 Hệ thống KHÔNG BAO GIỜ được tự động ghi hoặc sửa trạng thái học vụ chính thức của sinh viên (`Student.officialAcademicStatus`). Trường này chỉ được cập nhật một chiều từ hệ thống quản lý đào tạo (SIS) bên ngoài. Mọi cảnh báo do hệ thống tạo ra là tham khảo (`Alert.isReferenceOnly = true`), không phải quyết định hành chính.
 
