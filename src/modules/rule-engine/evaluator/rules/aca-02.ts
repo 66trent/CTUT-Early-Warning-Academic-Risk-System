@@ -18,7 +18,7 @@ export function assessFailedCredits(
 }
 
 /**
- * ACA-02 — Tín chỉ không đạt trong học kỳ (docs/rules/08, Quy chế 336 Điều 11a): tỷ lệ tín chỉ
+ * ACA-02 — Tín chỉ không đạt trong học kỳ (docs/rules/08, Quy chế 336 Điều 10.1a): tỷ lệ tín chỉ
  * không đạt / tín chỉ có kết quả; > 50% = chạm ngưỡng quy chế. So sánh số nguyên.
  */
 export const aca02: StudentRule<Aca02Condition> = {

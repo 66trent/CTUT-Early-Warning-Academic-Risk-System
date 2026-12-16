@@ -44,9 +44,9 @@ export const RULE_DESCRIPTIONS: Record<string, string> = {
   'ACA-01':
     'Học phần không đạt (điểm F, kể cả không được dự thi, vắng thi), báo ngay khi học phần khóa điểm.',
   'ACA-02':
-    'Tỷ lệ tín chỉ không đạt trong học kỳ. Quy chế 336 Điều 11a: vượt 50% là ngưỡng cảnh báo học tập.',
+    'Tỷ lệ tín chỉ không đạt trong học kỳ. Quy chế 336 Điều 10 khoản 1 điểm a: vượt 50% là ngưỡng cảnh báo học tập.',
   'ACA-03':
-    'Điểm trung bình học kỳ hệ 4 (A = 3,8). Quy chế 336 Điều 11b: dưới 1,0 (học kỳ đầu khóa dưới 0,8) là ngưỡng cảnh báo học tập.',
+    'Điểm trung bình học kỳ hệ 4 (A = 3,8). Quy chế 336 Điều 10 khoản 1 điểm b: dưới 1,0 (học kỳ đầu khóa dưới 0,8) là ngưỡng cảnh báo học tập.',
   'ACA-04':
     'So với học kỳ liền trước: điểm trung bình giảm nhiều, hoặc 2 học kỳ liên tiếp chạm ngưỡng quy chế.',
   'COMB-01': 'Nhiều nguồn (điểm danh, trắc nghiệm, thực hành) cùng có dấu hiệu trên 1 học phần.',

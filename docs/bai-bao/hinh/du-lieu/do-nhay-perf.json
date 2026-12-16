@@ -1,0 +1,141 @@
+{
+  "run": {
+    "id": "28141b13-4493-4787-a60d-5a6f9b557a8e",
+    "termId": "PHK1_2026",
+    "asOf": "2026-10-10T16:59:59.000Z"
+  },
+  "students": 5000,
+  "scored": 5000,
+  "levels": {
+    "FULL": 5000
+  },
+  "distinctScores": 362,
+  "withAlert": 4764,
+  "baseWeights": {
+    "ATTENDANCE": 0.4,
+    "LMS": 0.3,
+    "ACADEMIC": 0.3
+  },
+  "baseCheckMaxDiff": 0,
+  "results": [
+    {
+      "scenario": "0.3/0.3/0.4",
+      "weights": {
+        "ATTENDANCE": 0.3,
+        "LMS": 0.3,
+        "ACADEMIC": 0.4
+      },
+      "tauScore": 0.9253932318738566,
+      "tauPriority": 0.976294440209873,
+      "tauPartial": null,
+      "top10Size": 500,
+      "top10Overlap": 409,
+      "top20Size": 1000,
+      "top20Overlap": 944,
+      "levelChanged": 0,
+      "maxScoreShift": 0.10000000000000009
+    },
+    {
+      "scenario": "0.3/0.4/0.3",
+      "weights": {
+        "ATTENDANCE": 0.3,
+        "LMS": 0.4,
+        "ACADEMIC": 0.3
+      },
+      "tauScore": 0.9289635251466055,
+      "tauPriority": 0.9728054407937826,
+      "tauPartial": null,
+      "top10Size": 500,
+      "top10Overlap": 473,
+      "top20Size": 1000,
+      "top20Overlap": 981,
+      "levelChanged": 0,
+      "maxScoreShift": 0.09666666666666673
+    },
+    {
+      "scenario": "0.4/0.2/0.4",
+      "weights": {
+        "ATTENDANCE": 0.4,
+        "LMS": 0.2,
+        "ACADEMIC": 0.4
+      },
+      "tauScore": 0.9535213805427002,
+      "tauPriority": 0.9846032117338619,
+      "tauPartial": null,
+      "top10Size": 500,
+      "top10Overlap": 459,
+      "top20Size": 1000,
+      "top20Overlap": 967,
+      "levelChanged": 0,
+      "maxScoreShift": 0.10000000000000003
+    },
+    {
+      "scenario": "0.4/0.4/0.2",
+      "weights": {
+        "ATTENDANCE": 0.4,
+        "LMS": 0.4,
+        "ACADEMIC": 0.2
+      },
+      "tauScore": 0.9304727232444819,
+      "tauPriority": 0.9721584372616966,
+      "tauPartial": null,
+      "top10Size": 500,
+      "top10Overlap": 483,
+      "top20Size": 1000,
+      "top20Overlap": 937,
+      "levelChanged": 0,
+      "maxScoreShift": 0.09999999999999998
+    },
+    {
+      "scenario": "0.5/0.2/0.3",
+      "weights": {
+        "ATTENDANCE": 0.5,
+        "LMS": 0.2,
+        "ACADEMIC": 0.3
+      },
+      "tauScore": 0.9532237073343948,
+      "tauPriority": 0.9844076185509331,
+      "tauPartial": null,
+      "top10Size": 500,
+      "top10Overlap": 473,
+      "top20Size": 1000,
+      "top20Overlap": 988,
+      "levelChanged": 0,
+      "maxScoreShift": 0.09666666666666668
+    },
+    {
+      "scenario": "0.5/0.3/0.2",
+      "weights": {
+        "ATTENDANCE": 0.5,
+        "LMS": 0.3,
+        "ACADEMIC": 0.2
+      },
+      "tauScore": 0.9185780592136019,
+      "tauPriority": 0.9677190506134735,
+      "tauPartial": null,
+      "top10Size": 500,
+      "top10Overlap": 472,
+      "top20Size": 1000,
+      "top20Overlap": 929,
+      "levelChanged": 0,
+      "maxScoreShift": 0.10000000000000003
+    },
+    {
+      "scenario": "bằng nhau",
+      "weights": {
+        "ATTENDANCE": 0.3333333333333333,
+        "LMS": 0.3333333333333333,
+        "ACADEMIC": 0.3333333333333333
+      },
+      "tauScore": 0.9619161530831335,
+      "tauPriority": 0.9868205680687246,
+      "tauPartial": null,
+      "top10Size": 500,
+      "top10Overlap": 473,
+      "top20Size": 1000,
+      "top20Overlap": 985,
+      "levelChanged": 0,
+      "maxScoreShift": 0.06555555555555559
+    }
+  ]
+}

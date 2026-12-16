@@ -4,7 +4,7 @@ Xem `00-project-context.md` cho glossary/enum và `10-data-schema-source-records
 
 Phiên bản 2 (Phase 8a, chốt 2026-10-18 — đối soát dữ liệu thật của trường + Quy chế đào tạo 336/QĐ-ĐHKTCN, xem `docs/doi-soat-du-lieu-truong.md`). Thay đổi so với bản 1: điểm danh theo TIẾT, bỏ `ATT-03` (đi trễ — trường không có dữ liệu); LMS tách bài trắc nghiệm / bài thực hành (thêm `LMS-03`, `LMS-04`); kết quả học tập chỉ nạp khi học phần đã khóa điểm (bỏ điểm quá trình giữa kỳ) — `ACA-01` đổi nghĩa thành "không đạt học phần", `ACA-02` theo % tín chỉ, `ACA-03` thêm mức quy chế, thêm `ACA-04`; A = 3,8.
 
-**Hai loại ngưỡng** — ghi rõ trong báo cáo: (1) ngưỡng QUY CHẾ (vắng > 20% bị cấm thi; tín chỉ không đạt > 50%; ĐTB học kỳ < 1,0, học kỳ đầu khóa < 0,8 — Điều 11); (2) ngưỡng BÁO SỚM do nhóm đề xuất, CHƯA hiệu chỉnh bằng dữ liệu thật (10%, 15%, 25%, ĐTB < 2,0, giảm ≥ 1,0…). Admin đổi được cả hai qua phiên bản luật. Lời văn mức quy chế: "chạm ngưỡng … theo quy chế — tham khảo", KHÔNG phải quyết định học vụ.
+**Hai loại ngưỡng** — ghi rõ trong báo cáo: (1) ngưỡng QUY CHẾ 336/QĐ-ĐHKTCN (vắng > 20% bị cấm thi — Điều 7 khoản 2 điểm d; tín chỉ không đạt > 50%; ĐTB học kỳ < 1,0, học kỳ đầu khóa < 0,8 — Điều 10 khoản 1 điểm a, b. Sửa 2026-12-16 sau khi đọc bản gốc: trước ghi nhầm "Điều 11"); (2) ngưỡng BÁO SỚM do nhóm đề xuất, CHƯA hiệu chỉnh bằng dữ liệu thật (10%, 15%, 25%, ĐTB < 2,0, giảm ≥ 1,0…). Admin đổi được cả hai qua phiên bản luật. Lời văn mức quy chế: "chạm ngưỡng … theo quy chế — tham khảo", KHÔNG phải quyết định học vụ.
 
 ## Bộ luật: 12 luật trên 4 nguồn dữ liệu
 
@@ -76,7 +76,7 @@ Mỗi lần chạy có mốc `asOf` (lưu ở `EvaluationRun.asOf`), mặc đị
 ## Nhóm điểm danh (nguồn: snapshot mới nhất của `Enrollment`, đơn vị TIẾT)
 
 **ATT-01 — Vắng gần ngưỡng cấm thi**
-Căn cứ quy chế: nghỉ **vượt quá 20%** tổng số tiết của học phần (cả có phép và không phép) bị cấm dự thi. Hệ thống chỉ CẢNH BÁO — MUST NOT ghi điểm F hay trạng thái cấm thi.
+Căn cứ quy chế (336 Điều 7 khoản 2 điểm d): học phần lý thuyết phải tham gia tối thiểu 80% số giờ — nghỉ **vượt quá 20%** tổng số tiết của học phần (cả có phép và không phép) bị cấm thi, nhận điểm F. **Giới hạn đã biết (2026-12-16):** quy chế đòi học phần thực hành, thí nghiệm, thực tập tham gia **100%**; ATT-01 dùng chung ngưỡng 20% cho mọi học phần (dữ liệu nguồn chưa có loại học phần). **Người dùng chốt 2026-12-16: KHÔNG tách** — ghi là giới hạn trong báo cáo / bài báo; Admin vẫn hạ được ngưỡng qua phiên bản luật nếu cần. Hệ thống chỉ CẢNH BÁO — MUST NOT ghi điểm F hay trạng thái cấm thi.
 `absenceRate = (unexcusedAbsence + excusedAbsence) / totalPeriods` (`countExcused = false` → chỉ không phép). `totalPeriods` = tổng số tiết của học phần (cột `tong_so_tiet`) — mẫu số cố định nên đầu kỳ không bị phóng đại, không cần ngưỡng số buổi tối thiểu.
 Dải: `≥ 10%` → `MEDIUM`; `≥ 15%` → `HIGH`; `> 20%` → `CRITICAL` ("đã vượt ngưỡng cấm thi"). Đúng 20% là `HIGH`. Cài dạng nhánh, lấy dải cao nhất. MUST so sánh bằng số nguyên (`tiết vắng × 100 > 20 × totalPeriods`).
 
@@ -111,10 +111,10 @@ Chỉ dựa trạng thái nộp (giảng viên có thể chưa chấm điểm). 
 **Điều kiện chung ACA-02/03/04 — đủ kết quả học kỳ**: chỉ xét khi mọi `Enrollment` không `WITHDRAWN` của sinh viên trong học kỳ đã `COMPLETED` tại `asOf`, HOẶC lần chạy là `TERM_CLOSING` (khi đó tính trên học phần đã có kết quả, `reason` thêm "còn N học phần chưa có kết quả"). Chưa đủ → không xét (không phải "không rủi ro").
 
 **ACA-02 — Tín chỉ không đạt trong học kỳ** (`PER_STUDENT`)
-`tỷ lệ = Σ tín chỉ không đạt / Σ tín chỉ có kết quả` (học phần có `credits`). `≥ 25%` → `HIGH`; `> 50%` → `CRITICAL` ("chạm ngưỡng cảnh báo học tập theo quy chế — Điều 11a"). So sánh số nguyên (`TC rớt × 100 > 50 × ΣTC`). Học phần thiếu `credits` → bỏ qua + cảnh báo chất lượng dữ liệu.
+`tỷ lệ = Σ tín chỉ không đạt / Σ tín chỉ có kết quả` (học phần có `credits`). `≥ 25%` → `HIGH`; `> 50%` → `CRITICAL` ("chạm ngưỡng cảnh báo học tập theo quy chế — Điều 10.1a"). So sánh số nguyên (`TC rớt × 100 > 50 × ΣTC`). Học phần thiếu `credits` → bỏ qua + cảnh báo chất lượng dữ liệu.
 
 **ACA-03 — ĐTB học kỳ thấp** (`PER_STUDENT`)
-ĐTB hệ 4 của học kỳ (`gradeScale` ở `RISK-SCORE`). Chỉ xét khi `Σ credits ≥ minCredits` (mặc định 1). `< 2,0` → `HIGH`; `< 1,0` → `CRITICAL` ("chạm ngưỡng Điều 11b"); **học kỳ đầu khóa** dùng ngưỡng `CRITICAL` riêng `< 0,8`. Học kỳ đầu khóa = `HK1` của năm học bắt đầu bằng khóa tuyển sinh của lớp sinh hoạt (`AdministrativeClass.cohortYear`, VD `2024` → `HK1_2024`); khóa không phải năm 4 chữ số → dùng ngưỡng thường.
+ĐTB hệ 4 của học kỳ (`gradeScale` ở `RISK-SCORE`). Chỉ xét khi `Σ credits ≥ minCredits` (mặc định 1). `< 2,0` → `HIGH`; `< 1,0` → `CRITICAL` ("chạm ngưỡng Điều 10.1b"); **học kỳ đầu khóa** dùng ngưỡng `CRITICAL` riêng `< 0,8`. Học kỳ đầu khóa = `HK1` của năm học bắt đầu bằng khóa tuyển sinh của lớp sinh hoạt (`AdministrativeClass.cohortYear`, VD `2024` → `HK1_2024`); khóa không phải năm 4 chữ số → dùng ngưỡng thường.
 
 **ACA-04 — Sa sút qua các học kỳ** (`PER_STUDENT`)
 So với **học kỳ liền trước** = học kỳ ngay trước theo `Term.startDate` trong hệ thống. Sinh viên không có kết quả (công bố `≤ asOf`) ở học kỳ đó → **không xét**. Mọi chỉ số học kỳ trước tính lại TỪ DỮ LIỆU (hàm thuần dùng chung với ACA-02/03 và `condition` ACTIVE của chúng) — KHÔNG đọc cảnh báo đã lưu.

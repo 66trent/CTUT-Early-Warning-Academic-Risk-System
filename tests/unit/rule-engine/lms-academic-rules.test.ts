@@ -245,7 +245,7 @@ describe('ACA-01: không đạt học phần', () => {
   });
 });
 
-describe('ACA-02: tín chỉ không đạt trong học kỳ (Điều 11a)', () => {
+describe('ACA-02: tín chỉ không đạt trong học kỳ (Điều 10.1a)', () => {
   it('rớt 2/8 tín chỉ = đúng 25% → HIGH; rớt 6/8 = 75% → CRITICAL (chạm ngưỡng quy chế)', () => {
     const quarter = [completed('A', 'F', 2), completed('B', 'B'), completed('C', 'B')];
     expect(triggersOf('ACA-02', quarter)[0]?.severity).toBe(Severity.HIGH);
@@ -284,7 +284,7 @@ describe('ACA-02: tín chỉ không đạt trong học kỳ (Điều 11a)', () =
   });
 });
 
-describe('ACA-03: điểm trung bình học kỳ thấp (Điều 11b, A = 3,8)', () => {
+describe('ACA-03: điểm trung bình học kỳ thấp (Điều 10.1b, A = 3,8)', () => {
   it('ĐTB 1,56 → HIGH; ĐTB 0,25 → CRITICAL (dưới 1,0)', () => {
     const low = [completed('A', 'D', 2), completed('B', 'D+'), completed('C', 'C')];
     expect(triggersOf('ACA-03', low)[0]?.severity).toBe(Severity.HIGH);

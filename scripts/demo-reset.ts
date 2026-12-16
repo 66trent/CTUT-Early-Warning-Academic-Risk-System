@@ -6,6 +6,7 @@
  * `--evaluate`: chạy luôn 3 mốc chính thức của KET_QUA_MONG_DOI.md (HK1_2025: 10/10, 20/11 và chốt
  * học kỳ 31/12) — dùng để tập dượt / chụp ảnh; khi trình bày thật nên bấm chạy trước hội đồng.
  * `--evaluate=2`: chỉ 2 mốc đầu (học kỳ chưa chốt — để trình diễn chốt học kỳ trên giao diện).
+ * `--evaluate=1`: chỉ mốc 10/10 (giữa kỳ — dùng cho buổi dùng thử của phiếu khảo sát bài báo).
  * `--no-data`: dừng sau seed:demo (khoa, lớp, CVHT, học kỳ) — KHÔNG nhập 9 đợt, để người trình bày
  *   tự nhập trên giao diện theo docs/demo-script.md (Phần "Tự nhập dữ liệu").
  * Sau khi chạy: đăng nhập lại (mọi phiên cũ bị xóa).
@@ -102,7 +103,9 @@ async function main(): Promise<void> {
   step('Nhập bộ demo v4 qua worker (9 đợt nhiều file)', 'demo:load', ['--with-students']);
   const evaluate = process.argv.find((a) => a.startsWith('--evaluate'));
   if (evaluate) {
-    const count = evaluate === '--evaluate=2' ? 2 : OFFICIAL_RUNS.length;
+    // `--evaluate=N` (1–3): N mốc đầu; `--evaluate` không số = cả 3.
+    const asked = Number(evaluate.split('=')[1]);
+    const count = asked >= 1 && asked <= OFFICIAL_RUNS.length ? asked : OFFICIAL_RUNS.length;
     process.stdout.write(`\n▶ Chạy đánh giá ${count} mốc chính thức\n`);
     await runOfficial(count);
   }

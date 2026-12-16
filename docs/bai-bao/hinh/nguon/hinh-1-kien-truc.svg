@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 482 262" width="482" height="262" font-family="Times New Roman, serif" font-size="8.5" fill="#191919">
+  <!-- Hình 1. Kiến trúc và luồng dữ liệu CTUT-EWARS. 1 đơn vị = 1 pt; rộng 17 cm (khung 1 cột toàn trang). -->
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L8,4 L0,8 z" fill="#333"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#333;stroke-width:0.8}
+      .sys{fill:#f3f6fa;stroke:#333;stroke-width:0.8}
+      .t{font-weight:bold;font-size:9}
+      .s{font-size:8}
+      .lbl{font-size:7.5;font-style:italic;fill:#333}
+      .ln{stroke:#333;stroke-width:0.8;fill:none}
+      .dash{stroke-dasharray:3 2}
+    </style>
+  </defs>
+
+  <!-- Cột A: nguồn dữ liệu -->
+  <text x="63" y="12" text-anchor="middle" class="t">Nguồn dữ liệu</text>
+  <rect class="box" x="4" y="20" width="118" height="104" rx="3"/>
+  <text x="12" y="34" class="t">Tệp CSV / Excel</text>
+  <text x="12" y="49">• Danh sách sinh viên</text>
+  <text x="12" y="63">• Điểm danh theo tiết</text>
+  <text x="12" y="77">• Bài trắc nghiệm (LMS)</text>
+  <text x="12" y="91">• Bài thực hành (LMS)</text>
+  <text x="12" y="105">• Kết quả học phần</text>
+  <text x="18" y="117" class="s">đã khóa điểm</text>
+
+  <rect class="box" x="4" y="150" width="118" height="78" rx="3"/>
+  <text x="12" y="164" class="t">Moodle (LMS)</text>
+  <text x="12" y="179">• Web service REST,</text>
+  <text x="18" y="191" class="s">token chỉ đọc</text>
+  <text x="12" y="205">• Plugin báo sự kiện khi</text>
+  <text x="18" y="217" class="s">có điểm danh, bài nộp mới</text>
+
+  <!-- Cột B: hệ thống -->
+  <rect x="140" y="4" width="200" height="252" rx="4" fill="none" stroke="#666" stroke-width="0.8" class="dash"/>
+  <text x="240" y="15" text-anchor="middle" class="t">CTUT-EWARS (Docker)</text>
+
+  <rect class="sys" x="150" y="22" width="180" height="84" rx="3"/>
+  <text x="158" y="36" class="t">Ứng dụng web (Next.js)</text>
+  <text x="158" y="51">• Nhập 2 bước: xem trước → xác nhận</text>
+  <text x="158" y="65">• Luật có phiên bản, chạy thử</text>
+  <text x="158" y="79">• Màn hình theo vai trò,</text>
+  <text x="164" y="91" class="s">phân quyền theo lớp sinh hoạt</text>
+
+  <rect class="sys" x="150" y="124" width="180" height="84" rx="3"/>
+  <text x="158" y="138" class="t">Worker nền (BullMQ + Redis)</text>
+  <text x="158" y="153">• Xử lý lô nhập, đồng bộ Moodle</text>
+  <text x="158" y="167">• Đánh giá theo mốc dữ liệu t:</text>
+  <text x="164" y="179" class="s">12 luật + điểm rủi ro</text>
+  <text x="158" y="193">• Gộp cảnh báo, gửi thông báo</text>
+
+  <!-- Kho dữ liệu -->
+  <g>
+    <path class="box" d="M160,224 v20 a30,5 0 0 0 60,0 v-20"/>
+    <ellipse class="box" cx="190" cy="224" rx="30" ry="5"/>
+    <text x="190" y="243" text-anchor="middle" class="s">PostgreSQL</text>
+  </g>
+  <g>
+    <path class="box" d="M260,224 v20 a30,5 0 0 0 60,0 v-20"/>
+    <ellipse class="box" cx="290" cy="224" rx="30" ry="5"/>
+    <text x="290" y="243" text-anchor="middle" class="s">MinIO (tệp gốc)</text>
+  </g>
+
+  <!-- Cột C: người dùng -->
+  <text x="417" y="12" text-anchor="middle" class="t">Người dùng</text>
+  <rect class="box" x="358" y="20" width="120" height="54" rx="3"/>
+  <text x="366" y="34" class="t">Admin</text>
+  <text x="366" y="49">• Nhập dữ liệu, cấu hình luật</text>
+  <text x="366" y="63">• Xem cảnh báo (chỉ đọc)</text>
+
+  <rect class="box" x="358" y="86" width="120" height="84" rx="3"/>
+  <text x="366" y="100" class="t">Cố vấn học tập</text>
+  <text x="366" y="115">• Nhận thông báo</text>
+  <text x="366" y="129">• Xác nhận, ghi can thiệp</text>
+  <text x="366" y="143">• Chủ động gửi email</text>
+  <text x="372" y="155" class="s">cho sinh viên</text>
+
+  <rect class="box" x="358" y="184" width="120" height="58" rx="3"/>
+  <text x="366" y="198" class="t">Sinh viên</text>
+  <text x="366" y="213">• Xem cảnh báo của mình</text>
+  <text x="372" y="225" class="s">sau khi cố vấn học tập</text>
+  <text x="372" y="236" class="s">xác nhận</text>
+
+  <!-- Luồng -->
+  <path class="ln" d="M122,64 H150" marker-end="url(#a)"/>
+  <text x="136" y="59" text-anchor="middle" class="lbl">①</text>
+  <path class="ln" d="M122,175 H150" marker-end="url(#a)"/>
+  <text x="136" y="170" text-anchor="middle" class="lbl">①</text>
+  <path class="ln dash" d="M122,205 H134 V96 H150" marker-end="url(#a)"/>
+
+  <path class="ln" d="M220,106 V124" marker-end="url(#a)"/>
+  <text x="216" y="118" text-anchor="end" class="lbl">② hàng đợi</text>
+  <path class="ln" d="M190,208 V219" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path class="ln" d="M150,100 H145 V236 H160" marker-end="url(#a)"/>
+  <path class="ln" d="M290,208 V219" marker-start="url(#a)" marker-end="url(#a)"/>
+
+  <path class="ln" d="M330,47 H358" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path class="ln" d="M330,96 H358" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path class="ln" d="M346,96 V213 H358" marker-end="url(#a)"/>
+  <path class="ln dash" d="M330,160 H358" marker-end="url(#a)"/>
+  <text x="343" y="156" text-anchor="middle" class="lbl">③</text>
+  <text x="344" y="91" text-anchor="middle" class="lbl">④</text>
+</svg>

@@ -5,10 +5,10 @@ Căn cứ: 4 ảnh hệ thống trường (bảng điểm học phần đã khó
 ## Đã chốt với người dùng (2026-10-18)
 
 1. Quy đổi điểm theo quy chế 336: **A = 3,8** (so sánh ĐTB bằng số nguyên phần mười).
-2. Học lực: **ACA-01/02/03 theo Điều 11** như mục 1 (ACA-01 = không đạt học phần; ACA-02 theo % tín chỉ; ACA-03 thêm mức chạm ngưỡng quy chế). Không làm ĐTB tích lũy / nợ đọng. Bỏ luồng điểm giữa kỳ (`PROCESS_ONLY`).
+2. Học lực: **ACA-01/02/03 theo Điều 10.1** (bản trước ghi nhầm "Điều 11" — sửa 2026-12-16 theo bản gốc QĐ 336) như mục 1 (ACA-01 = không đạt học phần; ACA-02 theo % tín chỉ; ACA-03 thêm mức chạm ngưỡng quy chế). Không làm ĐTB tích lũy / nợ đọng. Bỏ luồng điểm giữa kỳ (`PROCESS_ONLY`).
 3. Bài thực hành: **thêm LMS-03 (không nộp quá hạn) + LMS-04 (nộp trễ)**. **Hạn nộp là cột `han_nop` trong file** (không nhập trên form).
 4. Điểm danh: **đổi sang đơn vị tiết, bỏ ATT-03**.
-5. **1 năm học = 3 học kỳ chính (HK1, HK2, HK3), không còn học kỳ hè** → mọi học kỳ xét đủ luật (kể cả Điều 11).
+5. **1 năm học = 3 học kỳ chính (HK1, HK2, HK3), không còn học kỳ hè** → mọi học kỳ xét đủ luật (kể cả Điều 10.1).
 6. "Học kỳ đầu khóa" (ngưỡng ĐTB < 0,8) = HK1 năm học bắt đầu bằng **khóa tuyển sinh của lớp sinh hoạt** (`AdministrativeClass.cohortYear`, đã nhập khi tạo lớp — VD 2024 → HK1 2024–2025). Ban đầu định thêm cột `khoa` ở file sinh viên; khi code thấy lớp đã có sẵn khóa nên KHÔNG cần cột mới (cập nhật 2026-10-18).
 7. **Thêm ACA-04 — sa sút qua các học kỳ** (mục 6). Không có dữ liệu học kỳ liền trước của sinh viên → **không xét** (không coi là "không rủi ro").
 8. **3 file học tập thêm cột tùy chọn `ho_dem`, `ten`** — không lưu lại; màn xem trước hiện tên tra từ danh sách sinh viên, tên trong file lệch → cảnh báo "có thể sai MSSV".
@@ -31,7 +31,7 @@ Ký hiệu: **[SAI]** sai so với quy chế/dữ liệu thật, phải sửa ·
 
 ---
 
-## 1. Kết quả học tập (ảnh 1 + quy chế Điều 11)
+## 1. Kết quả học tập (ảnh 1 + quy chế Điều 10.1)
 
 ### Dữ liệu thật so với mẫu hiện tại
 
@@ -58,9 +58,9 @@ File có **tiêu đề 2–3 tầng (ô gộp)** và **dòng tiêu đề lớp h
 - Điểm rủi ro: nhóm học lực gần như luôn `MISSING` suốt học kỳ → mọi sinh viên `PARTIAL` cả kỳ (vô nghĩa). **Đề xuất:** khi học kỳ hiện tại chưa có kết quả, nhóm học lực dùng **ĐTB học kỳ trước** (đã công bố, không rò rỉ thời gian).
 - Học phần khóa điểm rải rác (môn 8 tuần, 15 tuần) → luật cấp học kỳ (`ACA-02`, `ACA-03`) phải biết khi nào "đủ kết quả học kỳ".
 
-### Đối chiếu luật học lực với Điều 11 quy chế 336
+### Đối chiếu luật học lực với Điều 10.1 quy chế 336
 
-| Điều 11 | Luật hiện tại | Đánh giá |
+| Điều 10.1 | Luật hiện tại | Đánh giá |
 |---|---|---|
 | a) TC không đạt trong HK > 50% TC đăng ký | `ACA-02`: đếm số MÔN rớt (1 → Cao, ≥2 → Rất cao) | Lệch: quy chế tính theo TÍN CHỈ và tỷ lệ |
 | a) TC nợ đọng từ đầu khóa > 24 | Không có | Thiếu — cần lịch sử toàn khóa |
@@ -71,11 +71,11 @@ File có **tiêu đề 2–3 tầng (ô gộp)** và **dòng tiêu đề lớp h
 ### Đề xuất bộ luật học lực mới
 
 - **ACA-01 — Không đạt học phần** (`PER_COURSE`, chạy ngay khi học phần khóa điểm, không chờ hết kỳ): điểm F → `HIGH`; lý do ghi rõ "không được dự thi" / "vắng thi" / "điểm F". Cảnh báo đến sớm hơn vài tuần so với chờ cuối kỳ.
-- **ACA-02 — Tín chỉ không đạt trong học kỳ** (`PER_STUDENT`): tỷ lệ TC không đạt / TC đã có kết quả > 50% → `CRITICAL` ("chạm ngưỡng cảnh báo học tập Điều 11a"); ≥ 25% → `HIGH` (sớm). Ngưỡng cấu hình được.
-- **ACA-03 — ĐTB học kỳ thấp** (`PER_STUDENT`): < 2,0 → `HIGH` (sớm, như cũ); < 1,0 (học kỳ đầu khóa < 0,8) → `CRITICAL` (Điều 11b).
+- **ACA-02 — Tín chỉ không đạt trong học kỳ** (`PER_STUDENT`): tỷ lệ TC không đạt / TC đã có kết quả > 50% → `CRITICAL` ("chạm ngưỡng cảnh báo học tập Điều 10.1a"); ≥ 25% → `HIGH` (sớm). Ngưỡng cấu hình được.
+- **ACA-03 — ĐTB học kỳ thấp** (`PER_STUDENT`): < 2,0 → `HIGH` (sớm, như cũ); < 1,0 (học kỳ đầu khóa < 0,8) → `CRITICAL` (Điều 10.1b).
 - Chỉ chạy ACA-02/03 khi **mọi học phần** của sinh viên trong học kỳ đã có kết quả (hoặc đã rút); chưa đủ → không xét, hiện "chưa đủ kết quả học kỳ".
 - (Tùy chọn) **ACA-04 — Tích lũy**: ĐTB tích lũy theo năm + nợ đọng > 24 TC. Chỉ làm khi nạp được bảng điểm các học kỳ trước.
-- Chỉ xét **học kỳ chính** (Điều 11 ghi "cuối mỗi học kỳ chính") → `Term` cần cờ học kỳ chính/hè.
+- Chỉ xét **học kỳ chính** (QĐ 400 cũ ghi "cuối mỗi học kỳ chính"; QĐ 336 Điều 10.1 ghi "cuối mỗi học kỳ") → `Term` cần cờ học kỳ chính/hè.
 
 ---
 
@@ -141,7 +141,7 @@ Ba điều kiện để chạy được với dữ liệu thật:
 
 1. **[HỎI → có bằng chứng 2026-10-22]** Mã học phần ổn định giữa các học kỳ (mục 0.2) — mã lớp học phần `010100240802` có phải = mã học phần `0101002408` + số thứ tự lớp `02` không? Chương trình khung KTPM2311 (người dùng gửi) liệt kê mã học phần 10 số (`0101002408` Logic học, `0101000894` Cơ sở dữ liệu…) — khớp giả định; vẫn chờ xác nhận chính thức.
 2. **[THIẾU]** Kết quả các học kỳ TRƯỚC khi bắt đầu dùng hệ thống: phải nạp (ít nhất các môn F), nếu không học lại ở học kỳ đầu dùng hệ thống bị bỏ sót.
-3. **[HỎI]** "Qua học kỳ sau kiểm tra lại xem đã có chưa": nếu ý bạn là cảnh báo cả sinh viên **rớt mà chưa đăng ký học lại** (nợ môn) — đó là dữ liệu nợ đọng (Điều 11a, > 24 TC), đi cùng ACA-04 tùy chọn.
+3. **[HỎI]** "Qua học kỳ sau kiểm tra lại xem đã có chưa": nếu ý bạn là cảnh báo cả sinh viên **rớt mà chưa đăng ký học lại** (nợ môn) — đó là dữ liệu nợ đọng (Điều 10.1a, > 24 TC), đi cùng ACA-04 tùy chọn.
 
 ---
 
@@ -192,8 +192,8 @@ Bỏ **ATT-03 (đi trễ)**: hệ thống điểm danh của trường không c�
 | Luật | Khi nào cảnh báo | Mức | Ví dụ | Vì sao |
 |---|---|---|---|---|
 | **ACA-01** Không đạt học phần | Học phần có điểm chữ F (kể cả "không được dự thi", "vắng thi") | Cao | Logic học: F, lý do "không được dự thi" → Cao | Báo ngay khi học phần khóa điểm, không chờ hết học kỳ |
-| **ACA-02** Rớt nhiều tín chỉ trong học kỳ | Tín chỉ F ÷ tổng tín chỉ đã có kết quả của học kỳ | ≥ 25% Cao · **> 50% Rất cao** | Học 18 TC, rớt 6 TC (33%) → Cao; rớt 10 TC (56%) → Rất cao "chạm ngưỡng cảnh báo học tập Điều 11a" | Quy chế Điều 11a |
-| **ACA-03** ĐTB học kỳ thấp | ĐTB hệ 4 của học kỳ (A+ 4 · **A 3,8** · B+ 3,5 · B 3 · C+ 2,5 · C 2 · D+ 1,5 · D 1 · F 0) | < 2,0 Cao · **< 1,0 Rất cao** (học kỳ đầu khóa: < 0,8) | 3 môn 3 TC: B, D, F → (9 + 3 + 0) ÷ 9 = 1,33 → Cao | 2,0 là mức báo sớm; 1,0 / 0,8 là ngưỡng Điều 11b |
+| **ACA-02** Rớt nhiều tín chỉ trong học kỳ | Tín chỉ F ÷ tổng tín chỉ đã có kết quả của học kỳ | ≥ 25% Cao · **> 50% Rất cao** | Học 18 TC, rớt 6 TC (33%) → Cao; rớt 10 TC (56%) → Rất cao "chạm ngưỡng cảnh báo học tập Điều 10.1a" | Quy chế Điều 10.1a |
+| **ACA-03** ĐTB học kỳ thấp | ĐTB hệ 4 của học kỳ (A+ 4 · **A 3,8** · B+ 3,5 · B 3 · C+ 2,5 · C 2 · D+ 1,5 · D 1 · F 0) | < 2,0 Cao · **< 1,0 Rất cao** (học kỳ đầu khóa: < 0,8) | 3 môn 3 TC: B, D, F → (9 + 3 + 0) ÷ 9 = 1,33 → Cao | 2,0 là mức báo sớm; 1,0 / 0,8 là ngưỡng Điều 10.1b |
 | **ACA-04** Sa sút qua các học kỳ | So với **học kỳ liền trước** của sinh viên: (a) ĐTB giảm ≥ 1,0 → TB; (b) học kỳ trước đã ở mức Rất cao của ACA-02/03 và học kỳ này lại Rất cao → Rất cao | TB / Rất cao | HK1: 2,8 → HK2: 1,6 → giảm 1,2 → TB. HK1 và HK2 đều ĐTB < 1,0 → Rất cao "2 học kỳ liên tiếp chạm ngưỡng; quy chế: 3 lần liên tiếp bị buộc thôi học" | Phát hiện xu hướng xấu dần, không chỉ 1 học kỳ |
 
 ACA-02, ACA-03, ACA-04 chỉ chạy khi **mọi học phần của sinh viên trong học kỳ đã có kết quả** — vì bảng điểm các môn về rải rác. ACA-04: **học kỳ trước của sinh viên không có dữ liệu → không xét**.
@@ -282,7 +282,7 @@ Quan sát từ ảnh chụp hiện tại:
 | 8 | Biết "nộp trễ" tại mốc quá khứ thế nào (chống rò rỉ thời gian)? | Trạng thái trong file là trạng thái lúc xuất | `thoi_diem_nop` bắt buộc khi Đã nộp / Nộp trễ. Tại mốc `asOf`: nộp lúc ≤ `asOf` → đã nộp (trễ nếu sau hạn); chưa nộp và hạn < `asOf` → không nộp; còn lại → chưa đến hạn |
 | 9 | Mã học phần suy từ mã lớp học phần sai thì sao? | Học lại (COMB-02) âm thầm không phát hiện được | Màn xem trước hiện cột "mã học phần (tự suy)"; cho điền `ma_hoc_phan` riêng; ghi vào giới hạn |
 | 10 | Ngưỡng 25% (ACA-02), giảm 1,0 (ACA-04), 10% (ATT-02) lấy từ đâu? | Hội đồng hỏi căn cứ | Ghi rõ trong `08`: ngưỡng quy chế (20%, 50%, 1,0/0,8) vs ngưỡng **báo sớm do nhóm đề xuất, chưa hiệu chỉnh bằng dữ liệu thật**, Admin đổi được |
-| 11 | Hệ thống có "cảnh báo học vụ" thay phòng đào tạo không? | Vượt ranh giới phạm vi | Lời văn: "chạm ngưỡng cảnh báo học tập theo Điều 11 — tham khảo"; không ghi `officialAcademicStatus` (bất biến cũ) |
+| 11 | Hệ thống có "cảnh báo học vụ" thay phòng đào tạo không? | Vượt ranh giới phạm vi | Lời văn: "chạm ngưỡng cảnh báo học tập theo Điều 10.1 — tham khảo"; không ghi `officialAcademicStatus` (bất biến cũ) |
 | 12 | Tên trong file khác tên hệ thống — chặn hay cho qua? | Chặn thì phiền khi khác dấu/viết tắt | So sánh sau khi bỏ dấu, chữ thường, gộp khoảng trắng; lệch → cảnh báo (không chặn) |
 | 13 | Không có file thật, chỉ ảnh — nhập file trường được không? | Admin phải chép dữ liệu sang mẫu | Ghi giới hạn; bộ đọc tự tìm dòng tiêu đề trong 10 dòng đầu (dán cả vùng bảng từ file trường vẫn đọc được nếu tiêu đề 1 dòng) |
 | 14 | Toàn bộ dữ liệu demo, 8 kịch bản, ảnh chụp, báo cáo ghi "10 luật"? | Lệch tài liệu khi bảo vệ | Sửa `KET_QUA_MONG_DOI.md` + dữ liệu demo TRƯỚC, rồi code (`02`); cập nhật kịch bản, ảnh; báo cáo Word người dùng tự sửa theo danh sách thay đổi |

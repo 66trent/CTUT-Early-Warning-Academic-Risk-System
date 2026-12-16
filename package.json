@@ -33,6 +33,8 @@
     "demo:load": "tsx scripts/load-demo-data.ts",
     "perf:seed": "tsx scripts/perf-seed.ts",
     "perf:measure": "tsx scripts/perf-measure.ts",
+    "sensitivity": "tsx scripts/weight-sensitivity.ts",
+    "explanation-audit": "tsx scripts/explanation-audit.ts",
     "backup": "tsx scripts/db-backup.ts backup",
     "restore": "tsx scripts/db-backup.ts restore",
     "demo:reset": "tsx scripts/demo-reset.ts",

@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 482 268" width="482" height="268" font-family="Times New Roman, serif" font-size="8.5" fill="#191919">
+  <!-- Hình 2. (a) Trình tự một lần đánh giá theo mốc dữ liệu t; (b) vòng đời cảnh báo. 1 đơn vị = 1 pt. -->
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L8,4 L0,8 z" fill="#333"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#333;stroke-width:0.8}
+      .see{fill:#e3ebf5;stroke:#333;stroke-width:0.8}
+      .end{fill:#fff;stroke:#333;stroke-width:1.6}
+      .t{font-weight:bold;font-size:9}
+      .s{font-size:8}
+      .n{font-weight:bold}
+      .lbl{font-size:7.5;font-style:italic;fill:#333}
+      .ln{stroke:#333;stroke-width:0.8;fill:none}
+      .dash{stroke-dasharray:3 2}
+    </style>
+  </defs>
+
+  <!-- (a) Trình tự -->
+  <text x="4" y="11" class="t">(a) Một lần đánh giá theo mốc dữ liệu t</text>
+  <g>
+    <rect class="box" x="4" y="18" width="226" height="26" rx="3"/>
+    <text x="10" y="29"><tspan class="n">1.</tspan> Chọn học kỳ và mốc t (sau khi nạp, theo lịch đêm</text>
+    <text x="20" y="40" class="s">hoặc Admin chạy; cả học kỳ hoặc 1 học phần)</text>
+
+    <rect class="box" x="4" y="52" width="226" height="26" rx="3"/>
+    <text x="10" y="63"><tspan class="n">2.</tspan> Chỉ đọc dữ liệu phát sinh đến t</text>
+    <text x="20" y="74" class="s">(không dùng dữ liệu tương lai)</text>
+
+    <rect class="box" x="4" y="86" width="226" height="26" rx="3"/>
+    <text x="10" y="97"><tspan class="n">3.</tspan> Trạng thái từng nhóm dữ liệu: có / thiếu /</text>
+    <text x="20" y="108" class="s">không áp dụng; sinh viên bảo lưu, thôi học bị loại</text>
+
+    <rect class="box" x="4" y="120" width="226" height="26" rx="3"/>
+    <text x="10" y="131"><tspan class="n">4.</tspan> Áp 12 luật (lô 200 sinh viên) → dấu hiệu</text>
+    <text x="20" y="142" class="s">kèm số liệu và phiên bản ngưỡng đã dùng</text>
+
+    <rect class="box" x="4" y="154" width="226" height="26" rx="3"/>
+    <text x="10" y="165"><tspan class="n">5.</tspan> Điểm rủi ro theo (1)–(3) và mức đủ dữ liệu</text>
+    <text x="20" y="176" class="s">(chỉ để xếp thứ tự ưu tiên, không tạo cảnh báo)</text>
+
+    <rect class="box" x="4" y="188" width="226" height="36" rx="3"/>
+    <text x="10" y="199"><tspan class="n">6.</tspan> Gộp vào 1 cảnh báo / sinh viên / học kỳ:</text>
+    <text x="20" y="210" class="s">tạo mới · tăng mức · mở lại (dấu hiệu mới hoặc nặng hơn)</text>
+    <text x="20" y="220" class="s">· chỉ thêm bằng chứng; mức = mức cao nhất của dấu hiệu</text>
+
+    <rect class="box" x="4" y="232" width="226" height="26" rx="3"/>
+    <text x="10" y="243"><tspan class="n">7.</tspan> Thông báo cố vấn học tập khi tạo mới, tăng mức,</text>
+    <text x="20" y="254" class="s">mở lại (mức Thấp: chỉ trong ứng dụng, không email)</text>
+  </g>
+  <path class="ln" d="M117,44 V52" marker-end="url(#a)"/>
+  <path class="ln" d="M117,78 V86" marker-end="url(#a)"/>
+  <path class="ln" d="M117,112 V120" marker-end="url(#a)"/>
+  <path class="ln" d="M117,146 V154" marker-end="url(#a)"/>
+  <path class="ln" d="M117,180 V188" marker-end="url(#a)"/>
+  <path class="ln" d="M117,224 V232" marker-end="url(#a)"/>
+
+  <line x1="242" y1="6" x2="242" y2="262" stroke="#999" stroke-width="0.6"/>
+
+  <!-- (b) Vòng đời -->
+  <text x="252" y="11" class="t">(b) Vòng đời cảnh báo</text>
+
+  <!-- Trạng thái chính -->
+  <rect class="box" x="322" y="26" width="76" height="20" rx="10"/>
+  <text x="360" y="39" text-anchor="middle">Mới</text>
+  <rect class="box" x="412" y="26" width="64" height="20" rx="10"/>
+  <text x="444" y="39" text-anchor="middle">Mở lại</text>
+
+  <rect class="see" x="322" y="84" width="76" height="20" rx="10"/>
+  <text x="360" y="97" text-anchor="middle">Đã xác nhận</text>
+  <rect class="see" x="322" y="142" width="76" height="20" rx="10"/>
+  <text x="360" y="155" text-anchor="middle">Đang xử lý</text>
+  <rect class="see end" x="322" y="200" width="76" height="20" rx="10"/>
+  <text x="360" y="213" text-anchor="middle">Đã giải quyết</text>
+
+  <!-- Đóng khác -->
+  <rect class="end" x="250" y="200" width="62" height="20" rx="10"/>
+  <text x="281" y="213" text-anchor="middle">Đã bỏ qua</text>
+  <rect class="end" x="250" y="234" width="62" height="24" rx="10"/>
+  <text x="281" y="244" text-anchor="middle" class="s">Không còn</text>
+  <text x="281" y="254" text-anchor="middle" class="s">hiệu lực</text>
+
+  <!-- Khởi đầu -->
+  <text x="300" y="39" text-anchor="end" class="lbl">hệ thống tạo</text>
+  <path class="ln" d="M302,36 H322" marker-end="url(#a)"/>
+
+  <!-- Chuyển chính -->
+  <path class="ln" d="M360,46 V84" marker-end="url(#a)"/>
+  <text x="364" y="60" class="lbl">cố vấn xác nhận</text>
+  <text x="364" y="70" class="lbl">(có thể kèm email)</text>
+  <path class="ln" d="M444,46 V94 H398" marker-end="url(#a)"/>
+
+  <path class="ln" d="M360,104 V142" marker-end="url(#a)"/>
+  <text x="364" y="119" class="lbl">ghi can thiệp /</text>
+  <text x="364" y="129" class="lbl">gửi email</text>
+  <path class="ln" d="M360,162 V200" marker-end="url(#a)"/>
+  <text x="364" y="177" class="lbl">cần ≥ 1</text>
+  <text x="364" y="187" class="lbl">can thiệp</text>
+
+  <!-- Đóng bằng lý do: từ mọi trạng thái đang mở -->
+  <path class="ln" d="M322,36 H316 V152 M322,94 H316 M322,152 H316"/>
+  <path class="ln" d="M316,152 V178 H281 V200" marker-end="url(#a)"/>
+  <path class="ln" d="M281,178 H262"/>
+  <path class="ln" d="M262,178 V234" marker-end="url(#a)"/>
+  <text x="258" y="120" class="lbl">cố vấn</text>
+  <text x="258" y="130" class="lbl">đóng,</text>
+  <text x="258" y="140" class="lbl">cần lý do</text>
+  <text x="316" y="244" class="lbl">(hoặc hệ thống, khi</text>
+  <text x="316" y="254" class="lbl">hoàn tác lô nhập)</text>
+
+  <!-- Mở lại -->
+  <path class="ln dash" d="M398,210 H456"/>
+  <text x="461" y="120" class="lbl" transform="rotate(90 461 120)" text-anchor="middle">dấu hiệu mới / nặng hơn</text>
+  <path class="ln dash" d="M312,210 H318 V228 H456 V46" marker-end="url(#a)"/>
+
+  <!-- Chú giải -->
+  <rect class="see" x="390" y="236" width="12" height="8" rx="2"/>
+  <text x="406" y="243" class="s">sinh viên xem được</text>
+  <rect class="end" x="390" y="249" width="12" height="8" rx="2"/>
+  <text x="406" y="256" class="s">đã đóng</text>
+</svg>

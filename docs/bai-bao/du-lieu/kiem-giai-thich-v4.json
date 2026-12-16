@@ -1,0 +1,57 @@
+{
+  "signals": 138,
+  "byRule": {
+    "LMS-01": 16,
+    "LMS-03": 19,
+    "LMS-02": 5,
+    "LMS-04": 8,
+    "COMB-01": 8,
+    "ATT-01": 26,
+    "COMB-02": 5,
+    "ATT-02": 4,
+    "ACA-01": 19,
+    "ACA-04": 3,
+    "ACA-02": 12,
+    "ACA-03": 13
+  },
+  "checks": {
+    "G1": {
+      "pass": 138,
+      "applicable": 138
+    },
+    "G2": {
+      "pass": 138,
+      "applicable": 138
+    },
+    "G3": {
+      "pass": 138,
+      "applicable": 138
+    },
+    "G4": {
+      "pass": 138,
+      "applicable": 138
+    },
+    "G5": {
+      "pass": 138,
+      "applicable": 138
+    },
+    "G6": {
+      "pass": 138,
+      "applicable": 138
+    },
+    "G7": {
+      "pass": 13,
+      "applicable": 13
+    },
+    "G8": {
+      "pass": 138,
+      "applicable": 138
+    },
+    "G9": {
+      "pass": 138,
+      "applicable": 138
+    }
+  },
+  "explicitDate": 49,
+  "failures": []
+}
