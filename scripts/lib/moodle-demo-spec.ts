@@ -4,8 +4,10 @@
  *
  * NEO THEO NGÀY CHỐT DỮ LIỆU (`cutoff`, mặc định hôm qua): học kỳ demo theo ngày thật nên bài "chương 3"
  * phải luôn CHƯA tới hạn và 2 buổi vắng của 904 luôn là 2 buổi gần nhất — dựng lại sát ngày trình diễn
- * (`npm run moodle:setup -- --reset`) thì kết quả mong đợi không đổi. Bản ghi trong repo
- * (`docs/demo-data/moodle/moodle-demo.json`, `FIXTURE_CUTOFF`) dùng cho fixture/test.
+ * (`npm run moodle:setup -- --reset`) thì kết quả mong đợi không đổi. Ngày chốt sau khi đã học xong
+ * 15 buổi → dời lịch buổi học nguyên tuần để buổi cuối cách ngày chốt ≤ 6 ngày (`sessionDates`): nếu không,
+ * điểm danh cũ hơn `freshnessDays` (14) bị coi là quá hạn và mọi luật điểm danh không chạy (lỗi gặp 17/12).
+ * Bản ghi trong repo (`docs/demo-data/moodle/moodle-demo.json`, `FIXTURE_CUTOFF`) dùng cho fixture/test.
  *
  * Giả định demo (không xác minh với trường — người dùng chốt 2026-11-07): học kỳ HK1_2026 17/08–27/12/2026;
  * lớp KTPM2411 (20 SV bộ v3) học Mạng máy tính (0101000892) + Hệ điều hành (0101000891), 60 tiết; mỗi tuần
@@ -32,6 +34,8 @@ const SESSION_MINUTES = 200;
 /** Cần ≥ 12 buổi đã điểm danh ở cả 2 học phần (tình huống vắng ở tuần 3–12). */
 export const MIN_CUTOFF = '2026-11-05';
 export const MAX_CUTOFF = '2026-12-20';
+/** Buổi gần nhất đã học cách ngày chốt tối đa số ngày này (< `freshnessDays` của điểm danh). */
+const MAX_DAYS_SINCE_LAST_SESSION = 6;
 
 export interface DemoStudent {
   mssv: string;
@@ -97,6 +101,20 @@ function addDays(isoDate: string, days: number): string {
 }
 function minDate(a: string, b: string): string {
   return a < b ? a : b;
+}
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * 15 buổi hằng tuần từ `first`. Ngày chốt quá buổi cuối hơn 6 ngày → dời cả lịch nguyên tuần để buổi
+ * cuối rơi vào 6 ngày trước ngày chốt (đã học đủ 15 buổi, vẫn nằm trong học kỳ khi ngày chốt ≤ MAX_CUTOFF).
+ */
+function sessionDates(first: string, cutoff: string): string[] {
+  const lastWeek = addDays(first, (WEEKS - 1) * 7);
+  const late = daysBetween(lastWeek, cutoff) - MAX_DAYS_SINCE_LAST_SESSION;
+  const shiftWeeks = Math.max(0, Math.ceil(late / 7));
+  return Array.from({ length: WEEKS }, (_, i) => addDays(first, (i + shiftWeeks) * 7));
 }
 function vn(isoDate: string, hh: number, mm = 0): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -220,7 +238,7 @@ function buildCourse(
   cutoff: string,
 ): DemoCourse {
   const th = TINH_HUONG[c.key];
-  const dates = Array.from({ length: WEEKS }, (_, i) => addDays(c.first, i * 7));
+  const dates = sessionDates(c.first, cutoff);
   const takenCount = dates.filter((d) => d <= cutoff).length;
   const markOf = (mssv: string, week: number): 'P' | Mark => {
     const rule = th.absent[mssv.slice(-3)];

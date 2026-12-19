@@ -20,6 +20,9 @@ describe('Kịch bản Moodle demo — neo theo ngày chốt (Phase 10a)', () =>
         expect(sessions).toHaveLength(15);
         expect(sessions.every((s) => s.taken === day(s.start) <= cutoff)).toBe(true);
         expect(sessions.filter((s) => s.taken).length).toBeGreaterThanOrEqual(12);
+        // Buổi gần nhất cách ngày chốt ≤ 6 ngày: điểm danh không bị coi là quá hạn (freshnessDays 14).
+        const lastTaken = day(sessions.filter((s) => s.taken).at(-1)?.start ?? '');
+        expect(Date.parse(cutoff) - Date.parse(lastTaken)).toBeLessThanOrEqual(6 * 86_400_000);
         const futureQuiz = course.quizzes.find((q) => q.key === 'TN03');
         const futureAssign = course.assignments.find((a) => a.key === 'TH03');
         expect(day(futureQuiz?.due ?? '') > cutoff).toBe(true);
