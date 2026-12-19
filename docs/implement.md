@@ -432,10 +432,10 @@ Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập tr�
 
 ### Phase 13 — Dọn nền + đặc tả luật v3
 
-- [ ] Commit việc dở trên `bai-bao` (sửa lịch buổi Moodle demo, `.gitignore`, gỡ 3 mục nhạy cảm, `ewars_nckh_drill.php`) — xem `git status` trước.
-- [ ] Gộp chuỗi PR #9–#24 (kể cả #18 nâng Next.js) vào `main` theo thứ tự: đổi base từng PR sang `main` rồi merge commit. Gắn tag `v1-do-an-3`. Nhánh `phase-13` tạo từ `main`. `npm audit` lại.
-- [ ] Sửa lỗi 18/12: 1 khóa Moodle chỉ nối 1 học kỳ; kiểm hạn nộp bài thực hành nằm trong học kỳ (`TERM_MISMATCH`); cảnh báo khi ngày bắt đầu khóa nằm ngoài học kỳ. Có test.
-- [ ] Viết lại `08` theo luật v3, hỏi người dùng từng điểm: ENG-01 tính theo lịch học + không đếm thao tác điểm danh là "vào khóa"; ENG-02 với tuần không có buổi học; luật đổi nghĩa thì cấp mã mới (không dùng lại LMS-02/03 cũ); cách chấm tách ca đã vượt ngưỡng tại mốc.
+- [x] Commit việc dở trên `bai-bao` (sửa lịch buổi Moodle demo, `.gitignore`, gỡ 3 mục nhạy cảm, `ewars_nckh_drill.php`) — xem `git status` trước. (2026-12-19)
+- [x] Gộp chuỗi PR #9–#24 (kể cả #18 nâng Next.js) vào `main` theo thứ tự: đổi base từng PR sang `main` rồi merge commit. Gắn tag `v1-do-an-3`. Nhánh `phase-13` tạo từ `main`. `npm audit` lại. (2026-12-19: #18 đóng — nội dung đã vào qua #19; thêm #25 gộp `bai-bao`; `npm audit fix` vá `vite` critical)
+- [x] Sửa lỗi 18/12: 1 khóa Moodle chỉ nối 1 học kỳ; kiểm hạn nộp bài thực hành nằm trong học kỳ (`TERM_MISMATCH`); cảnh báo khi ngày bắt đầu khóa nằm ngoài học kỳ. Có test. (2026-12-19, thêm: dòng trắc nghiệm "Chưa làm" cũng kiểm hạn nộp)
+- [x] Viết lại `08` theo luật v3, hỏi người dùng từng điểm: ENG-01 tính theo lịch học + không đếm thao tác điểm danh là "vào khóa"; ENG-02 với tuần không có buổi học; luật đổi nghĩa thì cấp mã mới (không dùng lại LMS-02/03 cũ); cách chấm tách ca đã vượt ngưỡng tại mốc. (2026-12-19, chờ duyệt; bản 2 lưu ở `docs/rules/_luu-tru/`)
 - [ ] Sửa `00`, `09`–`12` cho mô hình mới: buổi học, trạng thái điểm danh từng buổi, bài áp dụng cho ai, mã bài ổn định, truy cập theo ngày, bộ dữ liệu chuẩn, học kỳ chạy lại.
 
 **DoD:** `main` CI xanh (`typecheck`, `lint`, `format:check`, `migration:check`, `test`, `build`); `08` v3 được người dùng duyệt. **Kiểm tra tay:** GitHub không còn PR nào của chuỗi đang mở; trang Kết nối Moodle từ chối nối 1 khóa vào học kỳ thứ hai.

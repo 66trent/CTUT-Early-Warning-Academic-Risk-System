@@ -249,6 +249,14 @@ describe('Đồng bộ Moodle — docs/demo-data/moodle/KET_QUA_MONG_DOI.md', ()
     expect(await getRollbackEligibility(batch)).toMatchObject({ allowed: false });
   });
 
+  it('học kỳ gốc: không cảnh báo học kỳ khác, ngày bắt đầu khóa (17/08) nằm trong học kỳ', async () => {
+    const rows = await listMoodleCourseRows(TERM, client);
+    expect(rows.map((r) => [r.otherTerm, r.startDate, r.startOutsideTerm])).toEqual([
+      [null, '2026-08-17', false],
+      [null, '2026-08-17', false],
+    ]);
+  });
+
   it('đồng bộ lại khi Moodle không đổi → "Không có thay đổi", không tạo lô mới', async () => {
     const before = await ds.getRepository(ImportBatch).countBy({ termId: TERM });
     const run = await sync();
@@ -260,5 +268,88 @@ describe('Đồng bộ Moodle — docs/demo-data/moodle/KET_QUA_MONG_DOI.md', ()
       LMS_ASSIGNMENT: 2,
     });
     expect(await ds.getRepository(ImportBatch).countBy({ termId: TERM })).toBe(before);
+  });
+});
+
+/** Lỗi 18/12: nối khóa Moodle của HK1 vào học kỳ sau làm dữ liệu HK1 lọt sang (bài thực hành không kiểm ngày). */
+describe('1 khóa Moodle chỉ nối 1 học kỳ (lỗi 18/12)', () => {
+  const TERM2 = 'TSTHK2_26';
+
+  beforeAll(async () => {
+    await ds.getRepository(Term).insert({
+      termId: TERM2,
+      termName: 'Học kỳ thử Moodle 2',
+      academicYear: '2026-2027',
+      startDate: vn('2027-01-04'),
+      endDate: vn('2027-05-02', '23:59:59'),
+      isCurrent: false,
+    });
+  });
+
+  it('trang Kết nối học kỳ sau: ghi khóa đã nối học kỳ trước + ngày bắt đầu ngoài học kỳ; bật → từ chối', async () => {
+    const rows = await listMoodleCourseRows(TERM2, client);
+    expect(
+      rows.map((r) => [r.moodleCourseId, r.otherTerm?.termId, r.startOutsideTerm, r.link]),
+    ).toEqual([
+      [HDH.moodleId, TERM, true, null],
+      [MMT.moodleId, TERM, true, null],
+    ]);
+    await expect(
+      setMoodleLink(
+        { termId: TERM2, moodleCourseId: MMT.moodleId, enabled: true },
+        IMPORT_ACTOR,
+        client,
+      ),
+    ).rejects.toMatchObject({ code: 'MOODLE_COURSE_IN_OTHER_TERM' });
+    expect(await ds.getRepository(MoodleCourseLink).countBy({ termId: TERM2 })).toBe(0);
+    // Tắt (không đưa dữ liệu vào đâu) thì vẫn được — không chặn thao tác vô hại.
+    await setMoodleLink(
+      { termId: TERM2, moodleCourseId: MMT.moodleId, enabled: false },
+      IMPORT_ACTOR,
+      client,
+    );
+    await ds.getRepository(MoodleCourseLink).delete({ termId: TERM2 });
+  });
+
+  it('liên kết cũ (tạo trước khi chặn): điểm danh, trắc nghiệm, bài thực hành của học kỳ trước đều bị loại TERM_MISMATCH', async () => {
+    const links = await ds.getRepository(MoodleCourseLink).findBy({ termId: TERM });
+    await ds.getRepository(MoodleCourseLink).insert(
+      links.map((l) => ({
+        moodleCourseId: l.moodleCourseId,
+        termId: TERM2,
+        sectionCode: l.sectionCode,
+        courseId: l.courseId,
+        courseName: l.courseName,
+        moodleShortname: l.moodleShortname,
+        moodleFullname: l.moodleFullname,
+        enabled: true,
+        totalPeriodsOverride: null,
+        unknownStudents: [],
+        seenStudentIds: [],
+        leftStudents: [],
+        seenActivities: [],
+        removedActivities: [],
+        updatedBy: IMPORT_ACTOR,
+      })),
+    );
+    const { runIds } = await requestMoodleSync(TERM2, IMPORT_ACTOR, noEnqueue);
+    const run = await runMoodleSync(runIds[0] ?? '', {
+      client,
+      enqueueImport: noEnqueue,
+      now: syncAt,
+      fileNamePrefix: 'tst-',
+    });
+    const expected = { ATTENDANCE_SUMMARY: 480, LMS_QUIZ: 121, LMS_ASSIGNMENT: 120 };
+    for (const type of ['ATTENDANCE_SUMMARY', 'LMS_QUIZ', 'LMS_ASSIGNMENT'] as const) {
+      const batchId = run.batchIds[type] ?? '';
+      await validateImportBatch(batchId);
+      const batch = await ds.getRepository(ImportBatch).findOneByOrFail({ id: batchId });
+      expect([type, batch.successRows, batch.errorRows]).toEqual([type, 0, expected[type]]);
+      const reasons: { reason: string }[] = await ds.query(
+        `SELECT DISTINCT error_reason AS reason FROM import_error_rows WHERE import_batch_id = $1`,
+        [batchId],
+      );
+      expect([type, reasons.map((r) => r.reason)]).toEqual([type, ['TERM_MISMATCH']]);
+    }
   });
 });

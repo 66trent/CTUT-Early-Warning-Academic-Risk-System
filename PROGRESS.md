@@ -292,3 +292,13 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - CI PR #24: `npm audit` chặn vì lỗ hổng mới công bố (`cross-spawn` critical, `unzipper` high) → `overrides` (HANDOFF bẫy #37); còn 14 moderate (gồm Next 16.4.4 — PR #18), không chặn CI.
 - Còn: báo cáo Word chưa thêm phần email sinh viên; test riêng Admin gọi Server Action (đang chặn ở `runAction` chỉ `ADVISOR`).
 - Tự kiểm tra: GV001 → Cảnh báo cần xử lý → mở 1 cảnh báo → "Xem / sửa lời nhắn" → "Xem trước thư" → Xác nhận đã xem → mở http://localhost:8025; tick nhiều dòng → "Xác nhận và gửi email".
+
+## Phase 13 — Dọn nền + đặc tả luật v3 (2026-12-19)
+
+- Gộp PR: commit việc dở trên `bai-bao` (lịch buổi Moodle demo, `.gitignore`, gỡ 3 mục nhạy cảm, `ewars_nckh_drill.php`); gộp #9–#17, #19–#24 và #25 (`bai-bao`) vào `main` bằng merge commit; đóng #18 vì Next 16.4.3 đã vào qua #19 (gộp riêng thì xung đột `PROGRESS.md`). Tag `v1-do-an-3`, nhánh `phase-13` từ `main`.
+- `npm audit fix` (không `--force`): vá `vite` critical làm CI `main` đỏ; còn 16 mức trung bình (glob/uuid qua `typeorm`, `exceljs`) cần nâng bản lớn — để lại.
+- Lỗi 18/12: 1 khóa Moodle chỉ nối 1 học kỳ (`MOODLE_COURSE_IN_OTHER_TERM`, tính liên kết đang bật hoặc đã đồng bộ); bài thực hành + dòng trắc nghiệm "Chưa làm" có hạn nộp ngoài học kỳ → `TERM_MISMATCH`; trang Kết nối hiện "Đã nối với …" và cảnh báo ngày bắt đầu khóa ngoài học kỳ. File: `moodle-link.service.ts`, `types/{academic-row,lms-assignment.import,lms-quiz.import}.ts`, `components/moodle/course-link-table.tsx`; test `moodle-sync-acceptance` +3 ca.
+- `08` bản 3 (chờ người dùng duyệt): 14 luật, mã giữ khi cùng nghĩa / mã mới khi đổi nghĩa, ENG-01 theo buổi + chỉ thao tác học, ENG-02 chỉ tuần có buổi, ATT-04 tính cả A và E, luật thử nghiệm mức Thấp, chấm báo 2 con số. Bản 2 (code đang chạy tới Phase 17) ở `docs/rules/_luu-tru/`.
+- Kiểm tra: typecheck, lint, format, migration:check, 504 test (+3), build xanh; kiểm tay trang Kết nối Moodle trên dev server.
+- Còn: sửa `00`, `09`–`12` theo mô hình mới (sau khi duyệt `08`); CI `main` xanh khi gộp PR Phase 13.
+- Tự kiểm tra: Admin → Kết nối Moodle → chọn "Học kỳ 1, 2025–2026": 4 khóa HK1 2026–2027 hiện "Đã nối với…, không bật được" + dòng cam "Bắt đầu …, ngoài học kỳ".
