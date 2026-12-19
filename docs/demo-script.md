@@ -39,7 +39,7 @@ Cửa sổ: Chrome = Admin (`/admin/moodle`) · Edge = GV001 · Chrome ẩn danh
 | M1 | 0:00 | Moodle `gv.moodle` → Mạng máy tính → **Điểm danh** | Chỉ 15 buổi, ký hiệu P/L/E/A, 3 trắc nghiệm, 3 thực hành | Course ID number = mã lớp học phần `010100089201`; dữ liệu đang nằm ở Moodle |
 | M2 | 1:30 | Admin → **Kết nối Moodle** → chip **Học kỳ 1, 2026–2027** | **Bật đồng bộ** 2 khóa → **Đồng bộ ngay** → 3 đợt nhập → mở đợt nhập Điểm danh (tổng số tiết 60) → **Xác nhận nhập cả 3** | Đã kết nối, 11 hàm chỉ đọc; ~480 (tăng theo số buổi) · **121** · **120** dòng, **0 lỗi**; 15 buổi × 200 phút ÷ 50 = 60 tiết |
 | M3 | 4:00 | Admin → **Chạy đánh giá** | Học kỳ 1, 2026–2027, mốc trống → Chạy → mở **chuông** | **12 dấu hiệu, 9 cảnh báo**; chuông "Admin chạy đánh giá · Đánh giá xong 20 sinh viên · 9 cảnh báo mới" |
-| M4 | 5:00 | Edge → **GV001** → chuông → **Cảnh báo sớm** | `KTPM2411903` → **Xác nhận đã xem** → **Ghi can thiệp**. `KTPM2411906` → Xác nhận → Ghi can thiệp → **Đánh dấu đã giải quyết** | Chuông "Lớp KTPM2411: 9 cảnh báo mới"; 903 MMT 16/60 = **26,7%** Rất cao; 906 có phép 8/60 = 13,3% Trung bình |
+| M4 | 5:00 | Edge → **GV001** → chuông → **Cảnh báo sớm** | `KTPM2411903` → **Xác nhận đã xem** (ô "Gửi email cho sinh viên" bật sẵn, lời nhắn tự điền — mở "Xem trước thư" cho hội đồng xem) → tab MailHog có thư gửi `phat.ktpm2411903@student…` → **Ghi can thiệp**. `KTPM2411906` → Xác nhận → Ghi can thiệp → **Đánh dấu đã giải quyết** | Chuông "Lớp KTPM2411: 9 cảnh báo mới"; 903 MMT 16/60 = **26,7%** Rất cao; 906 có phép 8/60 = 13,3% Trung bình |
 | M5 | 7:00 | Ẩn danh → **KTPM2411903** (tải lại); Admin → Kết nối Moodle | **Bật Tự động** 2 khóa | SV thấy cảnh báo vì CVHT đã xác nhận. Khung "Tự động: 2 khóa học" |
 | M6 ★ | 8:00 | Firefox (Moodle) cạnh Edge (GV001, Cảnh báo sớm) | Moodle: Điểm danh → buổi gần nhất đã điểm danh → **Take attendance** → `KTPM2411906` = **A** → **Save attendance**; đọc giờ | ~30 giây–2 phút: toast + chuông "**Moodle: Điểm danh — Mạng máy tính vừa cập nhật · Lớp KTPM2411: 1 mở lại**" → **Tải lại** → 906 **Mở lại**, mức **Cao** (12/60 = đúng 20%); MailHog có email |
 | M7 | 10:30 | Admin → Kết nối Moodle; **Nhập dữ liệu** | Chỉ danh sách lần đồng bộ (nguồn kích hoạt), nhãn Moodle ở lịch sử nhập | Lỗi > 10% → "Cần Admin xem"; hết hạn nộp → hạn + 5 phút; app điện thoại → dò 10 phút; rời khóa → liệt kê, không tự xóa; đợt nhập Moodle không hoàn tác |
@@ -83,7 +83,7 @@ npm run demo:reset -- --yes
   - Chrome thường → Quản trị viên.
   - Trình duyệt thứ hai (VD Edge) → Cố vấn học tập (đổi GV001 ↔ GV004 trong cửa sổ này).
   - Chrome ẩn danh → Sinh viên `KTPM2411903`.
-  - Tab http://localhost:8025 (MailHog — email gửi Cố vấn học tập).
+  - Tab http://localhost:8025 (MailHog — email gửi Cố vấn học tập và thư Cố vấn học tập gửi sinh viên, Phase 12).
 - **Phương án B:** video quay sẵn trọn kịch bản chính + ảnh `docs/screenshots/`. Máy trục trặc → mở video, nói như dưới.
 - Kiểm tra nhanh (tùy chọn): `npm run demo:reset -- --yes --evaluate=2` → `npm run test:e2e` → `npm run demo:reset -- --yes` để trả lại trạng thái ban đầu.
 

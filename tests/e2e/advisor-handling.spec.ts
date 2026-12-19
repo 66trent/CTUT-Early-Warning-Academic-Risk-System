@@ -3,10 +3,16 @@ import { quickLogin } from './helpers';
 
 /**
  * Luồng 2 (docs/rules/02): Cố vấn học tập vào tổng quan → danh sách cảnh báo → mở cảnh báo →
- * xác nhận đã xem → ghi can thiệp → cảnh báo chuyển "Đang xử lý". Đổi trạng thái cảnh báo demo —
- * chạy `demo:reset` sau đó nếu cần trạng thái ban đầu. Cần đã có cảnh báo của KTPM2411903
- * (`demo:reset -- --yes --evaluate=2`).
+ * xác nhận đã xem (ô "Gửi email cho sinh viên" bật sẵn — Phase 12) → MailHog nhận thư → ghi can
+ * thiệp → cảnh báo "Đang xử lý". Đổi trạng thái cảnh báo demo — chạy `demo:reset` sau đó nếu cần
+ * trạng thái ban đầu. Cần đã có cảnh báo của KTPM2411903 (`demo:reset -- --yes --evaluate=2`).
  */
+const MAILHOG = process.env.MAILHOG_URL ?? 'http://127.0.0.1:8025';
+
+async function mailCountTo(address: string): Promise<number> {
+  const res = await fetch(`${MAILHOG}/api/v2/search?kind=to&query=${encodeURIComponent(address)}`);
+  return ((await res.json()) as { total: number }).total;
+}
 test('Cố vấn học tập xác nhận cảnh báo và ghi can thiệp', async ({ page }) => {
   await quickLogin(page, 'Cố vấn học tập GV001');
   await expect(page).toHaveURL(/\/advisor$/);
@@ -20,8 +26,13 @@ test('Cố vấn học tập xác nhận cảnh báo và ghi can thiệp', async
 
   const acknowledge = sheet.getByRole('button', { name: 'Xác nhận đã xem' });
   if (await acknowledge.isVisible()) {
+    await expect(sheet.getByLabel('Gửi email cho sinh viên khi xác nhận')).toBeChecked();
+    const email = 'phat.ktpm2411903@student.ctuet.edu.vn';
+    const before = await mailCountTo(email);
     await acknowledge.click();
-    await expect(sheet.getByText('Đã xác nhận').first()).toBeVisible();
+    await expect(page.getByText('Đã xác nhận và gửi email cho Bùi Anh Phát')).toBeVisible();
+    await expect(sheet.getByText(/^Đã gửi lúc/)).toBeVisible();
+    await expect.poll(() => mailCountTo(email), { timeout: 15_000 }).toBe(before + 1);
   }
 
   const content = `Gọi điện hỏi lý do vắng (e2e ${Date.now()}), sinh viên cam kết đi học đầy đủ.`;

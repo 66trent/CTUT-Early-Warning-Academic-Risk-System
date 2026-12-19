@@ -6,6 +6,7 @@ import { Alert } from '@/db/entities/alert.entity';
 import { Course } from '@/db/entities/course.entity';
 import { EvaluationRun } from '@/db/entities/evaluation-run.entity';
 import { Intervention } from '@/db/entities/intervention.entity';
+import { Notification } from '@/db/entities/notification.entity';
 import { RiskScoreLog } from '@/db/entities/risk-score-log.entity';
 import { RuleTrigger } from '@/db/entities/rule-trigger.entity';
 import { Rule } from '@/db/entities/rule.entity';
@@ -17,6 +18,7 @@ import {
   ConfidentialityLevel,
   type DataCompletenessLevel,
   type InterventionType,
+  type NotificationStatus,
   OPEN_ALERT_STATUSES,
   type Severity,
   SEVERITY_ORDER,
@@ -33,6 +35,7 @@ import { ADVISOR_TRANSITIONS } from './alert-lifecycle.service';
 import { loadCurrentTriggers } from './current-signals';
 import { OVERDUE_DAYS } from './dashboard.service';
 import { evidenceRows, SOURCE_LABELS, sourceOf, type SignalSource } from './alert-presentation';
+import { getStudentEmailInfo, type StudentEmailInfoDto } from './student-email.service';
 
 export interface AlertListItemDto {
   alertId: string;
@@ -82,6 +85,8 @@ export interface AlertDetailDto extends AlertListItemDto {
     content: string | null;
     outcome: string | null;
     nextFollowUpAt: string | null;
+    /** Can thiệp loại EMAIL do hệ thống gửi cho sinh viên (Phase 12): trạng thái thư; NULL = ghi tay. */
+    emailStatus: NotificationStatus | null;
   }[];
   history: {
     fromStatus: AlertStatus | null;
@@ -91,6 +96,8 @@ export interface AlertDetailDto extends AlertListItemDto {
     changedAt: string;
   }[];
   allowedTransitions: AlertStatus[];
+  /** Ô gửi email cho sinh viên (Phase 12) — chỉ Cố vấn học tập phụ trách, cảnh báo còn mở. */
+  studentEmail: StudentEmailInfoDto | null;
 }
 
 const rank = (s: Severity) => SEVERITY_ORDER.indexOf(s);
@@ -378,6 +385,14 @@ export async function getAlertDetail(
       : Promise.resolve(null),
   ]);
   if (!item) return null;
+  const emails =
+    interventions.length === 0
+      ? []
+      : await ds.getRepository(Notification).find({
+          select: { interventionId: true, status: true },
+          where: { interventionId: In(interventions.map((i) => i.interventionId)) },
+        });
+  const emailStatus = new Map(emails.map((n) => [n.interventionId, n.status]));
   return {
     ...item,
     closedReason: alert.closedReason,
@@ -397,6 +412,7 @@ export async function getAlertDetail(
         content: sensitive && !viewer.canProcess ? null : i.content,
         outcome: sensitive && !viewer.canProcess ? null : i.outcome,
         nextFollowUpAt: i.nextFollowUpAt?.toISOString() ?? null,
+        emailStatus: emailStatus.get(i.interventionId) ?? null,
       };
     }),
     history: history.map((h) => ({
@@ -407,6 +423,10 @@ export async function getAlertDetail(
       changedAt: h.changedAt.toISOString(),
     })),
     allowedTransitions: viewer.canProcess ? [...ADVISOR_TRANSITIONS[alert.status]] : [],
+    studentEmail:
+      viewer.canProcess && OPEN_ALERT_STATUSES.includes(alert.status)
+        ? await getStudentEmailInfo(alertId)
+        : null,
   };
 }
 

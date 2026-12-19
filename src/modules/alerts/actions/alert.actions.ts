@@ -29,9 +29,19 @@ import {
   markUpdateNotificationsRead,
   type UpdateNotificationDto,
 } from '../services/update-notification.service';
+import { enqueueNotificationEmails } from '../services/notification-queue';
 import {
+  acknowledgeAlert,
+  bulkAcknowledgeAndEmail,
+  planBulkStudentEmail,
+  sendStudentEmail,
+} from '../services/student-email.service';
+import {
+  acknowledgeAlertSchema,
   alertIdSchema,
+  bulkStudentEmailSchema,
   changeAlertStatusSchema,
+  studentEmailSchema,
   interventionSchema,
   termIdSchema,
   triggerIdSchema,
@@ -127,6 +137,65 @@ export async function recordInterventionAction(raw: unknown): Promise<ActionResu
       );
       return null;
     },
+  });
+}
+
+/**
+ * Xác nhận cảnh báo, kèm gửi email cho sinh viên khi có lời nhắn (Phase 12, docs/rules/06) — chỉ
+ * Cố vấn học tập phụ trách.
+ */
+export async function acknowledgeAlertAction(
+  raw: unknown,
+): Promise<ActionResult<{ emailed: boolean }>> {
+  return runAction(raw, {
+    roles: ADVISOR,
+    schema: acknowledgeAlertSchema,
+    revalidate: REVALIDATE,
+    run: async ({ alertId, message }, user) => {
+      await scopeAlert(user, alertId, 'PROCESS');
+      return acknowledgeAlert(alertId, user.userId, message, enqueueNotificationEmails);
+    },
+  });
+}
+
+/** Gửi email cho sinh viên của 1 cảnh báo đã xác nhận — chỉ Cố vấn học tập phụ trách. */
+export async function sendStudentEmailAction(raw: unknown): Promise<ActionResult<null>> {
+  return runAction(raw, {
+    roles: ADVISOR,
+    schema: studentEmailSchema,
+    revalidate: REVALIDATE,
+    run: async ({ alertId, message, force }, user) => {
+      await scopeAlert(user, alertId, 'PROCESS');
+      await sendStudentEmail(alertId, user.userId, message, force, enqueueNotificationEmails);
+      return null;
+    },
+  });
+}
+
+/** Tóm tắt trước khi gửi hàng loạt: số thư sẽ gửi / bỏ qua. Phạm vi: lớp của chính mình. */
+export async function planBulkStudentEmailAction(
+  raw: unknown,
+): Promise<ActionResult<{ send: number; skippedSent: number; skippedOther: number }>> {
+  return runAction(raw, {
+    roles: ADVISOR,
+    schema: bulkStudentEmailSchema,
+    run: async ({ alertIds }, user) => {
+      const plan = await planBulkStudentEmail(user.userId, alertIds);
+      return { ...plan, send: plan.send.length };
+    },
+  });
+}
+
+/** Xác nhận và gửi email hàng loạt (≤ 50) — lời nhắn tự điền; phạm vi: lớp của chính mình. */
+export async function bulkStudentEmailAction(
+  raw: unknown,
+): Promise<ActionResult<{ sent: number; skippedSent: number; skippedOther: number }>> {
+  return runAction(raw, {
+    roles: ADVISOR,
+    schema: bulkStudentEmailSchema,
+    revalidate: REVALIDATE,
+    run: ({ alertIds }, user) =>
+      bulkAcknowledgeAndEmail(user.userId, alertIds, enqueueNotificationEmails),
   });
 }
 

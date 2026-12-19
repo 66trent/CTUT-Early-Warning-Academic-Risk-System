@@ -20,6 +20,7 @@ import { SEVERITY_LABELS } from '@/lib/labels';
 import { sendMail } from '@/lib/mailer';
 import { type AlertEvent } from './alert-sync.service';
 import { loadCurrentTriggers } from './current-signals';
+import { buildStudentEmail, STUDENT_MESSAGE_EVENT } from './student-email.service';
 
 const EVENT_LABELS: Record<NotificationEvent, string> = {
   CREATED: 'Sinh viên có dấu hiệu cần hỗ trợ',
@@ -106,7 +107,9 @@ export async function sendNotificationEmail(notificationId: string): Promise<voi
   const repo = (await getDataSource()).getRepository(Notification);
   const n = await repo.findOneBy({ notificationId, channel: NotificationChannel.EMAIL });
   if (!n || n.status !== NotificationStatus.QUEUED) return;
-  await sendMail(await buildEmail(n));
+  await sendMail(
+    n.event === STUDENT_MESSAGE_EVENT ? await buildStudentEmail(n) : await buildEmail(n),
+  );
   await repo.update({ notificationId }, { status: NotificationStatus.SENT, sentAt: new Date() });
 }
 

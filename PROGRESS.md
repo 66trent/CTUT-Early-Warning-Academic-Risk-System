@@ -282,3 +282,13 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - DB dev đã `demo:reset -- --yes` (có tự sao lưu): chưa chạy đánh giá. Moodle demo chưa dựng lại.
 - Còn: báo cáo kỹ thuật Word vẫn 10 luật (ngoài đợt này); chạy `npm run moodle:setup -- --reset` trước khi thử Moodle.
 - Tự kiểm tra: Admin → Sinh viên (cột Cảnh báo); chạy đánh giá mốc 2025-10-10 → 32 cảnh báo; GV006 → sinh viên năm nhất sau chốt; mở điện thoại xem Cảnh báo cần xử lý.
+
+## Phase 12 — Cố vấn học tập gửi email cho sinh viên (2026-12-16)
+
+- Làm: giảng viên yêu cầu; người dùng chốt CVHT chủ động gửi, lời nhắn tự điền theo dấu hiệu (12 câu gợi ý, sửa được), ô gửi bật sẵn khi xác nhận, gửi hàng loạt ≤ 50, không nhận thư trả lời. Mỗi thư = 1 can thiệp loại Email + Audit Log `ALERT_STUDENT_EMAILED`; thư không có Điểm ưu tiên / mức. Gửi lại phải xác nhận; "đã gửi" tính từ lần mở lại gần nhất.
+- File chính: `src/modules/alerts/services/{student-email.service,student-email-template}.ts`, `alert.actions.ts`, `components/alerts/{student-email-panel,bulk-email-bar,alert-sheet,alerts-table}.tsx`, migration `Phase12StudentEmail` (thêm `notifications.intervention_id`, `evaluation_run_id` cho phép NULL).
+- Kiểm tra: typecheck, lint, format, migration:check, 501 test (+17), build, worker:build xanh; e2e `advisor-handling` sửa theo luồng mới, chạy xanh.
+- Kiểm tay (DB dev, học kỳ Moodle `HK1_2026`, GV001): xác nhận `KTPM2411903` kèm thư; gửi hàng loạt 903/904/905 → 2 thư, bỏ qua 1; MailHog nhận đúng 3 thư; sinh viên 903 thấy cảnh báo. 3 cảnh báo này đã đổi trạng thái — trước buổi bảo vệ vẫn `demo:reset -- --yes`.
+- CI PR #24: `npm audit` chặn vì lỗ hổng mới công bố (`cross-spawn` critical, `unzipper` high) → `overrides` (HANDOFF bẫy #37); còn 14 moderate (gồm Next 16.4.4 — PR #18), không chặn CI.
+- Còn: báo cáo Word chưa thêm phần email sinh viên; test riêng Admin gọi Server Action (đang chặn ở `runAction` chỉ `ADVISOR`).
+- Tự kiểm tra: GV001 → Cảnh báo cần xử lý → mở 1 cảnh báo → "Xem / sửa lời nhắn" → "Xem trước thư" → Xác nhận đã xem → mở http://localhost:8025; tick nhiều dòng → "Xác nhận và gửi email".

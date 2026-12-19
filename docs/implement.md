@@ -394,3 +394,22 @@ Rà soát 30 màn hình: https://claude.ai/artifact/BZPB8MSLscXmY1uVLQS1nG. Ngư
 - [x] Đợt 4: điện thoại, chế độ tối, trang trống, dữ liệu trình diễn (bộ demo v4), ảnh chụp, báo cáo Word bản hội đồng.
 
 **DoD:** `typecheck`, `lint`, `format:check`, `test`, `build`, e2e xanh; engine khớp `KET_QUA_MONG_DOI.md` của bộ demo v4 (bộ v3 lưu ở `_luu-tru-v3/`). **Kiểm tra tay:** từng đợt trên giao diện, khổ desktop + điện thoại.
+
+---
+
+## Phase 12 — Cố vấn học tập gửi email cho sinh viên (chốt 2026-12-15, xong 2026-12-16)
+
+Giảng viên yêu cầu. Người dùng chốt: CVHT CHỦ ĐỘNG bấm gửi (hệ thống không tự gửi khi phát hiện); lời nhắn TỰ ĐIỀN theo dấu hiệu, CVHT sửa được nhưng không bắt buộc; ô gửi mặc định bật khi xác nhận; có gửi hàng loạt; không nhận thư trả lời; KHÔNG làm email nhắc hạn nộp / điểm danh (Moodle đã nhắc). Quy tắc chi tiết: `06` mục Thông báo, ranh giới `00`.
+
+- [x] Mẫu lời nhắn: 1 câu gợi ý trung tính (`07`) cho mỗi luật (12 luật) + câu mở / kết chung; hàm thuần ghép theo luật đang có dấu hiệu (trùng nhóm chỉ 1 câu), test riêng. Mẫu là chữ hiển thị, đặt ngoài file service (bẫy #28).
+- [x] Xác nhận cảnh báo: ô "Gửi email cho sinh viên khi xác nhận" MẶC ĐỊNH BẬT cạnh nút + "Xem / sửa lời nhắn" (đã tự điền, ≤ 2.000 ký tự) + xem trước thư. Thay "ô ở form Ghi can thiệp": cảnh báo đã xác nhận có mục riêng **Email cho sinh viên** trong chi tiết (bấm mới gửi — tương đương mặc định tắt, không lẫn với ghi chú can thiệp). Đã gửi → "Đã gửi lúc …", gửi lại phải bấm "Vẫn gửi lại".
+- [x] Gửi hàng loạt ở danh sách cảnh báo của CVHT: chọn nhiều → "Xác nhận và gửi email" → tóm tắt (X thư, Y bỏ qua vì đã gửi / không thuộc lớp) → gửi; ≤ 50 / lần; dùng nguyên lời tự điền.
+- [x] Service: kiểm `assertScope` + CVHT phụ trách + trạng thái sinh viên thấy được; ghi `Notification` (kênh `EMAIL`, người nhận = tài khoản sinh viên, sự kiện mới `STUDENT_MESSAGE` — kiểm ràng buộc UNIQUE hiện có, có thể cần migration) + `Intervention` loại `EMAIL` + Audit Log `ALERT_STUDENT_EMAILED`, cùng 1 transaction; gửi qua queue `send-notifications` sẵn có (thử lại 3 lần, hết lượt → `FAILED`, hiện cho CVHT).
+- [x] Nội dung email: tên sinh viên, học kỳ, lời nhắn, ≤ 5 dấu hiệu (`reason`), đường dẫn `/student`, câu tham khảo, tên CVHT, "Thư gửi tự động, vui lòng không trả lời" (không Reply-To); KHÔNG Điểm ưu tiên / mức / `inputSnapshot` / can thiệp khác.
+- [x] Chi tiết cảnh báo: can thiệp "Gửi email" kèm "Thư hệ thống gửi sinh viên · Đang gửi / Đã gửi / Gửi lỗi"; dòng thời gian hồ sơ hiện can thiệp loại Gửi email (sẵn có).
+- [x] Test: CVHT B không gửi được cho sinh viên lớp CVHT A; Admin bị từ chối; cảnh báo `OPEN`/`REOPENED` bị từ chối; email không chứa Điểm ưu tiên / mức; lời nhắn rỗng hoặc quá dài bị từ chối; gửi hàng loạt bỏ qua cảnh báo đã gửi + lớp khác, > 50 bị từ chối; mẫu ghép đúng câu theo luật; e2e xác nhận + gửi → MailHog nhận 1 thư.
+- [x] Kịch bản trình diễn (`docs/demo-script.md` M4). Báo cáo Word: CHƯA (file đang có thay đổi dở của người dùng).
+
+**DoD:** `typecheck`, `lint`, `format:check`, `migration:check`, `test`, `build` xanh; nghiệm thu bộ demo v4 không đổi. **Kiểm tra tay:** đăng nhập GV001 → xác nhận 1 cảnh báo (ô gửi đã bật sẵn, không gõ gì) → MailHog (`127.0.0.1:8025`) có thư tới email sinh viên đúng nội dung; hồ sơ sinh viên có can thiệp loại Email; đăng nhập sinh viên đó thấy cảnh báo.
+
+**Kết quả (2026-12-16):** migration `Phase12StudentEmail` (`notifications.intervention_id`, `evaluation_run_id` cho phép NULL — chỉ thêm, không mất dữ liệu); service `alerts/services/student-email.service.ts`, mẫu `student-email-template.ts`; giao diện `components/alerts/{student-email-panel,bulk-email-bar}.tsx`. 501 test (+17), build xanh; kiểm tay GV001: xác nhận + gửi, gửi hàng loạt (2 thư, bỏ qua 1), MailHog nhận thư, sinh viên `KTPM2411903` thấy cảnh báo; khổ điện thoại không tràn. Admin bị chặn ở `runAction` (chỉ `ADVISOR`) — chưa có test riêng cho Server Action.

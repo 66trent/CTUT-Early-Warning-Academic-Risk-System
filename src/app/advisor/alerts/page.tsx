@@ -64,7 +64,7 @@ export default async function AdvisorAlertsPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Cảnh báo cần xử lý"
-        description="Mức cao trên cùng. Bấm vào dòng để mở chi tiết, xác nhận và ghi can thiệp."
+        description="Mức cao trên cùng. Bấm vào dòng để mở chi tiết, xác nhận và ghi can thiệp; tick nhiều dòng để xác nhận và gửi email hàng loạt."
         action={term ? <ExportAlertsButton basePath="/api/alerts/export" params={params} /> : null}
       />
       <ReferenceOnlyNotice />
@@ -91,6 +91,7 @@ export default async function AdvisorAlertsPage({
             profileBase="/advisor/students"
             serverSort={{ sort: list.sort, dir: list.dir }}
             hideStatus={!all}
+            bulkEmail
             emptyMessage={
               filtered ? (
                 <EmptyState

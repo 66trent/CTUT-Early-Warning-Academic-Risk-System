@@ -29,10 +29,11 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
-import { type AlertStatus } from '@/db/enums';
+import { AlertStatus, NotificationStatus } from '@/db/enums';
 import { formatVnDate, formatVnDateTime } from '@/lib/dates';
 import { ALERT_STATUS_LABELS } from '@/lib/labels';
 import {
+  acknowledgeAlertAction,
   changeAlertStatusAction,
   getAlertDetailAction,
   getTriggerEvidenceAction,
@@ -46,6 +47,13 @@ import {
 import type { AlertDetailDto } from '@/modules/alerts/services/alert-query.service';
 import { InterventionForm } from './intervention-form';
 import { SignalsClearedNote } from './signals-cleared-note';
+import { AcknowledgeEmailOption, StudentEmailSection } from './student-email-panel';
+
+const EMAIL_STATUS_LABELS: Record<NotificationStatus, string> = {
+  [NotificationStatus.QUEUED]: 'Đang gửi',
+  [NotificationStatus.SENT]: 'Đã gửi',
+  [NotificationStatus.FAILED]: 'Gửi lỗi',
+};
 
 interface AlertSheetProps {
   alertId: string | null;
@@ -79,9 +87,32 @@ function StatusActions({ detail, onDone }: { detail: AlertDetailDto; onDone: () 
   const [pending, setPending] = useState<AlertStatus | null>(null);
   const [reasonFor, setReasonFor] = useState<AlertStatus | null>(null);
   const [reason, setReason] = useState('');
+  // Xác nhận kèm email cho sinh viên — ô mặc định bật, lời nhắn tự điền (Phase 12).
+  const [sendEmail, setSendEmail] = useState(true);
+  const [message, setMessage] = useState(detail.studentEmail?.defaultMessage ?? '');
+
+  const acknowledge = async () => {
+    const withEmail = sendEmail && detail.studentEmail !== null;
+    const result = await acknowledgeAlertAction({
+      alertId: detail.alertId,
+      message: withEmail ? message : null,
+    });
+    if (!result.ok) return toast.error(result.message);
+    toast.success(
+      result.data.emailed
+        ? `Đã xác nhận và gửi email cho ${detail.studentName}`
+        : `Đã chuyển sang "${ALERT_STATUS_LABELS[AlertStatus.ACKNOWLEDGED]}"`,
+    );
+    onDone();
+  };
 
   const run = async (to: AlertStatus) => {
     setPending(to);
+    if (to === AlertStatus.ACKNOWLEDGED) {
+      await acknowledge();
+      setPending(null);
+      return;
+    }
     const result = await changeAlertStatusAction({ alertId: detail.alertId, toStatus: to, reason });
     setPending(null);
     if (!result.ok) {
@@ -99,7 +130,17 @@ function StatusActions({ detail, onDone }: { detail: AlertDetailDto; onDone: () 
   const choose = (to: AlertStatus) => (NEEDS_REASON.includes(to) ? setReasonFor(to) : void run(to));
   // Ghim ở đáy Sheet: hành động chính luôn trong tầm mắt dù nội dung dài (docs/rules/07).
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 -mb-6 flex flex-col gap-3 border-t bg-background px-4 py-3">
+    <div className="sticky bottom-0 z-10 -mx-4 -mb-6 flex max-h-[70vh] flex-col gap-3 overflow-y-auto border-t bg-background px-4 py-3">
+      {primary === AlertStatus.ACKNOWLEDGED && detail.studentEmail && (
+        <AcknowledgeEmailOption
+          info={detail.studentEmail}
+          detail={detail}
+          send={sendEmail}
+          onSendChange={setSendEmail}
+          message={message}
+          onMessageChange={setMessage}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button disabled={pending !== null} onClick={() => choose(primary)}>
           {pending === primary && <Loader2 className="animate-spin" />}
@@ -260,6 +301,12 @@ export function AlertSheet({ alertId, profileBase, onClose }: AlertSheetProps) {
               )}
             </section>
 
+            {detail.studentEmail &&
+              (detail.status === AlertStatus.ACKNOWLEDGED ||
+                detail.status === AlertStatus.IN_PROGRESS) && (
+                <StudentEmailSection detail={detail} info={detail.studentEmail} onSent={refresh} />
+              )}
+
             {canProcess && (
               <div id={INTERVENTION_FORM_ID} className="scroll-mt-4">
                 <InterventionForm alertId={detail.alertId} onSaved={refresh} />
@@ -277,6 +324,11 @@ export function AlertSheet({ alertId, profileBase, onClose }: AlertSheetProps) {
                     {INTERVENTION_TYPE_LABELS[i.type]} · {formatVnDateTime(i.performedAt)} ·{' '}
                     {i.performedBy} · {INTERVENTION_STATUS_LABELS[i.status] ?? i.status}
                   </p>
+                  {i.emailStatus && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Thư hệ thống gửi sinh viên · {EMAIL_STATUS_LABELS[i.emailStatus]}
+                    </p>
+                  )}
                   {i.content === null ? (
                     <p className="mt-1 flex items-center gap-1 text-muted-foreground">
                       <Lock aria-hidden className="size-3.5" /> Nội dung bảo mật, chỉ Cố vấn học tập
