@@ -29,6 +29,7 @@ import {
   ACADEMIC_REQUIRED_COLUMNS,
   type AcademicRowBase,
   checkAcademicReferences,
+  dueOutsideTerm,
   isWithinTerm,
   pairKey,
   parseAcademicBase,
@@ -286,14 +287,18 @@ export const lmsQuizImport: ImportTypeDefinition<LmsQuizRow> = {
 
   async checkReferences(rows, em, batch, warn) {
     const existing = await findActivities(em, batch.termId ?? '', rows.map(activityRef));
-    const errors = await checkAcademicReferences(rows, em, batch, warn, (row, term) =>
-      !row.startedAt || isWithinTerm(new Date(row.startedAt), term)
-        ? null
-        : {
-            reason: 'TERM_MISMATCH',
-            detail: `Thời điểm bắt đầu làm bài nằm ngoài thời gian ${term.termName}.`,
-          },
-    );
+    const errors = await checkAcademicReferences(rows, em, batch, warn, (row, term) => {
+      if (row.startedAt && !isWithinTerm(new Date(row.startedAt), term)) {
+        return {
+          reason: 'TERM_MISMATCH',
+          detail: `Thời điểm bắt đầu làm bài nằm ngoài thời gian ${term.termName}.`,
+        };
+      }
+      // Dòng "Chưa làm" không có giờ bắt đầu → kiểm theo hạn nộp (lỗi 18/12).
+      return row.dueAt && !isWithinTerm(new Date(row.dueAt), term)
+        ? dueOutsideTerm(row.dueAt, term)
+        : null;
+    });
     const warned = new Set<string>();
     rows.forEach((row, i) => {
       const current = existing.get(activityRefKey(activityRef(row)));

@@ -3,6 +3,7 @@ import { type EntityManager } from 'typeorm';
 import { type ImportBatch } from '@/db/entities/import-batch.entity';
 import { Student } from '@/db/entities/student.entity';
 import { Term } from '@/db/entities/term.entity';
+import { formatVnDateTime } from '@/lib/dates';
 import { hasLostDiacritics, LOST_DIACRITICS_HINT, stripDiacritics } from '../parsing/values';
 import { type RowError, type RowWarning } from './definition';
 
@@ -86,6 +87,14 @@ export function parseAcademicBase(
 /** Kiểm tra thời điểm nằm trong thời gian học kỳ (cả 2 đầu). */
 export function isWithinTerm(at: Date, term: Pick<Term, 'startDate' | 'endDate'>): boolean {
   return at.getTime() >= term.startDate.getTime() && at.getTime() <= term.endDate.getTime();
+}
+
+/** Lỗi `TERM_MISMATCH` cho bài LMS có hạn nộp (ISO) nằm ngoài học kỳ — bài của học kỳ khác. */
+export function dueOutsideTerm(dueAt: string, term: Pick<Term, 'termName'>): RowError {
+  return {
+    reason: 'TERM_MISMATCH',
+    detail: `Hạn nộp ${formatVnDateTime(dueAt)} nằm ngoài thời gian ${term.termName}, có thể là bài của học kỳ khác.`,
+  };
 }
 
 /** Lỗi đối chiếu chung của 1 dòng (thứ tự: sinh viên → học kỳ → học phần đã chọn). */

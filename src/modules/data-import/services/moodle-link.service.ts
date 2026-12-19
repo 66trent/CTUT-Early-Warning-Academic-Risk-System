@@ -7,6 +7,7 @@ import { MoodleCourseLink } from '@/db/entities/moodle-course-link.entity';
 import { Term } from '@/db/entities/term.entity';
 import { type MoodleSyncMode } from '@/db/enums';
 import { writeAuditLog } from '@/lib/audit';
+import { toVnIsoDate } from '@/lib/dates';
 import { getEnv, isMoodleConfigured } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 import { createMoodleClient, type MoodleClient, MoodleError } from '../moodle/client';
@@ -84,6 +85,12 @@ export interface MoodleCourseRowDto {
   idnumber: string;
   /** Course ID number đúng 12 chữ số → liên kết được. */
   linkable: boolean;
+  /** Ngày bắt đầu khóa trên Moodle (`YYYY-MM-DD` giờ Việt Nam), null khi Moodle không đặt. */
+  startDate: string | null;
+  /** Ngày bắt đầu khóa nằm ngoài học kỳ đang chọn → cảnh báo (có thể nhầm học kỳ). */
+  startOutsideTerm: boolean;
+  /** Khóa đã nối với học kỳ KHÁC (đang bật hoặc đã đồng bộ) → không bật được ở học kỳ này. */
+  otherTerm: { termId: string; termName: string } | null;
   link: {
     id: string;
     enabled: boolean;
@@ -129,6 +136,52 @@ function toLinkDto(link: MoodleCourseLink): NonNullable<MoodleCourseRowDto['link
 }
 
 /**
+ * Học kỳ KHÁC mà từng khóa Moodle đang nối (liên kết đang bật hoặc đã đồng bộ ít nhất 1 lần). Một khóa
+ * Moodle = 1 lớp học phần của 1 học kỳ (lỗi 18/12: nối khóa HK1 vào HK2 làm dữ liệu HK1 lọt sang HK2).
+ * Liên kết đã tắt và chưa đồng bộ lần nào không tính (chưa đưa dữ liệu vào đâu).
+ */
+async function findOtherTermLinks(
+  moodleCourseIds: readonly number[],
+  termId: string,
+): Promise<Map<number, { termId: string; termName: string }>> {
+  if (moodleCourseIds.length === 0) return new Map();
+  const rows = await (
+    await getDataSource()
+  )
+    .getRepository(MoodleCourseLink)
+    .createQueryBuilder('l')
+    .innerJoin(Term, 't', 't.termId = l.termId')
+    .select('l.moodleCourseId', 'moodleCourseId')
+    .addSelect('t.termId', 'termId')
+    .addSelect('t.termName', 'termName')
+    .where('l.moodleCourseId IN (:...ids)', { ids: moodleCourseIds })
+    .andWhere('l.termId <> :termId', { termId })
+    .andWhere('(l.enabled = true OR l.lastSyncAt IS NOT NULL)')
+    .orderBy('t.startDate', 'DESC')
+    .getRawMany<{ moodleCourseId: number; termId: string; termName: string }>();
+  const result = new Map<number, { termId: string; termName: string }>();
+  for (const r of rows) {
+    const id = Number(r.moodleCourseId);
+    if (!result.has(id)) result.set(id, { termId: r.termId, termName: r.termName });
+  }
+  return result;
+}
+
+/** Ngày bắt đầu khóa Moodle (giây Unix, 0 = không đặt) theo ngày Việt Nam. */
+function courseStartDate(course: Pick<MoodleCourse, 'startdate'>): string | null {
+  return course.startdate > 0 ? toVnIsoDate(new Date(course.startdate * 1000)) : null;
+}
+
+/** Ngày bắt đầu khóa nằm ngoài [ngày bắt đầu, ngày kết thúc] của học kỳ (so theo ngày Việt Nam). */
+export function isStartOutsideTerm(
+  startDate: string | null,
+  term: Pick<Term, 'startDate' | 'endDate'>,
+): boolean {
+  if (!startDate) return false;
+  return startDate < toVnIsoDate(term.startDate) || startDate > toVnIsoDate(term.endDate);
+}
+
+/**
  * Danh sách khóa học Moodle + liên kết với học kỳ đang chọn. Khóa đã liên kết mà không còn trên
  * Moodle vẫn hiện (để Admin tắt).
  */
@@ -136,20 +189,30 @@ export async function listMoodleCourseRows(
   termId: string,
   client: MoodleClient = getMoodleClientFromEnv(),
 ): Promise<MoodleCourseRowDto[]> {
-  const [courses, links] = await Promise.all([
+  const dataSource = await getDataSource();
+  const [courses, links, term] = await Promise.all([
     listMoodleCourses(client),
-    (await getDataSource()).getRepository(MoodleCourseLink).find({ where: { termId } }),
+    dataSource.getRepository(MoodleCourseLink).find({ where: { termId } }),
+    dataSource.getRepository(Term).findOneByOrFail({ termId }),
   ]);
+  const others = await findOtherTermLinks(
+    courses.map((c) => c.id),
+    termId,
+  );
   const byCourse = new Map(links.map((l) => [l.moodleCourseId, l]));
   const rows: MoodleCourseRowDto[] = courses.map((c) => {
     const link = byCourse.get(c.id);
     byCourse.delete(c.id);
+    const startDate = courseStartDate(c);
     return {
       moodleCourseId: c.id,
       shortname: c.shortname,
       fullname: c.fullname,
       idnumber: c.idnumber.trim(),
       linkable: SECTION_CODE_PATTERN.test(c.idnumber.trim()),
+      startDate,
+      startOutsideTerm: isStartOutsideTerm(startDate, term),
+      otherTerm: others.get(c.id) ?? null,
       link: link ? toLinkDto(link) : null,
     };
   });
@@ -160,6 +223,9 @@ export async function listMoodleCourseRows(
       fullname: `${link.moodleFullname} (không còn trên Moodle)`,
       idnumber: link.sectionCode,
       linkable: false,
+      startDate: null,
+      startOutsideTerm: false,
+      otherTerm: null,
       link: toLinkDto(link),
     });
   }
@@ -208,6 +274,17 @@ export async function setMoodleLink(
   const term = await dataSource.getRepository(Term).findOneBy({ termId: input.termId });
   if (!term) throw new AppError('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.');
   if (term.closedAt) throw new AppError('TERM_CLOSED', `${term.termName} đã chốt.`);
+  if (input.enabled) {
+    const other = (await findOtherTermLinks([input.moodleCourseId], input.termId)).get(
+      input.moodleCourseId,
+    );
+    if (other) {
+      throw new AppError(
+        'MOODLE_COURSE_IN_OTHER_TERM',
+        `Khóa này đã nối với ${other.termName}. Mỗi khóa Moodle là 1 lớp học phần của 1 học kỳ — học kỳ mới cần khóa Moodle mới.`,
+      );
+    }
+  }
   const repo = dataSource.getRepository(MoodleCourseLink);
   let link = await repo.findOneBy({ termId: input.termId, moodleCourseId: input.moodleCourseId });
   if (!link) {

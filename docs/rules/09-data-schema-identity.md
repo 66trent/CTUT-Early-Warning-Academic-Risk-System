@@ -2,6 +2,8 @@
 
 Xem `00-project-context.md` cho glossary/enum dùng chung. File này là đặc tả field-level để dịch trực tiếp sang entity TypeORM (`src/db/entities`) — MUST khớp chính xác tên field, kiểu dữ liệu, nullable, khóa. Phạm vi: 7 bảng nền tảng (danh mục + đăng ký học phần + lịch học).
 
+> **Bản 2 — đang chạy:** các mục từ "User" tới "Quan hệ" mô tả code hiện tại. **Bản 3 — thiết kế, CHƯA cài:** mục cuối "Thiết kế bản 3" (Phase 14, 16) chỉ THÊM cột / quy tắc, không xóa cột đang có. Xem `00` mục "Hệ thống là gì".
+
 ## Quy ước kiểu → TypeORM (áp dụng cho cả `09`–`12`)
 
 | Kiểu trong spec | TypeORM / PostgreSQL |
@@ -123,3 +125,28 @@ RÀNG BUỘC:
 ## Quan hệ (TypeORM relation) tóm tắt
 
 `Student 1—n Enrollment` · `Course 1—n Enrollment` · `Term 1—n Enrollment` · `Student n—1 AdministrativeClass` · `AdministrativeClass n—1 Department` · `AdministrativeClass n—0..1 User` (qua `advisorId`) · `Enrollment n—1 ImportBatch` (qua `firstSeenBatchId`).
+
+## Thiết kế bản 3 — CHƯA cài (Phase 14, 16; tên tạm, chốt khi viết entity)
+
+Theo `08` bản 3 (duyệt 2026-12-19). Chỉ thêm cột / quy tắc; cột bản 2 giữ nguyên để dữ liệu cũ đọc được.
+
+**Term — học kỳ chạy lại** (Phase 16; `00` quy trình bản 3 bước 3):
+
+| Field | Kiểu | Null? | Ghi chú |
+|---|---|---|---|
+| isReplay | Boolean | NOT NULL, default `false` | `true` = học kỳ chạy lại cho NCKH: dữ liệu CHỈ vào qua lệnh chạy lại theo tuần; từ chối nạp file tay và đồng bộ Moodle |
+| replayWeek | Int | NULL | Tuần học đã nạp + đánh giá tới (NULL = chưa chạy tuần nào). Lệnh "tuần kế tiếp" = `replayWeek + 1` |
+| replayDatasetRef | String(255) | NULL | Đường dẫn thư mục bộ dữ liệu chuẩn trên máy (chỉ để ghi nhận nguồn; KHÔNG lưu nội dung file vào cột) |
+
+- **Tuần học k** = `[startDate + 7 × (k − 1) ngày, startDate + 7 × k ngày)` giờ Việt Nam, đều đặn từ `startDate`, KHÔNG bỏ tuần nghỉ (Tết); `asOf` của tuần k = 23:59:59 ngày cuối tuần k (`08`). Dùng chung cho học kỳ thường khi xuất dữ liệu nghiên cứu.
+- `startDate`, `endDate` của học kỳ chạy lại đặt theo học kỳ thật của dữ liệu (VD HK2 2026–2027), `termId` riêng (không trùng học kỳ thật — tránh bẫy "học kỳ liền trước theo `startDate`", HANDOFF #32). Giao diện xem như học kỳ thường (Cố vấn học tập thấy cảnh báo hiện dần theo tuần).
+- **Làm lại từ đầu** chỉ áp dụng cho `isReplay = true`: xóa toàn bộ dữ liệu gắn học kỳ đó (`Enrollment` + dữ liệu nguồn, lô nhập, `EvaluationRun`, `RuleTrigger`, `RiskScoreLog`, `Alert` + lịch sử, thông báo) trong 1 transaction, đặt `replayWeek = NULL`. MUST hỏi xác nhận + nhắc sao lưu; MUST từ chối với học kỳ thường. Audit Log ghi việc xóa.
+- Học kỳ chạy lại KHÔNG chốt theo học lực; chạy hết tuần cuối có thể chốt như học kỳ thường (`TERM_CLOSING`).
+
+**User — tài khoản hệ thống cho chạy lại** (Phase 16): `SYSTEM_REPLAY` — cùng kiểu `SYSTEM_MOODLE` (`06`): `SUSPENDED`, không có tài khoản Better Auth, email đuôi `.invalid` → không đăng nhập, không nhận thông báo. Là `performedBy` của lô nạp và `triggeredBy` của lần đánh giá do lệnh chạy lại tạo.
+
+**Enrollment** — thêm `enrolledAt` (DateTime, NULL): lúc sinh viên được ghi danh vào khóa Moodle nếu nguồn có (nhật ký / đồng bộ). CHỈ dùng khi chốt câu hỏi mở #8 (Phase 14: buổi / bài / tài liệu trước ngày ghi danh có tính cho em không — đề xuất: không, như Moodle). Bản 3 không dùng `attemptNumber`, `attemptOutcome` (không còn kết quả học phần — giữ cột). Nhóm của em trong lớp học phần: bảng `SectionGroupMember` (`10`). Quy tắc tự tạo `Enrollment` giữ nguyên: dòng hợp lệ đầu tiên của `(mssv, mã học phần)` trong bộ dữ liệu chuẩn.
+
+**Course**, **AdministrativeClass** — không đổi cột. `credits`, `theoryPeriods`, `practicePeriods` và `cohortYear` (học kỳ đầu khóa cho `ACA-03`) chỉ bản 2 dùng trong luật.
+
+**Khớp sinh viên** ở đường 4 file: lệnh ghép (Phase 15) lấy MSSV từ cột mã sinh viên của file điểm danh (diễn tập đã xác nhận có), ghép mã nội bộ Moodle của nhật ký / sổ điểm qua đó; KHÔNG suy MSSV từ email hay họ tên. Bộ dữ liệu chuẩn chỉ có MSSV; MSSV chưa có trong `Student` → `STUDENT_NOT_FOUND` như nạp file (`12`).

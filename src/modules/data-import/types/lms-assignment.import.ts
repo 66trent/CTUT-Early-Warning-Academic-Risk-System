@@ -25,6 +25,8 @@ import {
   ACADEMIC_REQUIRED_COLUMNS,
   type AcademicRowBase,
   checkAcademicReferences,
+  dueOutsideTerm,
+  isWithinTerm,
   pairKey,
   parseAcademicBase,
 } from './academic-row';
@@ -151,7 +153,10 @@ export const lmsAssignmentImport: ImportTypeDefinition<LmsAssignmentRow> = {
 
   async checkReferences(rows, em, batch, warn) {
     const existing = await findActivities(em, batch.termId ?? '', rows.map(activityRef));
-    const errors = await checkAcademicReferences(rows, em, batch, warn);
+    // Hạn nộp ngoài học kỳ = bài của học kỳ khác (lỗi 18/12: khóa Moodle HK1 nối vào HK2).
+    const errors = await checkAcademicReferences(rows, em, batch, warn, (row, term) =>
+      isWithinTerm(new Date(row.dueAt), term) ? null : dueOutsideTerm(row.dueAt, term),
+    );
     const warned = new Set<string>();
     rows.forEach((row, i) => {
       const current = existing.get(activityRefKey(activityRef(row)));

@@ -20,7 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { formatVnDateTime } from '@/lib/dates';
+import { formatVnDate, formatVnDateTime } from '@/lib/dates';
 import { toast } from '@/lib/notify';
 import {
   setMoodleLinkAction,
@@ -251,6 +251,17 @@ function RowActions({
   if (!canEdit) return null;
   const enabled = row.link?.enabled ?? false;
   if (!row.linkable && !enabled) return null;
+  if (row.otherTerm && !enabled) {
+    return (
+      <p className="text-right text-muted-foreground">
+        Đã nối với {row.otherTerm.termName}, không bật được ở học kỳ này
+      </p>
+    );
+  }
+  const startWarning =
+    row.startOutsideTerm && row.startDate
+      ? ` Lưu ý: khóa bắt đầu ngày ${formatVnDate(row.startDate)}, nằm ngoài học kỳ đang chọn — kiểm tra lại có đúng học kỳ không.`
+      : '';
   return (
     <div className="flex flex-wrap justify-end gap-2">
       <ConfirmActionButton
@@ -260,7 +271,7 @@ function RowActions({
         description={
           enabled
             ? 'Lần đồng bộ sau không đọc khóa học này nữa. Dữ liệu đã nhập vẫn giữ nguyên.'
-            : `Từ lần "Đồng bộ ngay" tới, điểm danh, trắc nghiệm, bài thực hành của khóa học này được đưa vào học kỳ đang chọn (mã lớp học phần ${row.idnumber}).`
+            : `Từ lần "Đồng bộ ngay" tới, điểm danh, trắc nghiệm, bài thực hành của khóa học này được đưa vào học kỳ đang chọn (mã lớp học phần ${row.idnumber}).${startWarning}`
         }
         confirmLabel={enabled ? 'Tắt' : 'Bật'}
         successMessage={enabled ? 'Đã tắt đồng bộ khóa học' : 'Đã bật đồng bộ khóa học'}
@@ -283,6 +294,12 @@ function buildColumns(termId: string, canEdit: boolean): ColumnDef<MoodleCourseR
         <div className="flex flex-col">
           <span className="font-medium">{row.original.fullname}</span>
           <span className="text-muted-foreground">{row.original.shortname}</span>
+          {row.original.startOutsideTerm && row.original.startDate && (
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+              Bắt đầu {formatVnDate(row.original.startDate)}, ngoài học kỳ đang chọn
+            </span>
+          )}
         </div>
       ),
     },

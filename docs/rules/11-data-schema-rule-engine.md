@@ -2,6 +2,8 @@
 
 Xem `00-project-context.md` và `08-business-rules-catalog.md` trước. File này đặc tả các bảng — phạm vi module `rule-engine` và `alerts`.
 
+> **Bản 2 — đang chạy:** các mục từ "Rule" tới "Quan hệ tóm tắt" mô tả code hiện tại (12 luật, `docs/rules/_luu-tru/08-business-rules-catalog-v2.md`). **Bản 3 — thiết kế, CHƯA cài:** mục cuối "Thiết kế bản 3" (Phase 16–17) — chỉ thêm giá trị enum / cột / cấu trúc JSON, các bảng giữ nguyên.
+
 ## Rule
 
 | Field | Kiểu | Null? | Khóa | Ghi chú |
@@ -181,3 +183,23 @@ RÀNG BUỘC: không cho 2 `EvaluationRun` `QUEUED`/`RUNNING` cùng `(termId, co
 ## Quan hệ tóm tắt
 
 `Rule 1—n RuleVersion` · `RuleVersion 1—n RuleTrigger, RiskScoreLog` · `Alert 1—n RuleTrigger, Intervention, Notification` · `Alert n—1 User` (qua `assignedAdvisorId`) · `Alert n—0..1 RiskScoreLog` · `Alert 1—n AlertStateHistory` · `EvaluationRun n—1 Term`.
+
+## Thiết kế bản 3 — CHƯA cài (Phase 16–17; tên giá trị là tên tạm)
+
+Theo `08` bản 3 (duyệt 2026-12-19).
+
+**Rule / RuleVersion**
+- `RuleGroup` thêm `ENGAGEMENT` (nhóm truy cập `ENG-*`) — enum Postgres ổn định → migration `ALTER TYPE … ADD VALUE` ở Phase 17. `ACADEMIC` giữ cho lịch sử.
+- Seed bản 3: 14 luật `ACTIVE` (`ATT-01/03/04/05`, `LMS-02/04/05/06/07/08`, `ENG-01/02/03`, `COMB-01`) + `RISK-SCORE` phiên bản mới (3 nhóm điểm danh · bài · truy cập). Luật giữ mã (`ATT-01`, `ATT-03`, `LMS-02`, `LMS-04`, `COMB-01`) = phiên bản mới của `Rule` có sẵn (bản cũ → `INACTIVE`).
+- **Ngừng dùng** (`ATT-02`, `LMS-01`, `LMS-03`, `ACA-01..04`, `COMB-02`): `Rule.status = ARCHIVED`, phiên bản đang `ACTIVE` → `INACTIVE`; engine chỉ chạy luật có `Rule.status = ACTIVE` VÀ phiên bản `ACTIVE`; giao diện ẩn luật `ARCHIVED`; `RuleTrigger` / `Alert` cũ giữ nguyên. (`RuleVersion.status = ARCHIVED` vẫn chỉ nghĩa "bản nháp Admin bỏ".)
+- `RuleVersion.severity` của luật nhiều mức bản 3 (`ATT-01`, `ATT-04`, `LMS-05`, `LMS-06`, `ENG-01`) = mức cao nhất luật có thể ra. Chỉ `ATT-01` ra được `CRITICAL` (`08` "Ý nghĩa mức").
+
+**RuleTrigger** — `inputSnapshot` bản 3 ghi các số dùng để quyết định (VD `T`, `H`, `V`, số buổi nghi lỗi / bỏ sót; `D`, `B`, chuỗi bỏ; `K`, `r`, `b`, `n`; danh sách mã buổi / mã bài liên quan) + `asOf`; `reason` chứa câu hành động (`08` điều 6). Validate Zod theo từng luật. Chấm hiệu quả (Phase 19) đọc `RuleTrigger` theo lần chạy tuần k, không đọc mức `Alert`.
+
+**RiskScoreLog** — `componentsUsed` bản 3: `[{ group: ATTENDANCE / LMS / ENGAGEMENT, status, weight, rawValue, normalized }]` (`rawValue`: `ΣV/ΣT`, `ΣB/ΣD`, trung bình `min(1, K/3)`); không còn `basis`.
+
+**EvaluationRun**
+- `EvaluationTrigger` thêm `REPLAY_WEEK` — lần đánh giá do lệnh chạy lại theo tuần tạo (`triggeredBy` = `SYSTEM_REPLAY`, `09`); thêm cột `replayWeek` (Int, NULL — tuần k của lần chạy). `asOf` = hết tuần k (`09`). Mỗi `(termId, replayWeek)` tối đa 1 lần `COMPLETED` cả học kỳ; chạy lại cùng tuần dùng lại logic idempotent sẵn có (không tạo `Alert` / thông báo trùng — `08`).
+- `dataWarnings` bản 3 = **kiểm tra chất lượng theo khóa** (`08`): `[{ sectionCode, code, count, detail? }]`, validate Zod. Mã (union): `SESSION_UNTAKEN` (bỏ sót điểm danh), `SESSION_SUSPECT` (buổi nghi lỗi), `ATTENDANCE_STALE`, `FEW_ACTIVITIES` (khóa ít bài), `SCHEDULE_GREW` (`T` tăng sau tuần 2), `UNEVEN_DURATION`, `ALL_PRESENT_STREAK`, `BULK_TAKEN` (nhiều buổi điểm danh cùng lúc), `OFF_CAMPUS_MARK`, `UNMAPPED_STATUS`, `LOG_WITHOUT_ATTENDANCE` (em có nhật ký mà không có trong điểm danh), `NO_DUE_DATE`, `GRADE_TIME_UNKNOWN`, `OVERRIDE_TIME_UNKNOWN`, `MAX_SCORE_MISSING`, `MULTI_GROUP_OVERRIDE`. Bảng chất lượng dữ liệu (Phase 19) đọc từ lần chạy cuối của học kỳ.
+
+**Alert / Notification** — bảng giữ nguyên. Học kỳ chạy lại: thông báo tạo như thường, `EMAIL` chỉ ra MailHog — lệnh chạy lại MUST từ chối chạy khi `SMTP_HOST` không trỏ tới MailHog cục bộ (tránh gửi thư thật cho Cố vấn học tập; chốt cách kiểm ở Phase 16).
