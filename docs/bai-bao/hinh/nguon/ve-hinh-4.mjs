@@ -66,7 +66,7 @@ const legend = SERIES.map((s, k) => {
 
 const a = panel(
   50,
-  '(a) Kendall τ-b, thứ hạng theo điểm rủi ro',
+  '(a) Kendall τ-b, thứ hạng theo điểm ưu tiên',
   0.88,
   1,
   [0.88, 0.92, 0.96, 1],

@@ -48,7 +48,7 @@
   <text x="158" y="138" class="t">Worker nền (BullMQ + Redis)</text>
   <text x="158" y="153">• Xử lý lô nhập, đồng bộ Moodle</text>
   <text x="158" y="167">• Đánh giá theo mốc dữ liệu t:</text>
-  <text x="164" y="179" class="s">12 luật + điểm rủi ro</text>
+  <text x="164" y="179" class="s">12 luật + điểm ưu tiên</text>
   <text x="158" y="193">• Gộp cảnh báo, gửi thông báo</text>
 
   <!-- Kho dữ liệu -->

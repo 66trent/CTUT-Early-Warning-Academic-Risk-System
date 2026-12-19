@@ -4,6 +4,8 @@ Xem `00-project-context.md` cho glossary/enum và `10-data-schema-source-records
 
 Phiên bản 2 (Phase 8a, chốt 2026-10-18 — đối soát dữ liệu thật của trường + Quy chế đào tạo 336/QĐ-ĐHKTCN, xem `docs/doi-soat-du-lieu-truong.md`). Thay đổi so với bản 1: điểm danh theo TIẾT, bỏ `ATT-03` (đi trễ — trường không có dữ liệu); LMS tách bài trắc nghiệm / bài thực hành (thêm `LMS-03`, `LMS-04`); kết quả học tập chỉ nạp khi học phần đã khóa điểm (bỏ điểm quá trình giữa kỳ) — `ACA-01` đổi nghĩa thành "không đạt học phần", `ACA-02` theo % tín chỉ, `ACA-03` thêm mức quy chế, thêm `ACA-04`; A = 3,8.
 
+> **Định hướng v3 (chốt 2026-12-18 cho NCKH, CHƯA cài — file này vẫn mô tả code hiện tại):** bỏ `ACA-01..04`, `COMB-02` và thành phần học lực của RiskScore (ngừng dùng, giữ code); điểm danh tính theo **buổi** (không theo tiết); thêm luật buổi học / bài mỗi buổi / truy cập Moodle (ATT-01..04, LMS-01..06, ENG-01..02, COMB-01 mới) + kết hợp học máy (hồi quy logistic, cây quyết định). Bản nháp + lý do: `docs/nckh-sv/DINH_HUONG_NCKH_CHOT.md` mục 4–5. Khi bắt đầu cài: viết lại file này TRƯỚC, rồi mới sửa code.
+
 **Hai loại ngưỡng** — ghi rõ trong báo cáo: (1) ngưỡng QUY CHẾ 336/QĐ-ĐHKTCN (vắng > 20% bị cấm thi — Điều 7 khoản 2 điểm d; tín chỉ không đạt > 50%; ĐTB học kỳ < 1,0, học kỳ đầu khóa < 0,8 — Điều 10 khoản 1 điểm a, b. Sửa 2026-12-16 sau khi đọc bản gốc: trước ghi nhầm "Điều 11"); (2) ngưỡng BÁO SỚM do nhóm đề xuất, CHƯA hiệu chỉnh bằng dữ liệu thật (10%, 15%, 25%, ĐTB < 2,0, giảm ≥ 1,0…). Admin đổi được cả hai qua phiên bản luật. Lời văn mức quy chế: "chạm ngưỡng … theo quy chế — tham khảo", KHÔNG phải quyết định học vụ.
 
 ## Bộ luật: 12 luật trên 4 nguồn dữ liệu

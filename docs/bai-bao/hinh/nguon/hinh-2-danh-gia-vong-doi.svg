@@ -37,7 +37,7 @@
     <text x="20" y="142" class="s">kèm số liệu và phiên bản ngưỡng đã dùng</text>
 
     <rect class="box" x="4" y="154" width="226" height="26" rx="3"/>
-    <text x="10" y="165"><tspan class="n">5.</tspan> Điểm rủi ro theo (1)–(3) và mức đủ dữ liệu</text>
+    <text x="10" y="165"><tspan class="n">5.</tspan> Điểm ưu tiên theo (1)–(3) và mức đủ dữ liệu</text>
     <text x="20" y="176" class="s">(chỉ để xếp thứ tự ưu tiên, không tạo cảnh báo)</text>
 
     <rect class="box" x="4" y="188" width="226" height="36" rx="3"/>

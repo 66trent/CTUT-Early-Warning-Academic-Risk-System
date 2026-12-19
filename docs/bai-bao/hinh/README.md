@@ -6,8 +6,8 @@ Mỗi hình có `.png` (chèn vào Word) và `.tiff` (nộp kèm, LZW, ≥ 600 d
 |---|---|---|
 | `hinh-1-kien-truc` | 17 cm (khung toàn trang) | **Hình 1. Kiến trúc và luồng dữ liệu của hệ thống.** ① nạp tệp hoặc đồng bộ chỉ đọc từ Moodle; ② đưa việc vào hàng đợi; ③ thông báo cho cố vấn học tập; ④ thao tác qua giao diện web. Ứng dụng web và worker dùng chung PostgreSQL |
 | `hinh-2-danh-gia-vong-doi` | 17 cm | **Hình 2. (a) Trình tự một lần đánh giá theo mốc dữ liệu t; (b) vòng đời cảnh báo.** Cố vấn học tập đóng cảnh báo bằng “Đã bỏ qua” hoặc “Không còn hiệu lực” từ mọi trạng thái đang mở (kể cả Mở lại) |
-| `hinh-3-chi-tiet-canh-bao` | 8,5 cm (1 cột), 688 dpi | **Hình 3. Chi tiết một cảnh báo trên màn hình cố vấn học tập** (dữ liệu giả lập, mốc 20/11/2025; dấu hiệu điểm danh mở rộng để xem số liệu gốc) |
-| `hinh-4-do-nhay` | 8,4 cm (1 cột) | **Hình 4. Độ ổn định thứ hạng khi thay đổi trọng số** (a) Kendall τ-b so với trọng số gốc; (b) tỷ lệ giữ lại nhóm 10% điểm cao nhất |
+| `hinh-3-chi-tiet-canh-bao` | thiết kế 8,5 cm (688 dpi); trong bài đặt **7,4 cm** (B8) | **Hình 3. Chi tiết một cảnh báo trên màn hình cố vấn học tập** (dữ liệu giả lập, mốc 20/11/2025; dấu hiệu điểm danh mở rộng để xem số liệu gốc) |
+| `hinh-4-do-nhay` | thiết kế 8,4 cm; trong bài đặt **7,4 cm** (B8) | **Hình 4. Độ ổn định thứ hạng khi thay đổi trọng số** (a) Kendall τ-b so với trọng số gốc; (b) tỷ lệ giữ lại nhóm 10% điểm cao nhất |
 
 Nguồn:
 - `nguon/hinh-1-kien-truc.svg`, `nguon/hinh-2-danh-gia-vong-doi.svg` — vẽ tay (1 đơn vị = 1 pt).
