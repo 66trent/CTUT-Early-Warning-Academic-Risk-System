@@ -125,10 +125,12 @@ function mappingOptions(): MoodleMappingOptions {
 let systemUserReady = false;
 /** Tài khoản hệ thống `SYSTEM_MOODLE` (không đăng nhập được) — tạo nếu chưa có. */
 export async function ensureMoodleSystemUser(): Promise<string> {
-  if (systemUserReady) return MOODLE_SYSTEM_USER_ID;
-  await (
-    await getDataSource()
-  )
+  const dataSource = await getDataSource();
+  if (systemUserReady) {
+    const exists = await dataSource.getRepository(User).existsBy({ userId: MOODLE_SYSTEM_USER_ID });
+    if (exists) return MOODLE_SYSTEM_USER_ID;
+  }
+  await dataSource
     .createQueryBuilder()
     .insert()
     .into(User)

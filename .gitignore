@@ -30,3 +30,25 @@ Thumbs.db
 
 # Moodle demo theo ngày chốt của lần dựng (scripts/moodle-setup.ts)
 docs/demo-data/moodle/*.local.json
+
+# NCKH: dữ liệu giả của lần diễn tập dựng lại (integrations/moodle/cli/ewars_nckh_drill.php)
+docs/nckh-sv/thu-dung-lai/du-lieu/
+
+# Tài liệu nội bộ — KHÔNG đưa lên repo công khai (người dùng chốt 2026-12-19):
+# kế hoạch NCKH (tên giảng viên, tin nhắn gửi giảng viên, góp ý), bản thảo bài báo chưa công bố
+docs/nckh-sv/
+docs/bai-bao/word/
+docs/bai-bao/Bai-bao-CTUT-EWARS.docx
+docs/bai-bao/ban-thao-*.md
+docs/bai-bao/tu-phan-bien-*.md
+# có email sinh viên / tên giảng viên — gỡ khỏi repo 2026-12-19 (bản cũ vẫn còn trong lịch sử Git)
+docs/bai-bao/_khong-dung/
+docs/bai-bao/KE_HOACH_BAI_BAO.md
+docs/BAO_CAO_TIEN_DO.md
+# script sửa báo cáo Word dùng đường dẫn máy cá nhân
+/insert_class_diagram.py
+/update_doc.py
+
+# Dữ liệu THẬT của sinh viên (NCKH HK2 2026–2027) — chỉ để trong thư mục này, không bao giờ commit
+du-lieu-that/
+*.mbz

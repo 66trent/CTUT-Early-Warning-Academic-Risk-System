@@ -1,0 +1,53 @@
+{
+  "signals": 50950,
+  "byRule": {
+    "ATT-01": 16988,
+    "LMS-01": 13414,
+    "COMB-01": 8882,
+    "LMS-02": 1736,
+    "ATT-02": 4356,
+    "LMS-03": 5134,
+    "LMS-04": 370,
+    "COMB-02": 70
+  },
+  "checks": {
+    "G1": {
+      "pass": 50950,
+      "applicable": 50950
+    },
+    "G2": {
+      "pass": 50950,
+      "applicable": 50950
+    },
+    "G3": {
+      "pass": 50950,
+      "applicable": 50950
+    },
+    "G4": {
+      "pass": 50950,
+      "applicable": 50950
+    },
+    "G5": {
+      "pass": 50950,
+      "applicable": 50950
+    },
+    "G6": {
+      "pass": 50950,
+      "applicable": 50950
+    },
+    "G7": {
+      "pass": 3622,
+      "applicable": 3622
+    },
+    "G8": {
+      "pass": 50950,
+      "applicable": 50950
+    },
+    "G9": {
+      "pass": 50950,
+      "applicable": 50950
+    }
+  },
+  "explicitDate": 21344,
+  "failures": []
+}

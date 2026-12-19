@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 238 368" width="238" height="368" font-family="Times New Roman, serif" font-size="8" fill="#191919">
+  <!-- Hình 4. Độ nhạy thứ hạng ưu tiên theo trọng số. Sinh bằng ve-hinh-4.mjs — đừng sửa tay. -->
+  <style>.t{font-weight:bold;font-size:8.5}.ax{font-size:7.5;fill:#333}</style>
+<circle cx="10" cy="8" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/><text x="18" y="10.8" class="ax">Bộ chuẩn, mốc 10/10 (106 sinh viên)</text>
+<rect x="7.4" y="16.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/><text x="18" y="21.8" class="ax">Bộ chuẩn, mốc 20/11 (106 sinh viên)</text>
+<path d="M10,26.8 L13,32.4 L7,32.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/><text x="18" y="32.8" class="ax">Dữ liệu sinh ngẫu nhiên (5.000 sinh viên)</text>
+<text x="4" y="50" class="t">(a) Kendall τ-b, thứ hạng theo điểm ưu tiên</text>
+<line x1="62" y1="58" x2="62" y2="184" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="62" y="193" text-anchor="middle" class="ax">0,88</text>
+<line x1="117.33333333333339" y1="58" x2="117.33333333333339" y2="184" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="117.33333333333339" y="193" text-anchor="middle" class="ax">0,92</text>
+<line x1="172.66666666666663" y1="58" x2="172.66666666666663" y2="184" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="172.66666666666663" y="193" text-anchor="middle" class="ax">0,96</text>
+<line x1="228" y1="58" x2="228" y2="184" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="228" y="193" text-anchor="middle" class="ax">1,00</text>
+<line x1="62" y1="184" x2="228" y2="184" stroke="#666" stroke-width="0.6"/>
+<text x="57" y="69.8" text-anchor="end" class="ax">0,3 / 0,3 / 0,4</text>
+<circle cx="198.9864665512155" cy="62" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="103.95159635892185" y="64.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M124.79397075883493,68.8 L127.79397075883493,74.4 L121.79397075883493,74.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="87.8" text-anchor="end" class="ax">0,3 / 0,4 / 0,3</text>
+<circle cx="180.8682414664745" cy="80" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="86.53871897058674" y="82.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M129.7328764528043,86.8 L132.7328764528043,92.4 L126.7328764528043,92.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="105.8" text-anchor="end" class="ax">0,4 / 0,2 / 0,4</text>
+<circle cx="142.55647488935927" cy="98" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="165.1060909812509" y="100.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M163.70457641740194,104.8 L166.70457641740194,110.4 L160.70457641740194,110.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="123.8" text-anchor="end" class="ax">0,4 / 0,4 / 0,2</text>
+<circle cx="199.7795991274625" cy="116" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="177.17895902544015" y="118.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M131.8206004882,122.8 L134.8206004882,128.4 L128.8206004882,128.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="141.8" text-anchor="end" class="ax">0,5 / 0,2 / 0,3</text>
+<circle cx="147.347700596498" cy="134" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="107.98546710333989" y="136.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M163.29279514591275,140.8 L166.29279514591275,146.4 L160.29279514591275,146.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="159.8" text-anchor="end" class="ax">0,5 / 0,3 / 0,2</text>
+<circle cx="175.5426074497355" cy="152" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="132.16366634876965" y="154.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M115.36631524548265,158.8 L118.36631524548265,164.4 L112.36631524548265,164.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="177.8" text-anchor="end" class="ax">bằng nhau (⅓)</text>
+<circle cx="210.8051482632095" cy="170" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="163.96110857677903" y="172.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M175.31734509833467,176.8 L178.31734509833467,182.4 L172.31734509833467,182.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="4" y="210" class="t">(b) Trùng nhóm 10% điểm cao nhất (%)</text>
+<line x1="62" y1="218" x2="62" y2="344" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="62" y="353" text-anchor="middle" class="ax">80</text>
+<line x1="103.5" y1="218" x2="103.5" y2="344" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="103.5" y="353" text-anchor="middle" class="ax">85</text>
+<line x1="145" y1="218" x2="145" y2="344" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="145" y="353" text-anchor="middle" class="ax">90</text>
+<line x1="186.5" y1="218" x2="186.5" y2="344" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="186.5" y="353" text-anchor="middle" class="ax">95</text>
+<line x1="228" y1="218" x2="228" y2="344" stroke="#e1e1e1" stroke-width="0.5"/>
+<text x="228" y="353" text-anchor="middle" class="ax">100</text>
+<line x1="62" y1="344" x2="228" y2="344" stroke="#666" stroke-width="0.6"/>
+<text x="57" y="229.8" text-anchor="end" class="ax">0,3 / 0,3 / 0,4</text>
+<circle cx="228" cy="222" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="149.9454545454545" y="224.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M76.93999999999997,228.8 L79.93999999999997,234.4 L73.93999999999997,234.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="247.8" text-anchor="end" class="ax">0,3 / 0,4 / 0,3</text>
+<circle cx="77.09090909090905" cy="240" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="149.9454545454545" y="242.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M183.17999999999995,246.8 L186.17999999999995,252.4 L180.17999999999995,252.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="265.8" text-anchor="end" class="ax">0,4 / 0,2 / 0,4</text>
+<circle cx="152.5454545454545" cy="258" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="225.4" y="260.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M159.93999999999997,264.8 L162.93999999999997,270.4 L156.93999999999997,270.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="283.8" text-anchor="end" class="ax">0,4 / 0,4 / 0,2</text>
+<circle cx="228" cy="276" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="74.49090909090906" y="278.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M199.77999999999994,282.8 L202.77999999999994,288.4 L196.77999999999994,288.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="301.8" text-anchor="end" class="ax">0,5 / 0,2 / 0,3</text>
+<circle cx="152.5454545454545" cy="294" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="149.9454545454545" y="296.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M183.17999999999995,300.8 L186.17999999999995,306.4 L180.17999999999995,306.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="319.8" text-anchor="end" class="ax">0,5 / 0,3 / 0,2</text>
+<circle cx="228" cy="312" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="74.49090909090906" y="314.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M181.52000000000004,318.8 L184.52000000000004,324.4 L178.52000000000004,324.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="57" y="337.8" text-anchor="end" class="ax">bằng nhau (⅓)</text>
+<circle cx="228" cy="330" r="2.8" fill="#257de0" stroke="#fff" stroke-width="0.8"/>
+<rect x="225.4" y="332.4" width="5.2" height="5.2" fill="#f47230" stroke="#fff" stroke-width="0.8"/>
+<path d="M183.17999999999995,336.8 L186.17999999999995,342.4 L180.17999999999995,342.4 z" fill="#00a888" stroke="#fff" stroke-width="0.8"/>
+<text x="4" y="365" class="ax" font-style="italic">Trục dọc: trọng số điểm danh / LMS / học lực; gốc 0,4 / 0,3 / 0,3.</text>
+</svg>

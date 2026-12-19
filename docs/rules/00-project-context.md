@@ -8,6 +8,8 @@ CTUT-EWARS (Early Warning Academic Risk System): hệ thống phát hiện dấu
 
 Nguồn điểm danh + LMS từ Phase 10 (chốt hướng 2026-11-07; 10a–10c xong — Chạy tay + Tự động): ngoài nạp file, đồng bộ CHỈ ĐỌC từ Moodle (Web service REST + plugin `local_ewars` đẩy sự kiện; chế độ Tự động / Chạy tay) — thiết kế ở `docs/tich-hop-moodle.md`. Kết quả học phần vẫn chỉ nạp file.
 
+Định hướng NCKH (chốt 2026-12-18, CHƯA cài): bỏ nguồn kết quả học phần / điểm học lực, điểm danh theo buổi, thêm dữ liệu truy cập Moodle, kết hợp học máy với hệ luật ("rule engine tự viết" vẫn giữ; học máy là phiên bản luật đặc biệt, chỉ tham khảo). Dữ liệu thật HK2 2026–2027 từ 4–5 lớp học phần; HK2 CHỈ THU dữ liệu, không gửi cảnh báo trong kỳ (sửa 18/12 tối). Chốt 19/12: không có quyền quản trị EL → cuối kỳ mỗi GV gửi 4 file (sao lưu khóa không kèm sinh viên, điểm danh, sổ điểm, nhật ký) → lệnh terminal ghép thành bộ dữ liệu chuẩn + báo cáo kiểm tra chéo; danh sách lớp học phần + lớp sinh hoạt thật do người dùng xin → nhập sinh viên như hiện nay; chạy lại bằng lệnh terminal **theo từng tuần học** (không bỏ tuần nghỉ), tạo cảnh báo thật trong 1 học kỳ chạy lại riêng; mọi tệp xuất cho nghiên cứu chỉ có mã giả. Chi tiết: `docs/nckh-sv/DINH_HUONG_NCKH_CHOT.md`, đánh giá + lộ trình Phase 13–19: `docs/nckh-sv/DANH_GIA_HE_THONG_TRUOC_NCKH.md` (2 file này giữ ở máy, không lên repo).
+
 Tên hiển thị của hệ thống (giao diện, email, tiêu đề trang) đọc từ biến môi trường `NEXT_PUBLIC_APP_NAME` — MUST NOT ghi cứng ở nhiều nơi.
 
 ## Ranh giới phạm vi — bất biến, không được vi phạm dưới bất kỳ lý do nào

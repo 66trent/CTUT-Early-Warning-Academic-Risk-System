@@ -12,7 +12,7 @@ const conditionSchema = z.object({
   /** Mức báo sớm (nhóm đề xuất): ĐTB < ngưỡng. */
   warnBelow: gpa,
   warnSeverity: severitySchema,
-  /** Ngưỡng quy chế (Điều 11b): học kỳ thường / học kỳ đầu khóa. */
+  /** Ngưỡng quy chế (Điều 10.1b): học kỳ thường / học kỳ đầu khóa. */
   regulationBelow: gpa,
   firstTermRegulationBelow: gpa,
   regulationSeverity: severitySchema,
@@ -30,7 +30,7 @@ export function assessGpa(academics: TermAcademics, c: Aca03Condition, isFirstTe
 }
 
 /**
- * ACA-03 — ĐTB học kỳ thấp (docs/rules/08, Quy chế 336 Điều 11b). ĐTB hệ 4 quy đổi từ điểm chữ
+ * ACA-03 — ĐTB học kỳ thấp (docs/rules/08, Quy chế 336 Điều 10.1b). ĐTB hệ 4 quy đổi từ điểm chữ
  * theo `gradeScale` của RISK-SCORE (A = 3,8); so sánh số nguyên phần mười.
  */
 export const aca03: StudentRule<Aca03Condition> = {

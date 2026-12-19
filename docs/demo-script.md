@@ -28,7 +28,7 @@ npm run moodle:setup -- --reset
 5. Admin → **Học kỳ** → **Học kỳ 1, 2026–2027** → **Đặt làm hiện tại**.
 6. `docker ps` chỉ có 1 `ewars-app-1` + 1 `ewars-worker-1`; KHÔNG chạy `npm run dev` / worker ở máy cùng lúc (bẫy: container cũ tự bật lại → app cũ trả 404 cho chuông Moodle, worker cũ tranh job).
 7. Diễn tập trọn M6 trước ít nhất 1 ngày, xong làm lại bước 3–5.
-8. Ngày chốt (hôm qua) phải trong **05/11–20/12/2026** (giới hạn dữ liệu Moodle demo).
+8. Ngày chốt (hôm qua) phải trong **05/11–20/12/2026** (giới hạn dữ liệu Moodle demo). Dữ liệu dựng chỉ đúng khoảng 1 tuần (điểm danh cũ hơn 14 ngày bị coi là quá hạn) → chạy `moodle:setup -- --reset` trong 1–2 ngày trước buổi trình diễn.
 
 Cửa sổ: Chrome = Admin (`/admin/moodle`) · Edge = GV001 · Chrome ẩn danh = SV `KTPM2411903` · Firefox = Moodle `gv.moodle` (khóa Mạng máy tính → Điểm danh) · tab MailHog · terminal (lệnh dự phòng).
 

@@ -51,4 +51,4 @@ PHẢI KHÔNG: `903` `ATT-02` (ngày chốt cũ nhất trong 14 ngày 20/10 = 12
 
 ## 4. Không phụ thuộc ngày dựng
 
-Dựng Moodle ở ngày chốt khác (05/11–20/12/2026) cho cùng danh sách 12 dấu hiệu / 9 cảnh báo khi chạy đánh giá với mốc = ngày chốt (bất biến kiểm ở `tests/unit/data-import/moodle-demo-spec.test.ts`); chỉ số dòng điểm danh tăng theo số buổi đã học.
+Dựng Moodle ở ngày chốt khác (05/11–20/12/2026) cho cùng danh sách 12 dấu hiệu / 9 cảnh báo khi chạy đánh giá với mốc = ngày chốt (bất biến kiểm ở `tests/unit/data-import/moodle-demo-spec.test.ts`); chỉ số dòng điểm danh tăng theo số buổi đã học. Ngày chốt sau buổi 15 → cả lịch dời nguyên tuần để buổi gần nhất cách ngày chốt ≤ 6 ngày (đủ 15 buổi = 600 dòng điểm danh); nếu không, điểm danh quá `freshnessDays` (14 ngày) bị coi là quá hạn và mất mọi dấu hiệu điểm danh (lỗi sửa 17/12/2026). Chạy đánh giá quá ~1 tuần sau ngày dựng cũng gặp lại lỗi này → dựng lại.

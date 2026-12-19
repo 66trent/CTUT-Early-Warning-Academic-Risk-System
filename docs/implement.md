@@ -413,3 +413,81 @@ Giảng viên yêu cầu. Người dùng chốt: CVHT CHỦ ĐỘNG bấm gửi 
 **DoD:** `typecheck`, `lint`, `format:check`, `migration:check`, `test`, `build` xanh; nghiệm thu bộ demo v4 không đổi. **Kiểm tra tay:** đăng nhập GV001 → xác nhận 1 cảnh báo (ô gửi đã bật sẵn, không gõ gì) → MailHog (`127.0.0.1:8025`) có thư tới email sinh viên đúng nội dung; hồ sơ sinh viên có can thiệp loại Email; đăng nhập sinh viên đó thấy cảnh báo.
 
 **Kết quả (2026-12-16):** migration `Phase12StudentEmail` (`notifications.intervention_id`, `evaluation_run_id` cho phép NULL — chỉ thêm, không mất dữ liệu); service `alerts/services/student-email.service.ts`, mẫu `student-email-template.ts`; giao diện `components/alerts/{student-email-panel,bulk-email-bar}.tsx`. 501 test (+17), build xanh; kiểm tay GV001: xác nhận + gửi, gửi hàng loạt (2 thư, bỏ qua 1), MailHog nhận thư, sinh viên `KTPM2411903` thấy cảnh báo; khổ điện thoại không tràn. Admin bị chặn ở `runAction` (chỉ `ADVISOR`) — chưa có test riêng cho Server Action.
+
+---
+
+## Phase 13–19 — Tái cấu trúc trước NCKH (chốt 2026-12-19)
+
+Bối cảnh: HK2 2026–2027 chỉ THU dữ liệu thật ở 4–5 lớp học phần (Moodle của trường), không cảnh báo trong kỳ. Cuối kỳ (khoảng 4/2027) mỗi giảng viên gửi 4 file. Hệ thống phải dựng lại, chạy lại từng tuần, xuất dữ liệu cho học máy. Bản đánh giá 41 vấn đề + lý do: `docs/nckh-sv/DANH_GIA_HE_THONG_TRUOC_NCKH.md` (giữ ở máy, không lên repo).
+
+Người dùng chốt 2026-12-19:
+- Không có quyền quản trị Moodle trường → chỉ đường **4 file / giảng viên**: sao lưu khóa không kèm sinh viên (bài, hạn nộp, giờ trắc nghiệm, lịch buổi, nhóm), điểm danh, sổ điểm, nhật ký khóa.
+- Ghép 4 file bằng **lệnh terminal** → bộ dữ liệu chuẩn + báo cáo kiểm tra chéo (không diễn lại vào Moodle, không màn tải lên giao diện).
+- Danh sách lớp học phần + lớp sinh hoạt thật do người dùng xin → nhập sinh viên như hiện nay.
+- **Lệnh chạy lại theo tuần học** (tuần đều đặn từ ngày bắt đầu học kỳ, không bỏ tuần nghỉ): nạp dữ liệu tới hết tuần k → đánh giá → cảnh báo thật trong 1 học kỳ chạy lại riêng; có lệnh làm lại từ đầu. Học máy cũng lấy mốc theo tuần.
+- Bộ demo v5 thay v4, dựng giống cấu trúc lớp thật, đa dạng để thử học máy trước.
+- Gộp chuỗi PR vào `main` trước khi làm bản mới. Tài liệu nhạy cảm và dữ liệu thật không lên repo (`.gitignore`: `docs/nckh-sv/`, bản thảo bài báo, `du-lieu-that/`, `*.mbz`).
+
+Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập trọn quy trình (4/2027). **Mốc cứng:** Phase 15 ghép được 4 file của khóa giảng viên hướng dẫn tải thử sau 2–3 tuần học.
+
+### Phase 13 — Dọn nền + đặc tả luật v3
+
+- [ ] Commit việc dở trên `bai-bao` (sửa lịch buổi Moodle demo, `.gitignore`, gỡ 3 mục nhạy cảm, `ewars_nckh_drill.php`) — xem `git status` trước.
+- [ ] Gộp chuỗi PR #9–#24 (kể cả #18 nâng Next.js) vào `main` theo thứ tự: đổi base từng PR sang `main` rồi merge commit. Gắn tag `v1-do-an-3`. Nhánh `phase-13` tạo từ `main`. `npm audit` lại.
+- [ ] Sửa lỗi 18/12: 1 khóa Moodle chỉ nối 1 học kỳ; kiểm hạn nộp bài thực hành nằm trong học kỳ (`TERM_MISMATCH`); cảnh báo khi ngày bắt đầu khóa nằm ngoài học kỳ. Có test.
+- [ ] Viết lại `08` theo luật v3, hỏi người dùng từng điểm: ENG-01 tính theo lịch học + không đếm thao tác điểm danh là "vào khóa"; ENG-02 với tuần không có buổi học; luật đổi nghĩa thì cấp mã mới (không dùng lại LMS-02/03 cũ); cách chấm tách ca đã vượt ngưỡng tại mốc.
+- [ ] Sửa `00`, `09`–`12` cho mô hình mới: buổi học, trạng thái điểm danh từng buổi, bài áp dụng cho ai, mã bài ổn định, truy cập theo ngày, bộ dữ liệu chuẩn, học kỳ chạy lại.
+
+**DoD:** `main` CI xanh (`typecheck`, `lint`, `format:check`, `migration:check`, `test`, `build`); `08` v3 được người dùng duyệt. **Kiểm tra tay:** GitHub không còn PR nào của chuỗi đang mở; trang Kết nối Moodle từ chối nối 1 khóa vào học kỳ thứ hai.
+
+### Phase 14 — Dữ liệu theo buổi, theo bài, theo ngày
+
+- [ ] Entity + migration (sao lưu DB trước): buổi học (học phần × học kỳ × lớp học phần × bắt đầu × thời lượng × nhóm, mã ổn định); trạng thái điểm danh (`Enrollment` × buổi: P/L/E/A/chưa ghi danh, lúc ghi nếu có); bài áp dụng cho ai (theo nhóm / danh sách sinh viên, hạn riêng theo nhóm); mã bài ổn định (ID number giảng viên đặt, không có thì loại + tên + hạn nộp); truy cập theo ngày (`Enrollment` × ngày: số lần vào khóa, số lượt bấm, có thao tác điểm danh); tài liệu + lượt mở đầu tiên. Giữ `AttendanceSummary` làm nguồn cũ (ngừng dùng).
+- [ ] Bộ dữ liệu chuẩn: mẫu CSV mới ở `public/templates/` + loại nhập mới ở `data-import/types` (vẫn nạp 2 bước, kiểm dòng, lô nhiều file).
+- [ ] Mapper Moodle web service ghi theo buổi + nhóm + giới hạn truy cập (dùng cho demo).
+- [ ] Ghép ký hiệu điểm danh theo từng khóa (tự đoán P/L/E/A, Admin xác nhận) — gói tiếng Việt có thể đổi ký hiệu.
+- [ ] Hỏi đầu phase: sinh viên vào khóa muộn — buổi trước ngày ghi danh có tính vào tổng của em đó không (câu hỏi #8, đề xuất: không, như Moodle).
+
+**DoD:** migration chạy được trên DB trống và DB dev; test nạp mẫu chuẩn; test lớp chia 2 nhóm: mẫu số mỗi em chỉ gồm buổi của nhóm mình, bài của nhóm khác không bị tính "không nộp".
+
+### Phase 15 — Lệnh ghép 4 file của giảng viên ⚑
+
+- [ ] Moodle demo đúng phiên bản Moodle + Attendance của trường, gói tiếng Việt (chờ biết phiên bản) — để sinh file mẫu và chụp ảnh hướng dẫn giảng viên.
+- [ ] Lệnh terminal (phát triển từ `dung_lai.py`, chuyển vào `scripts/`; hỏi đầu phase: giữ Python hay viết lại TypeScript): vào = thư mục 4 file của 1 khóa; ra = bộ dữ liệu chuẩn (Phase 14) + **báo cáo kiểm tra chéo**: số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh (bị hủy ghi danh); file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ. Đọc nhãn tiếng Việt và tiếng Anh; nhật ký CSV/xlsx; điểm danh xlsx; sổ điểm xlsx/ods/csv; sao lưu `.mbz` (đọc XML bên trong, không cần khôi phục vào Moodle).
+- [ ] Dữ liệu cá nhân: dữ liệu thật chỉ đặt ở `du-lieu-that/`; IP chỉ dùng tính cờ "trong / ngoài mạng trường" rồi bỏ; không ghi họ tên vào bộ dữ liệu chuẩn.
+- [ ] Test so khớp với dữ liệu gốc của diễn tập (bộ fixture nhỏ, chạy được trong CI).
+
+**DoD:** ghép 4 file diễn tập khớp kết quả `dung_lai.py` (điểm danh, bài nộp, lượt làm, truy cập theo ngày); ghép được 4 file khóa giảng viên hướng dẫn tải thử giữa kỳ. **Kiểm tra tay:** đọc báo cáo kiểm tra chéo, nạp bộ dữ liệu chuẩn qua trang Nhập dữ liệu.
+
+### Phase 16 — Lệnh chạy lại theo tuần
+
+- [ ] Lệnh terminal: tạo / dùng học kỳ chạy lại riêng; `tuần k` → nạp phần dữ liệu chuẩn phát sinh tới hết tuần k → chạy đánh giá với `asOf` = hết tuần k → cảnh báo thật; in tóm tắt (số em mới bị báo, theo mức, theo luật). Có "tuần kế tiếp" và "làm lại từ đầu" (chỉ xóa học kỳ chạy lại, hỏi xác nhận).
+- [ ] Tuần tính đều đặn từ ngày bắt đầu học kỳ, không bỏ tuần nghỉ. Email chỉ ra MailHog; người thực hiện ghi là tài khoản hệ thống.
+- [ ] Test: sau lệnh tuần k, DB không có dữ liệu phát sinh sau tuần k; chạy lại cùng tuần không tạo cảnh báo / thông báo trùng.
+
+**DoD:** chạy tuần 1 → hết học kỳ trên dữ liệu diễn tập. **Kiểm tra tay:** đăng nhập Cố vấn học tập sau mỗi tuần, thấy cảnh báo hiện dần; giao diện không "biết trước" dữ liệu tuần sau.
+
+### Phase 17 — Bộ luật v3
+
+- [ ] Cài theo `08` mới: 1 file / luật, registry, seed, ≥ 4 ca test / luật; điểm ưu tiên 3 nhóm (điểm danh · bài · truy cập); độ mới tính theo buổi (bỏ `freshnessDays` theo ngày); kiểm chất lượng dữ liệu theo khóa; câu hành động trong lý do ("còn được vắng N buổi").
+- [ ] Ngừng dùng ACA-01..04, COMB-02, nạp kết quả học phần, chốt học kỳ theo học lực (ẩn giao diện, giữ code).
+- [ ] Mẫu lời nhắn email sinh viên + nhãn giao diện theo luật mới.
+
+**DoD:** coverage `rule-engine` ≥ 90%; test chống rò rỉ thời gian và thiếu dữ liệu (`FULL` / `PARTIAL` / `INSUFFICIENT`) theo 3 nhóm mới.
+
+### Phase 18 — Bộ demo v5 + nghiệm thu
+
+- [ ] Dựng 5 lớp học phần trên Moodle demo (mở rộng `ewars_nckh_drill.php`), cấu trúc theo danh sách lớp học phần + lớp sinh hoạt thật người dùng gửi; 6 kiểu hành vi + tình huống xấu (quên điểm danh, khóa ít bài, gia hạn, rút giữa kỳ, vào muộn, nghỉ Tết, nhóm thực hành).
+- [ ] Xuất 4 file / khóa như giảng viên → lệnh ghép → lệnh chạy lại theo tuần (thử trọn đường đi của dữ liệu thật).
+- [ ] `KET_QUA_MONG_DOI.md` v5 theo tuần; test nghiệm thu so khớp ~20% sinh viên tính tay; bộ v4 lưu trữ `_luu-tru-v4/`; cập nhật `demo:reset`, kịch bản trình diễn.
+
+**DoD:** nghiệm thu v5 xanh trên trọn đường đi.
+
+### Phase 19 — Công cụ nghiên cứu
+
+- [ ] Xuất dấu hiệu theo tuần (~10 dấu hiệu, chỉ dữ liệu tới hết tuần k, xếp hạng trong lớp) + kết quả từng luật + đáp án Đ1–Đ3 — chỉ mã giả, bảng ghép mã để riêng ngoài hệ thống.
+- [ ] Bảng chỉ số: độ nhạy, độ chính xác, báo trước mấy tuần, số cảnh báo mỗi lớp, khoảng tin cậy; tách ca đã vượt ngưỡng tại mốc.
+- [ ] Bảng chất lượng dữ liệu theo khóa (buổi chưa điểm danh, khóa ít bài, bấm điểm danh ngoài mạng trường).
+- [ ] Sổ tay Python mẫu chạy trên v5.
+
+**DoD:** chạy trọn ghép → chạy lại → xuất → chấm trên v5. Trước khi nhận dữ liệu thật: diễn tập trọn quy trình, chốt máy giữ dữ liệu và người giữ bảng ghép mã.
