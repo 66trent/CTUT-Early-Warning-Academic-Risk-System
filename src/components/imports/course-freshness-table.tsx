@@ -91,15 +91,15 @@ export function CourseFreshnessTable({ courses }: { courses: CourseFreshnessDto[
       <div className="flex flex-wrap gap-1">
         <Button
           size="sm"
-          variant={onlyAttention ? 'default' : 'outline'}
+          variant={onlyAttention ? 'secondary' : 'ghost'}
           aria-pressed={onlyAttention}
           onClick={() => setOnlyAttention(true)}
         >
-          Cần nạp ({attention.length})
+          Cần nhập ({attention.length})
         </Button>
         <Button
           size="sm"
-          variant={onlyAttention ? 'outline' : 'default'}
+          variant={onlyAttention ? 'ghost' : 'secondary'}
           aria-pressed={!onlyAttention}
           onClick={() => setOnlyAttention(false)}
         >
@@ -113,7 +113,7 @@ export function CourseFreshnessTable({ courses }: { courses: CourseFreshnessDto[
         emptyMessage={
           onlyAttention
             ? 'Mọi học phần đều đã có dữ liệu điểm danh và LMS đều đặn.'
-            : 'Học kỳ chưa có học phần nào — học phần tự tạo khi nạp dữ liệu học tập đầu tiên.'
+            : 'Học kỳ chưa có học phần nào, học phần tự tạo khi nhập dữ liệu học tập đầu tiên.'
         }
       />
     </div>

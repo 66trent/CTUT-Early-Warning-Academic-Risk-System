@@ -89,7 +89,7 @@ const columns: ColumnDef<RunStudentRowDto>[] = [
   },
   {
     accessorKey: 'riskScore',
-    header: 'Điểm rủi ro',
+    header: 'Điểm ưu tiên',
     meta: { sortKey: 'riskScore' },
     cell: ({ row }) => <RiskScoreBar value={row.original.riskScore} />,
   },
@@ -114,7 +114,7 @@ export function RunStudentsTable({
 }: {
   rows: RunStudentRowDto[];
   sort: { sort: string | null; dir: SortDir };
-  emptyMessage: string;
+  emptyMessage: React.ReactNode;
 }) {
   return (
     <DataTable

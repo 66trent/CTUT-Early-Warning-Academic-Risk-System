@@ -20,7 +20,7 @@ export const ADVISOR_GUIDE: QuickGuide = {
     },
     {
       title: 'Xác nhận rồi liên hệ sinh viên',
-      text: 'Sinh viên chỉ thấy cảnh báo SAU KHI bạn xác nhận. Gọi điện, gặp trực tiếp hoặc gửi email rồi ghi lại can thiệp.',
+      text: 'Sinh viên chỉ thấy cảnh báo sau khi bạn xác nhận. Gọi điện, gặp trực tiếp hoặc gửi email rồi ghi lại can thiệp.',
     },
     {
       title: 'Theo dõi và đóng',
@@ -38,7 +38,7 @@ export const STUDENT_GUIDE: QuickGuide = {
     },
     {
       title: 'Điều nên chú ý',
-      text: 'Khi Cố vấn học tập đã trao đổi với bạn về một điểm cần cải thiện, khối "Tổng quan" sẽ hiện gợi ý cụ thể.',
+      text: 'Khi Cố vấn học tập đã trao đổi với bạn về một điểm cần cải thiện, khối "Việc nên làm" sẽ hiện gợi ý cụ thể.',
     },
     {
       title: 'Cần hỗ trợ',

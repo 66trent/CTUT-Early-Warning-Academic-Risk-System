@@ -72,7 +72,7 @@ export default async function AdminAlertsPage({
     return `/admin/alerts?${query.toString()}`;
   };
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         helpHref={HELP_LINKS.alerts}
         title="Cảnh báo sớm"
@@ -120,7 +120,7 @@ export default async function AdminAlertsPage({
                 <EmptyState
                   icon={ShieldCheck}
                   title="Chưa có cảnh báo nào trong học kỳ này"
-                  description="Cảnh báo xuất hiện sau khi nạp dữ liệu học tập và chạy đánh giá."
+                  description="Cảnh báo xuất hiện sau khi nhập dữ liệu học tập và chạy đánh giá."
                   action={{ href: '/admin/evaluations', label: 'Chạy đánh giá' }}
                 />
               )
