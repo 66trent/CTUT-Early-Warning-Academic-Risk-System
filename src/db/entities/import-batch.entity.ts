@@ -48,6 +48,24 @@ export interface ImportCourseCard {
 }
 
 /** Cột `summary` — validate bằng Zod (`importSummarySchema`) trước khi ghi. */
+/** Tóm tắt lô bộ dữ liệu chuẩn (`COURSE_DATASET`, docs/rules/12). */
+export interface ImportDatasetSummary {
+  sections: {
+    sectionCode: string;
+    courseId: string;
+    courseName: string;
+    /** Số dòng hợp lệ theo file (khóa = tên file chuẩn, VD `buoi-hoc`). */
+    counts: Record<string, number>;
+  }[];
+  /** Ký hiệu điểm danh trong lô; `suggested` = trạng thái file ghi hoặc hệ thống đoán. */
+  statusMaps: {
+    sectionCode: string;
+    acronym: string;
+    description: string | null;
+    suggested: 'P' | 'L' | 'E' | 'A' | null;
+  }[];
+}
+
 export interface ImportBatchSummary {
   /** Header gốc theo đúng thứ tự trong file (jsonb không giữ thứ tự khóa). */
   columns?: string[];
@@ -61,6 +79,7 @@ export interface ImportBatchSummary {
   unchanged?: number;
   createdKeys?: string[];
   courses?: ImportCourseCard[];
+  dataset?: ImportDatasetSummary;
 }
 
 /**

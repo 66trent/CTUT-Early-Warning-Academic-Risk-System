@@ -26,26 +26,38 @@ export function StagedActions({
   batchId,
   successRows,
   errorRows,
+  blocked = null,
 }: {
   batchId: string;
   successRows: number;
   errorRows: number;
+  /** Lý do chưa xác nhận được (VD còn ký hiệu điểm danh chưa xác nhận). */
+  blocked?: string | null;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      <ConfirmActionButton
-        trigger={`Xác nhận nhập ${successRows} dòng`}
-        triggerVariant="default"
-        title={`Nhập ${successRows} dòng hợp lệ?`}
-        description={
-          errorRows > 0
-            ? `${errorRows} dòng lỗi sẽ không được nhập, bạn tải file lỗi để sửa rồi nhập lại sau. Hệ thống kiểm tra lại toàn bộ trước khi ghi.`
-            : 'Hệ thống kiểm tra lại toàn bộ trước khi ghi dữ liệu.'
-        }
-        confirmLabel="Nhập dữ liệu"
-        successMessage="Đã xác nhận, hệ thống đang nhập dữ liệu."
-        onConfirm={() => confirmImportAction({ batchId })}
-      />
+    <div className="flex flex-wrap items-center gap-2">
+      {blocked ? (
+        <>
+          <Button size="sm" disabled>
+            Xác nhận nhập {successRows} dòng
+          </Button>
+          <p className="text-sm text-muted-foreground">{blocked}</p>
+        </>
+      ) : (
+        <ConfirmActionButton
+          trigger={`Xác nhận nhập ${successRows} dòng`}
+          triggerVariant="default"
+          title={`Nhập ${successRows} dòng hợp lệ?`}
+          description={
+            errorRows > 0
+              ? `${errorRows} dòng lỗi sẽ không được nhập, bạn tải file lỗi để sửa rồi nhập lại sau. Hệ thống kiểm tra lại toàn bộ trước khi ghi.`
+              : 'Hệ thống kiểm tra lại toàn bộ trước khi ghi dữ liệu.'
+          }
+          confirmLabel="Nhập dữ liệu"
+          successMessage="Đã xác nhận, hệ thống đang nhập dữ liệu."
+          onConfirm={() => confirmImportAction({ batchId })}
+        />
+      )}
       <ConfirmActionButton
         trigger="Hủy đợt nhập"
         triggerVariant="ghost"

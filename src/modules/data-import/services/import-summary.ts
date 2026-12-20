@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   type ImportBatchSummary,
   type ImportCourseCard,
+  type ImportDatasetSummary,
   type ImportWarning,
 } from '@/db/entities/import-batch.entity';
 
@@ -30,6 +31,32 @@ const courseCardSchema: z.ZodType<ImportCourseCard> = z.object({
   publishedDates: z.array(z.string()).max(50).optional(),
 });
 
+const markSchema = z.enum(['P', 'L', 'E', 'A']);
+
+/** Tóm tắt lô bộ dữ liệu chuẩn: số dòng theo lớp học phần × file, ký hiệu điểm danh (docs/rules/12). */
+const datasetSchema: z.ZodType<ImportDatasetSummary> = z.object({
+  sections: z
+    .array(
+      z.object({
+        sectionCode: z.string().max(30),
+        courseId: z.string().max(20),
+        courseName: z.string().max(150),
+        counts: z.record(z.string().max(40), z.number().int().min(0)),
+      }),
+    )
+    .max(50),
+  statusMaps: z
+    .array(
+      z.object({
+        sectionCode: z.string().max(30),
+        acronym: z.string().max(10),
+        description: z.string().max(100).nullable(),
+        suggested: markSchema.nullable(),
+      }),
+    )
+    .max(500),
+});
+
 /** Cấu trúc cột jsonb `ImportBatch.summary` — validate bằng Zod trước khi ghi (docs/rules/01). */
 export const importSummarySchema: z.ZodType<ImportBatchSummary> = z.object({
   /** Header gốc theo thứ tự trong file — jsonb sắp lại khóa nên phải lưu riêng. */
@@ -46,6 +73,7 @@ export const importSummarySchema: z.ZodType<ImportBatchSummary> = z.object({
   unchanged: z.number().int().min(0).optional(),
   createdKeys: z.array(z.string()).optional(),
   courses: z.array(courseCardSchema).max(200).optional(),
+  dataset: datasetSchema.optional(),
 });
 
 export type ImportSummary = ImportBatchSummary;

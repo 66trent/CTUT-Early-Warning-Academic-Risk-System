@@ -15,7 +15,10 @@ export interface StudentCoursePair {
  * Tự tạo `Course` còn thiếu (docs/rules/09). Tên lấy từ `ten_hoc_phan`; file không có tên
  * (LMS) thì tạm dùng mã học phần và được thay khi file khác có tên thật.
  */
-async function ensureCourses(em: EntityManager, rows: readonly AcademicRowBase[]): Promise<void> {
+export async function ensureCourses(
+  em: EntityManager,
+  rows: readonly Pick<AcademicRowBase, 'courseId' | 'courseName'>[],
+): Promise<void> {
   const names = new Map<string, string | null>();
   for (const row of rows) {
     if (!names.get(row.courseId)) names.set(row.courseId, row.courseName);
@@ -148,6 +151,13 @@ export async function deleteOrphanEnrollments(
         AND NOT EXISTS (SELECT 1 FROM lms_quiz_attempts q WHERE q.enrollment_id = e.enrollment_id)
         AND NOT EXISTS (SELECT 1 FROM lms_assignment_submissions s WHERE s.enrollment_id = e.enrollment_id)
         AND NOT EXISTS (SELECT 1 FROM course_results r WHERE r.enrollment_id = e.enrollment_id)
+        AND NOT EXISTS (SELECT 1 FROM session_attendances sa WHERE sa.enrollment_id = e.enrollment_id)
+        AND NOT EXISTS (SELECT 1 FROM section_group_members gm WHERE gm.enrollment_id = e.enrollment_id)
+        AND NOT EXISTS (SELECT 1 FROM content_audiences ca WHERE ca.enrollment_id = e.enrollment_id)
+        AND NOT EXISTS (SELECT 1 FROM lms_due_overrides o WHERE o.enrollment_id = e.enrollment_id)
+        AND NOT EXISTS (SELECT 1 FROM lms_grades g WHERE g.enrollment_id = e.enrollment_id)
+        AND NOT EXISTS (SELECT 1 FROM resource_views v WHERE v.enrollment_id = e.enrollment_id)
+        AND NOT EXISTS (SELECT 1 FROM daily_activities d WHERE d.enrollment_id = e.enrollment_id)
       RETURNING e.student_id, e.course_id`,
     [batchId],
   );

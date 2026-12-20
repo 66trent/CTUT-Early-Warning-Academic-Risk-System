@@ -4,7 +4,8 @@
  * người dùng mở/lưu lại CSV bằng Excel: mất dấu và ngày bị đổi sang kiểu Mỹ (docs/rules/12).
  */
 import ExcelJS from 'exceljs';
-import { readdirSync, readFileSync } from 'node:fs';
+import JSZip from 'jszip';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const DIR = 'public/templates';
@@ -79,11 +80,31 @@ async function buildTemplate(csvFile: string): Promise<string> {
   return target;
 }
 
+/** Bộ dữ liệu chuẩn (docs/rules/12): 14 file CSV do lệnh ghép sinh — chỉ gói `.zip`, không có `.xlsx`. */
+const DATASET_DIR = 'bo-du-lieu-chuan';
+/** Ngày cố định trong gói để chạy lại lệnh không đổi file `.zip` khi CSV không đổi. */
+const ZIP_DATE = new Date('2026-12-20T00:00:00Z');
+
+async function buildDatasetZip(): Promise<string> {
+  const zip = new JSZip();
+  const dir = path.join(DIR, DATASET_DIR);
+  for (const file of readdirSync(dir)
+    .filter((f) => f.endsWith('.csv'))
+    .sort()) {
+    zip.file(`${DATASET_DIR}/${file}`, readFileSync(path.join(dir, file)), { date: ZIP_DATE });
+  }
+  const target = `${DATASET_DIR}.zip`;
+  const data = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  writeFileSync(path.join(DIR, target), data);
+  return target;
+}
+
 async function main() {
   const csvFiles = readdirSync(DIR).filter((f) => f.endsWith('.csv'));
   for (const file of csvFiles) {
     process.stdout.write(`templates:build — ${await buildTemplate(file)}\n`);
   }
+  process.stdout.write(`templates:build — ${await buildDatasetZip()}\n`);
 }
 
 void main();

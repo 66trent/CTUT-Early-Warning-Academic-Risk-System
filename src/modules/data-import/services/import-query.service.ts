@@ -15,6 +15,8 @@ import {
 } from '@/lib/list-params';
 import { availableImportTypes, getImportDefinition } from '../types/registry';
 import { getRollbackEligibility, isBatchBusy } from './import-batch.service';
+import { DATASET_PARTS } from '../types/dataset/dataset.import';
+import { listBatchStatusMaps, type StatusMapItemDto } from './attendance-status-map.service';
 import { HIGH_ERROR_RATE, readSummary, readWarnings } from './import-summary';
 
 export const BATCH_SORT_KEYS = ['createdAt', 'dataType', 'status', 'fileName'] as const;
@@ -66,6 +68,15 @@ export interface ImportBatchDetailDto extends ImportBatchListItemDto {
   completedAt: string | null;
   /** Các file của lô theo thứ tự tải lên. */
   files: ImportBatchFileDto[];
+  /** Lô bộ dữ liệu chuẩn: số dòng theo lớp học phần × file + ký hiệu điểm danh (null = loại khác). */
+  dataset: ImportDatasetDto | null;
+}
+
+export interface ImportDatasetDto {
+  /** Tên các file chuẩn (theo thứ tự nạp) — cột của bảng số dòng. */
+  parts: { key: string; label: string }[];
+  sections: { sectionCode: string; courseId: string; courseName: string; counts: number[] }[];
+  statusMaps: StatusMapItemDto[];
 }
 
 export interface ImportBatchFileDto {
@@ -271,6 +282,18 @@ export async function getImportBatchDetail(batchId: string): Promise<ImportBatch
     }),
   ]);
   const preview = summary.preview ?? [];
+  const dataset = summary.dataset
+    ? {
+        parts: DATASET_PARTS.map((p) => ({ key: p.key, label: p.label })),
+        sections: summary.dataset.sections.map((s) => ({
+          sectionCode: s.sectionCode,
+          courseId: s.courseId,
+          courseName: s.courseName,
+          counts: DATASET_PARTS.map((p) => s.counts[p.key] ?? 0),
+        })),
+        statusMaps: await listBatchStatusMaps(batch),
+      }
+    : null;
   return {
     ...toListItem(batch, Math.max(1, files.length)),
     termId: batch.termId,
@@ -311,6 +334,7 @@ export async function getImportBatchDetail(batchId: string): Promise<ImportBatch
       errorRows: f.errorRows,
       courseIds: [...f.courseIds],
     })),
+    dataset,
   };
 }
 

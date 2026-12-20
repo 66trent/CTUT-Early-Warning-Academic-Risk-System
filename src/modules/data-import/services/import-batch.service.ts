@@ -13,6 +13,8 @@ import { getStorage } from '@/lib/storage';
 import { requestAutoEvaluation } from '@/modules/rule-engine/services/evaluation-run.service';
 import { FileRejectedError, IMPORT_LIMITS } from '../parsing/errors';
 import { sniffImportFile } from '../parsing/file-sniff';
+import { isDatasetDefinition } from '../types/definition';
+import { matchDatasetPart } from '../types/dataset/dataset.import';
 import { getImportDefinition } from '../types/registry';
 import { type ImportEnqueuer, enqueueImportJob } from './import-queue';
 import { readSummary, writeSummary } from './import-summary';
@@ -155,6 +157,27 @@ async function assertFileNotLoaded(
   }
 }
 
+/**
+ * Có chống nạp trùng TỪNG file không. Không: lô Moodle (bộ đồng bộ tự so với file mới nhất của khóa —
+ * 1 file giống lô cũ hơn vẫn phải nạp được), bộ dữ liệu chuẩn (chỉ ghi thêm / cập nhật, nạp lại 1 file
+ * giống hệt không đổi gì; mỗi tuần chạy lại gửi lại `lop-hoc-phan.csv`, `nhom.csv` y nguyên).
+ */
+function checksEachFile(batch: { dataType: string; source?: ImportSource | null }): boolean {
+  if (batch.source === ImportSource.MOODLE) return false;
+  const def = getImportDefinition(batch.dataType);
+  return !(def && isDatasetDefinition(def));
+}
+
+/** Bộ dữ liệu chuẩn: tên file phải là 1 file chuẩn (docs/rules/12) — báo ngay khi tải lên. */
+function assertDatasetFileName(dataType: string, fileName: string): void {
+  const def = getImportDefinition(dataType);
+  if (!def || !isDatasetDefinition(def) || matchDatasetPart(fileName)) return;
+  throw new AppError(
+    'FILE_REJECTED',
+    `File ${fileName} không phải file của bộ dữ liệu chuẩn. Tên file phải giống file mẫu (VD buoi-hoc.csv, có thể thêm mã lớp học phần phía trước).`,
+  );
+}
+
 async function storeFile(batchId: string, order: number, file: ImportFileInput): Promise<string> {
   const year = new Date().getFullYear();
   const objectKey = `imports/${year}/${batchId}/${order}-${safeObjectName(file.fileName)}`;
@@ -175,9 +198,8 @@ export async function beginImportUpload(
   const checksum = checkFile(file);
   const dataSource = await getDataSource();
   const scope = { dataType: meta.dataType, termId };
-  // Lô Moodle: bộ đồng bộ tự so với file mới nhất của khóa (`findLatestFileChecksums`) — 1 file giống
-  // lô cũ hơn vẫn phải nạp được (dữ liệu Moodle quay lại trạng thái cũ).
-  if (meta.source !== ImportSource.MOODLE) {
+  assertDatasetFileName(meta.dataType, file.fileName);
+  if (checksEachFile({ dataType: meta.dataType, source: meta.source })) {
     await assertFileNotLoaded(dataSource.manager, checksum, scope, file.fileName);
   }
 
@@ -253,7 +275,8 @@ export async function addImportFile(
         `File ${name} trùng nội dung với 1 file khác trong lần nhập này.`,
       );
     }
-    if (batch.source !== ImportSource.MOODLE) await assertFileNotLoaded(em, checksum, batch, name);
+    assertDatasetFileName(batch.dataType, name);
+    if (checksEachFile(batch)) await assertFileNotLoaded(em, checksum, batch, name);
     const order = Math.max(0, ...files.map((f) => f.fileOrder)) + 1;
     await em.insert(ImportBatchFile, {
       importBatchId: batchId,
@@ -367,6 +390,9 @@ export async function confirmImportBatch(
     if (batch.status !== ImportBatchStatus.STAGED || summary.confirmedAt) {
       throw new AppError('INVALID_STATUS', 'Đợt nhập không còn ở trạng thái chờ xác nhận.');
     }
+    const def = getImportDefinition(batch.dataType);
+    const blocker = def && isDatasetDefinition(def) ? await def.confirmBlocker(batch, em) : null;
+    if (blocker) throw new AppError('STATUS_MAP_UNCONFIRMED', blocker);
     await em.update(
       ImportBatch,
       { id: batchId },

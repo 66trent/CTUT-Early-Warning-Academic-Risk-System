@@ -49,7 +49,7 @@ Mọi luật bản 3 có phạm vi `PER_COURSE` (`scopeId` = `courseId`), xét `
 | Bài | `LmsActivity` (trắc nghiệm `QUIZ` hoặc nộp bài `ASSIGNMENT`, mã ổn định, hạn chung, **áp dụng cho ai**: cả lớp / nhóm / danh sách, hạn riêng theo nhóm, giờ cho nộp từ, lúc thêm bài) + `LmsQuizAttempt` + `LmsAssignmentSubmission` (+ điểm, lúc chấm, gia hạn cá nhân + lúc cấp) | Sao lưu khóa: bài, hạn, nhóm, hạn riêng nhóm, giờ cho nộp từ, lúc thêm bài. Sổ điểm: điểm. Nhật ký: lúc nộp, lúc bắt đầu / nộp lượt trắc nghiệm, lúc chấm, lúc cấp gia hạn / đặt hạn riêng |
 | Truy cập | Truy cập theo ngày `DailyActivity` (`Enrollment` × ngày: số thao tác học, số lần xem trang khóa, có thao tác điểm danh) + tài liệu `LearningResource` (đăng lúc nào, áp dụng cho ai) + lượt mở đầu tiên | Nhật ký khóa (+ sao lưu: danh sách tài liệu) |
 
-"Của em" = áp dụng cho `Enrollment` đó: buổi / bài / tài liệu của cả lớp học phần hoặc của nhóm em thuộc. Em không thuộc nhóm của 1 buổi / bài thì buổi / bài đó KHÔNG tồn tại với em (không vào mẫu số, không tính "không nộp"). Sinh viên vào khóa muộn: buổi / bài trước ngày ghi danh có tính cho em không — **câu hỏi mở #8, chốt ở Phase 14** (đề xuất: không tính, như Moodle); các chỗ bị ảnh hưởng ghi ở "Giới hạn".
+"Của em" = áp dụng cho `Enrollment` đó: buổi / bài / tài liệu của cả lớp học phần hoặc của nhóm em thuộc. Em không thuộc nhóm của 1 buổi / bài thì buổi / bài đó KHÔNG tồn tại với em (không vào mẫu số, không tính "không nộp"). Sinh viên vào khóa muộn (**câu #8, người dùng chốt 2026-12-20: KHÔNG tính**, như Moodle): buổi có `startAt <` `Enrollment.enrolledAt`, bài có hạn của em `<` `enrolledAt`, tài liệu có `postedAt <` `enrolledAt` không tồn tại với em (không vào `T`, `D`, không tính "không nộp", không tính "chưa mở"); `enrolledAt` NULL = có mặt từ đầu học kỳ. Nguồn: `ghi-danh.csv` của bộ dữ liệu chuẩn (lệnh ghép lấy từ nhật ký khóa — `12`).
 
 ## Thời điểm tính và chống rò rỉ thời gian
 
@@ -147,7 +147,7 @@ Bài **của em đến hạn** tại `asOf`: hạn của em `≤ asOf`. Hạn c�
 
 **Thao tác học** (người dùng chốt 2026-12-19): mở tài liệu / đường dẫn, xem hoặc làm trắc nghiệm, xem hoặc nộp bài, diễn đàn. KHÔNG tính: xem trang khóa, điểm danh, xem điểm, hồ sơ — sinh viên mở trang khóa để bấm điểm danh, tính vào thì luật truy cập trùng luật vắng. **Ngày có hoạt động học** = ngày (giờ Việt Nam) có ≥ 1 thao tác học. Bảng ghép sự kiện nhật ký → thao tác học chốt ở Phase 15 (theo nhãn tiếng Việt / tiếng Anh của phiên bản Moodle trường).
 
-**ENG-01 — Không có hoạt động học** (chốt 2026-12-19: tính theo buổi học, không theo ngày — lớp 1 buổi/tuần thì em chăm cũng cách 7 ngày giữa 2 lần). `K` = số buổi của em có `lần hoạt động học gần nhất < startAt ≤ asOf` (chưa từng có thì đếm từ đầu học kỳ — xem câu hỏi #8 với em vào muộn). Cần lớp học phần có lịch buổi. `K ≥ 2` → `MEDIUM`; `K ≥ 3` → `HIGH`. Tuần nghỉ không có buổi nên tự không tính. Câu: "chưa học gì trên Moodle từ ngày … (đã qua K buổi)".
+**ENG-01 — Không có hoạt động học** (chốt 2026-12-19: tính theo buổi học, không theo ngày — lớp 1 buổi/tuần thì em chăm cũng cách 7 ngày giữa 2 lần). `K` = số buổi của em có `lần hoạt động học gần nhất < startAt ≤ asOf` (chưa từng có thì đếm từ đầu học kỳ; em vào muộn đếm từ lúc ghi danh — #8). Cần lớp học phần có lịch buổi. `K ≥ 2` → `MEDIUM`; `K ≥ 3` → `HIGH`. Tuần nghỉ không có buổi nên tự không tính. Câu: "chưa học gì trên Moodle từ ngày … (đã qua K buổi)".
 
 **ENG-02 — Hoạt động học giảm mạnh** (chốt 2026-12-19: chỉ tính tuần có buổi). Tuần học như mục "Thời điểm tính"; **tuần có buổi** = tuần có ≥ 1 buổi của em; chỉ dùng tuần đã kết thúc tại `asOf`. Gần đây = 2 tuần có buổi gần nhất; nền = các tuần có buổi trước đó, cần `≥ 2` (tổng `≥ 4` tuần có buổi). `r` = tổng ngày có hoạt động học của 2 tuần gần đây, `b` = tổng của `n` tuần nền. Trung bình / tuần gần đây < 50% trung bình / tuần nền (`r / 2 < 0,5 × b / n`, so số nguyên `r × n < b`) và nền trung bình ≥ 1 ngày học / tuần (`b ≥ n` — rà soát 2026-12-19: em vốn gần như không học thì để `ENG-01` nói) → `MEDIUM`. Tuần nghỉ (Tết) bị loại khỏi cả hai phía. Câu: "số ngày học trên Moodle giảm từ x xuống y ngày/tuần".
 
@@ -214,13 +214,13 @@ Chỉ 4 mục đổi `DataStatus` / phép đếm (đã ghi ở trên): buổi b�
 - Không biết sinh viên rút học phần từ dữ liệu nguồn → Admin đánh dấu tay (giảng viên nhắn danh sách).
 - Trắc nghiệm không có hạn → chỉ bắt được bài đa số lớp đã làm.
 - Nhóm của em lấy theo danh sách nhóm hiện tại của khóa — em đổi nhóm giữa kỳ thì các buổi / bài trước đó tính theo nhóm mới.
-- Em vào khóa muộn (tới khi chốt câu hỏi #8): buổi / bài / tài liệu trước ngày ghi danh đang tính cho em — ảnh hưởng `T`, `ATT-01`, `D` (`LMS-05`, `LMS-06`), `ENG-01` (đếm từ đầu học kỳ), `ENG-03`.
+- Em vào khóa muộn: lúc ghi danh lấy từ nhật ký khóa; nhật ký không có dòng ghi danh của em → coi như từ đầu học kỳ, buổi / bài trước đó vẫn tính cho em (ảnh hưởng `T`, `ATT-01`, `D`, `ENG-01`, `ENG-03`).
 
 Cảnh báo nghi báo sai do các giới hạn này: Cố vấn học tập dùng `DISMISSED` kèm lý do.
 
 ## Câu hỏi mở
 
-- **#8 (Phase 14):** sinh viên vào khóa muộn — buổi / bài / tài liệu trước ngày ghi danh có tính cho em không (đề xuất: không, như Moodle).
+- ~~#8~~ chốt 2026-12-20: không tính buổi / bài / tài liệu trước lúc ghi danh (mục "Của em" ở trên).
 - **Hỏi GVHD:** ngưỡng Đ2 (50%) và cách tính bài không nộp = 0; báo 2 con số (a)/(b) và (b) chỉ loại ca đã thỏa Đ1.
 
 ## Gộp nguyên nhân & chống trùng cảnh báo (bước 7–9) — giữ như bản 2

@@ -37,3 +37,17 @@ export const uploadImportSchema = z.object({
 });
 
 export const batchIdSchema = z.object({ batchId: z.uuid() });
+
+export const confirmStatusMapsSchema = z.object({
+  batchId: z.uuid(),
+  entries: z
+    .array(
+      z.object({
+        sectionCode: z.string().trim().min(1).max(30),
+        acronym: z.string().min(1).max(10),
+        mark: z.enum(['P', 'L', 'E', 'A'], { message: 'Chọn trạng thái cho mọi ký hiệu' }),
+      }),
+    )
+    .min(1, 'Chưa chọn ký hiệu nào')
+    .max(500),
+});

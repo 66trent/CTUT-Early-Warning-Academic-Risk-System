@@ -1,5 +1,5 @@
 import { type EntityManager } from 'typeorm';
-import { type ImportBatch } from '@/db/entities/import-batch.entity';
+import { type ImportBatch, type ImportDatasetSummary } from '@/db/entities/import-batch.entity';
 import { type ImportDataType, type ImportErrorReason } from '@/db/enums';
 
 /** Lỗi 1 dòng — `detail` là diễn giải tiếng Việt cụ thể cho người nhập. */
@@ -77,7 +77,12 @@ export interface ImportTypeDefinition<T> {
    */
   consistency?(row: T): { key: string; value: string; message: string };
   /** Thông tin cho thẻ nhận diện học phần (chỉ loại học tập). */
-  describe?(row: T): CardInput;
+  describe?(row: T): CardInput | null;
+  /**
+   * Ghi nhận 1 dòng ĐÃ qua đối chiếu (bộ dữ liệu chuẩn: file sau trong cùng lô tham chiếu tới, VD
+   * điểm danh → buổi học). Gọi theo thứ tự dòng, trước `load`.
+   */
+  accept?(row: T): void;
   /** Ghi các dòng hợp lệ (upsert theo khóa nghiệp vụ) trong transaction `em`. */
   load(rows: readonly T[], em: EntityManager, batch: ImportBatch): Promise<LoadResult>;
   /**
@@ -89,4 +94,55 @@ export interface ImportTypeDefinition<T> {
     em: EntityManager,
     batch: ImportBatch,
   ): Promise<string | null>;
+}
+
+/** Phần chung mọi loại nhập — đủ cho giao diện chọn loại, hoàn tác, đánh giá sau nạp. */
+export interface ImportTypeInfo {
+  dataType: ImportDataType;
+  label: string;
+  requiresTerm: boolean;
+  /** File mẫu (`.csv`, có bản `.xlsx` cùng tên) hoặc gói mẫu `.zip`. */
+  templatePath: string;
+}
+
+/** 1 file của lô và định nghĩa dùng để đọc nó, theo thứ tự đọc. */
+export interface PlannedFile {
+  fileOrder: number;
+  def: ImportTypeDefinition<unknown>;
+}
+
+/** Kế hoạch 1 lượt đọc lô bộ dữ liệu chuẩn: thứ tự file + tóm tắt sau lượt đọc. */
+export interface DatasetPassPlan {
+  files: PlannedFile[];
+  /** Tóm tắt cho màn xem trước (số dòng theo lớp học phần, ký hiệu điểm danh cần xác nhận). */
+  summarize(em: EntityManager): Promise<DatasetSummary>;
+}
+
+/** Tóm tắt lô bộ dữ liệu chuẩn — lưu trong `ImportBatch.summary.dataset`. */
+export type DatasetSummary = ImportDatasetSummary;
+
+/**
+ * Loại nhập gồm nhiều loại file trong 1 lô (bộ dữ liệu chuẩn bản 3 — docs/rules/12): nhận diện
+ * từng file theo tên, đọc theo thứ tự phụ thuộc, các file dùng chung 1 ngữ cảnh của lượt đọc.
+ */
+export interface DatasetImportDefinition extends ImportTypeInfo {
+  kind: 'dataset';
+  /** Lập kế hoạch đọc — tên file không nhận ra / thiếu file bắt buộc → `FileRejectedError`. */
+  plan(
+    files: readonly { fileOrder: number; fileName: string }[],
+    options: { load: boolean },
+  ): DatasetPassPlan;
+  /** Lý do chưa cho Admin xác nhận lô (VD ký hiệu điểm danh chưa xác nhận), hoặc null. */
+  confirmBlocker(batch: ImportBatch, em: EntityManager): Promise<string | null>;
+  rollback(
+    createdKeys: readonly string[],
+    em: EntityManager,
+    batch: ImportBatch,
+  ): Promise<string | null>;
+}
+
+export type AnyImportDefinition = ImportTypeDefinition<unknown> | DatasetImportDefinition;
+
+export function isDatasetDefinition(def: AnyImportDefinition): def is DatasetImportDefinition {
+  return 'kind' in def && def.kind === 'dataset';
 }

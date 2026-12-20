@@ -54,6 +54,13 @@ export class Enrollment {
   @Column({ type: 'varchar', length: 30, nullable: true })
   sectionCode!: string | null;
 
+  /**
+   * Bản 3: lúc được ghi danh vào khóa Moodle (`ghi-danh.csv`). Buổi / bài / tài liệu TRƯỚC lúc này
+   * không tính cho em (câu hỏi #8, người dùng chốt 2026-12-20). NULL = tính từ đầu học kỳ.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  enrolledAt!: Date | null;
+
   @Column({ type: 'uuid' })
   firstSeenBatchId!: string;
 

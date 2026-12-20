@@ -176,33 +176,38 @@ Bộ đồng bộ CHỈ ĐỌC Moodle (web service REST, token `MOODLE_WS_TOKEN`
 - **Dữ liệu xóa trên Moodle** (người dùng chốt 2026-11-08): sinh viên rời khóa / bài bị xóa KHÔNG tự xóa ở EWARS — liệt kê ở trang Kết nối (`leftStudents`, `removedActivities`) để Admin đánh dấu Rút học phần.
 - File thực hành có cột tùy chọn **`han_rieng`** (hạn nộp riêng / gia hạn — Moodle *Grant extension*), nhận như `han_nop` (chỉ ngày → 23:59). Nạp file tay cũng dùng được.
 
-## Thiết kế bản 3 — CHƯA cài (Phase 14–16; tên file / cột / loại nhập là tên tạm)
+## Thiết kế bản 3 — nạp bộ dữ liệu chuẩn ĐÃ cài (Phase 14, 2026-12-20); lệnh ghép, chạy lại CHƯA cài (Phase 15–16)
 
 Theo `08` bản 3 (duyệt 2026-12-19) và `10` mục "Thiết kế bản 3". Không có quyền quản trị Moodle trường → nguồn thật là 4 file / giảng viên (chốt 2026-12-19).
 
-### Bộ dữ liệu chuẩn (Phase 14) — 1 thư mục / lớp học phần
+### Bộ dữ liệu chuẩn (Phase 14 — ĐÃ cài)
 
-Định dạng chung cho MỌI nguồn bản 3: lệnh ghép 4 file (Phase 15), đồng bộ Moodle cho demo (mapper bản 3 sinh đúng các file này thay 3 file theo tiết), bộ demo v5 (Phase 18). CSV UTF-8 có BOM; thời gian ISO 8601 có múi giờ (`2027-02-15T07:30:00+07:00`) — không đoán múi giờ; ngày `YYYY-MM-DD`. KHÔNG có họ tên, tên đăng nhập, email, IP — chỉ MSSV. Báo cáo kiểm tra chéo của lệnh ghép là file riêng, không nạp.
+Định dạng chung cho MỌI nguồn bản 3: lệnh ghép 4 file (Phase 15), bộ demo v5 và mapper đồng bộ Moodle bản 3 (Phase 18). 14 file CSV UTF-8 có BOM / lớp học phần; thời gian ISO 8601 BẮT BUỘC có múi giờ (`2027-02-15T07:30:00+07:00`) — không đoán múi giờ; ngày `YYYY-MM-DD`; cờ `1`/`0`. KHÔNG có họ tên, tên đăng nhập, email, IP — chỉ MSSV. Báo cáo kiểm tra chéo của lệnh ghép là file riêng, không nạp. Mẫu: `public/templates/bo-du-lieu-chuan/*.csv` + gói `bo-du-lieu-chuan.zip` (`npm run templates:build`; không có `.xlsx` — file do lệnh ghép sinh, không gõ tay).
 
-| File | Bảng (`10`) | Cột chính |
+**Tên file + cột chung (agent chốt khi cài, 2026-12-20):** tên file = tên chuẩn (bảng dưới), được thêm tiền tố mã lớp học phần (`010100240802_buoi-hoc.csv`) — BẮT BUỘC khi 1 lô có nhiều lớp học phần (tên file trong 1 lô không được trùng). Nhận diện theo tên chuẩn dài nhất có trong tên file (`nop-bai` thắng `bai`); tên không nhận ra → từ chối ngay lúc tải lên. MỌI file có cột `ma_lop_hoc_phan` (1 file có thể chứa nhiều lớp học phần). `bo-du-lieu.json` của thiết kế cũ đổi thành `lop-hoc-phan.csv` (khung nhập chỉ đọc bảng CSV/xlsx). Thêm `ghi-danh.csv` (câu #8).
+
+| File (thứ tự nạp) | Bảng (`10`) | Cột (in đậm = bắt buộc; ngoài `ma_lop_hoc_phan`) |
 |---|---|---|
-| `bo-du-lieu.json` | `SectionSourceCoverage` + `Course` | Mã lớp học phần, mã + tên học phần, học kỳ gợi ý, nguồn (`TEACHER_FILES`/`MOODLE_WS`), phiên bản bộ ghép, nhật ký phủ từ / tới, lúc sao lưu / xuất điểm danh / xuất sổ điểm, số bài cả học kỳ |
-| `nhom.csv` | `SectionGroup` + `SectionGroupMember` | `ma_nhom, ten_nhom, mssv` |
-| `buoi-hoc.csv` | `ClassSession` | `ma_buoi, bat_dau, thoi_luong_phut, ma_nhom` (trống = cả lớp), `tao_luc`, `mo_ta` |
-| `ky-hieu-diem-danh.csv` | `AttendanceStatusMap` | `ky_hieu, mo_ta, trang_thai` (`P`/`L`/`E`/`A` — lệnh ghép đoán, Admin xác nhận khi nạp) |
-| `diem-danh-buoi.csv` | `SessionAttendance` | `mssv, ma_buoi, ky_hieu, ghi_luc, tu_bam, ngoai_mang_truong` |
-| `bai.csv` | `LmsActivity` + `ContentAudience` | `ma_bai, loai` (`QUIZ`/`ASSIGNMENT`), `ten_bai, han_nop, mo_tu, them_luc, diem_toi_da, ap_dung` (trống = cả lớp; `nhom:<mã>` / `mssv:<mã>` cách nhau `;`) |
-| `han-rieng.csv` | `LmsDueOverride` | `ma_bai, ma_nhom` hoặc `mssv`, `han_nop, dat_luc` |
-| `luot-trac-nghiem.csv` | `LmsQuizAttempt` | `mssv, ma_bai, bat_dau, nop_luc` |
-| `nop-bai.csv` | `LmsAssignmentSubmission` | `mssv, ma_bai, nop_lan_dau, sua_lan_cuoi` |
-| `diem-bai.csv` | `LmsGrade` | `mssv, ma_bai, diem, diem_toi_da, cham_luc` |
-| `tai-lieu.csv` | `LearningResource` + `ContentAudience` | `ma_tai_lieu, loai, ten, dang_luc, ap_dung` |
-| `mo-tai-lieu.csv` | `ResourceView` | `mssv, ma_tai_lieu, mo_lan_dau` |
-| `truy-cap-ngay.csv` | `DailyActivity` | `mssv, ngay, thao_tac_hoc, xem_trang_khoa, thao_tac_diem_danh, tong_su_kien, hoc_dau_luc, hoc_cuoi_luc` |
+| `lop-hoc-phan.csv` (bắt buộc có) | `SectionSourceCoverage` + `Course` | **`ten_hoc_phan`**, `ma_hoc_phan` (trống = bỏ 2 số cuối mã lớp), `hoc_ky` (khác học kỳ đã chọn → `TERM_MISMATCH`), `nguon` (`TEACHER_FILES`/`MOODLE_WS`), `phien_ban_bo_ghep`, `nhat_ky_tu`, `nhat_ky_toi`, `sao_luu_luc`, `xuat_diem_danh_luc`, `xuat_so_diem_luc`, `so_bai_ca_ky` |
+| `ghi-danh.csv` | `Enrollment.enrolledAt` | **`mssv`**, `ghi_danh_luc` (trống = từ đầu học kỳ) |
+| `nhom.csv` | `SectionGroup` + `SectionGroupMember` | **`ma_nhom`**, `ten_nhom` (trống = mã nhóm), `mssv` (trống = nhóm chưa có ai) |
+| `buoi-hoc.csv` | `ClassSession` | **`ma_buoi, bat_dau, thoi_luong_phut`** (1–600), `ma_nhom` (trống = cả lớp), `tao_luc`, `mo_ta`, `ma_nguon` |
+| `ky-hieu-diem-danh.csv` | `AttendanceStatusMap` (gợi ý) | **`ky_hieu`**, `mo_ta`, `trang_thai` (`P`/`L`/`E`/`A` — trống = hệ thống đoán) |
+| `diem-danh-buoi.csv` | `SessionAttendance` | **`mssv, ma_buoi, ky_hieu`**, `ghi_luc`, `tu_bam`, `ngoai_mang_truong` |
+| `bai.csv` | `LmsActivity` + `ContentAudience` | **`ma_bai, loai`** (`QUIZ`/`ASSIGNMENT`), **`ten_bai`**, `han_nop` (trong học kỳ), `mo_tu`, `them_luc`, `diem_toi_da`, `ap_dung` (trống = cả lớp; `nhom:<mã>` / `mssv:<mã>` cách nhau `;`), `ma_nguon` |
+| `han-rieng.csv` | `LmsDueOverride` | **`ma_bai, han_nop`**, đúng 1 trong `ma_nhom` / `mssv`, `dat_luc` |
+| `luot-trac-nghiem.csv` | `LmsQuizAttempt` | **`mssv, ma_bai, lan_thu`** (1–100, lệnh ghép đánh số), **`bat_dau`**, `nop_luc` (trống = đang làm) — không có điểm (điểm ở `diem-bai`) |
+| `nop-bai.csv` | `LmsAssignmentSubmission` | **`mssv, ma_bai`**, `nop_lan_dau`, `sua_lan_cuoi` (cần ≥ 1 trong 2) |
+| `diem-bai.csv` | `LmsGrade` | **`mssv, ma_bai, diem`**, `diem_toi_da` (trống = của bài), `cham_luc` |
+| `tai-lieu.csv` | `LearningResource` + `ContentAudience` | **`ma_tai_lieu, loai`** (`FILE`/`URL`/`PAGE`/`FOLDER`/`BOOK`/`OTHER`), **`ten, dang_luc`**, `ap_dung`, `ma_nguon` |
+| `mo-tai-lieu.csv` | `ResourceView` | **`mssv, ma_tai_lieu, mo_lan_dau`** |
+| `truy-cap-ngay.csv` | `DailyActivity` | **`mssv, ngay, thao_tac_hoc, xem_trang_khoa, thao_tac_diem_danh, tong_su_kien`** (≥ 1, 3 nhóm cộng ≤ tổng), `hoc_dau_luc`, `hoc_cuoi_luc` |
 
-Cột chi tiết, mẫu ở `public/templates/` và Zod chốt khi cài Phase 14. Thứ tự nạp theo phụ thuộc: `bo-du-lieu` → `nhom` → `buoi-hoc`, `ky-hieu-diem-danh` → `diem-danh-buoi`; `bai` → `han-rieng`, `luot-trac-nghiem`, `nop-bai`, `diem-bai`; `tai-lieu` → `mo-tai-lieu`; `truy-cap-ngay`. Dòng hợp lệ đầu tiên của `(mssv, mã học phần)` tạo `Enrollment` như bản 2. Mã buổi / bài / tài liệu tham chiếu chưa có trong cùng bộ → `INVALID_FORMAT` ("không có trong `bai.csv`").
+Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nhóm không có trong file trước, hoặc dòng đó lỗi) → `INVALID_FORMAT` ("không có trong `bai.csv`"); MSSV chưa có → `STUDENT_NOT_FOUND`; em không thuộc nhóm của buổi / bài / tài liệu, hoặc nhóm / em của hạn riêng không thuộc đối tượng bài → `NOT_IN_AUDIENCE`; ký hiệu điểm danh không có trong `ky-hieu-diem-danh.csv` lẫn ghép đã xác nhận → `UNMAPPED_STATUS`; buổi / hạn nộp ngoài học kỳ → `TERM_MISMATCH`. Dòng hợp lệ đầu tiên của `(mssv, mã học phần)` tạo `Enrollment` như bản 2. **Chỉ thêm / cập nhật, không bao giờ xóa** dòng có trong DB mà lô không có (nguồn cắt theo tuần chỉ tăng dần). Không chống nạp trùng TỪNG file (mỗi tuần chạy lại gửi lại `lop-hoc-phan.csv`, `nhom.csv` y nguyên — nạp lại không đổi gì); vẫn chống trùng CẢ lô (checksum lô). Hoàn tác: như bản 2 (lô chỉ thêm mới, chưa có lô sau), xóa theo thứ tự bảng con → cha; ghép ký hiệu điểm danh là cấu hình — KHÔNG xóa.
 
-**Loại nhập** — phương án đề xuất, **chốt đầu Phase 14**: 1 loại `COURSE_DATASET` — 1 lô = các file của bộ dữ liệu chuẩn của 1 hoặc nhiều lớp học phần (nhận diện file theo tên), nạp theo thứ tự trên; vẫn 2 bước (xem trước → xác nhận), kiểm dòng, file dòng lỗi, lịch sử nạp, khóa theo `(dataType, termId)`. Phương án khác: mỗi file 1 loại nhập riêng (13 loại — nặng giao diện). `ImportErrorReason` thêm `UNMAPPED_STATUS` (ký hiệu điểm danh chưa xác nhận), `NOT_IN_AUDIENCE` (em không thuộc nhóm của buổi / bài). Học kỳ `isReplay` chỉ nhận lô do lệnh chạy lại tạo (`09`).
+**Ký hiệu điểm danh** (chốt 2026-12-20): màn xem trước liệt kê ký hiệu của từng lớp học phần chưa có ghép, gợi ý theo cột `trang_thai`, rồi theo mô tả ("có phép" → `E`, "không phép" → `A`, "trễ"/"muộn" → `L`, "có mặt" → `P`, "vắng" → `A`), rồi theo ký hiệu (`P`/`L`/`E`/`A`, `CM`, `M`/`T`, `CP`, `V`/`KP`); đoán không được → Admin phải chọn. Admin xác nhận → ghi `AttendanceStatusMap` (Audit Log `ATTENDANCE_STATUS_MAP_CONFIRMED`); còn ký hiệu chưa xác nhận thì KHÔNG xác nhận nạp được (`STATUS_MAP_UNCONFIRMED`). Ghép đã xác nhận dùng cho mọi lô sau của lớp học phần đó; không sửa trên giao diện (điểm danh đã nạp lưu trạng thái theo ghép cũ — đổi ghép phải hoàn tác các lô liên quan).
+
+**Loại nhập** (người dùng chốt 2026-12-20): 1 loại `COURSE_DATASET` — 1 lô = các file của bộ dữ liệu chuẩn của 1 hoặc nhiều lớp học phần, đọc theo thứ tự bảng trên, chung 1 ngữ cảnh kiểm tra; vẫn 2 bước (xem trước → xác nhận), kiểm dòng, file dòng lỗi, lịch sử nạp, khóa theo `(dataType, termId)`, ≤ 50 file / lô. Màn xem trước có bảng số dòng hợp lệ theo file × lớp học phần + mục "Ký hiệu điểm danh". `ImportErrorReason` thêm `UNMAPPED_STATUS`, `NOT_IN_AUDIENCE`. Học kỳ `isReplay` chỉ nhận lô do lệnh chạy lại tạo (`09`, Phase 16).
 
 ### Lệnh ghép 4 file (Phase 15)
 
@@ -215,6 +220,7 @@ Lệnh terminal trên học kỳ `isReplay` (`09`): `tuần k` · `tuần kế t
 | File | Dòng được nạp ở tuần k (`asOf` = hết tuần k) |
 |---|---|
 | `nhom`, `ky-hieu-diem-danh` | Toàn bộ (giới hạn "nhóm hiện tại" — `08`) |
+| `ghi-danh` | `ghi_danh_luc ≤ asOf`, hoặc trống |
 | `buoi-hoc` | `tao_luc ≤ asOf`, hoặc `tao_luc` trống (lịch tạo đủ từ đầu kỳ — giới hạn) |
 | `bai` | `them_luc ≤ asOf`, hoặc trống |
 | `han-rieng` | `dat_luc ≤ asOf`, hoặc trống (coi như đặt trước hạn chung) |
@@ -225,11 +231,11 @@ Lệnh terminal trên học kỳ `isReplay` (`09`): `tuần k` · `tuần kế t
 | `tai-lieu` | `dang_luc ≤ asOf` |
 | `mo-tai-lieu` | `mo_lan_dau ≤ asOf` |
 | `truy-cap-ngay` | `ngay ≤` ngày của `asOf` |
-| `bo-du-lieu` | Nhật ký phủ tới `min(thật, asOf)`; số bài cả học kỳ giữ nguyên (`08` giới hạn) |
+| `lop-hoc-phan` | Nhật ký phủ tới `min(thật, asOf)`; số bài cả học kỳ giữ nguyên (`08` giới hạn) |
 
 Kiểm thử bắt buộc (Phase 16 DoD): sau lệnh tuần k, DB của học kỳ chạy lại KHÔNG có dòng phát sinh sau `asOf` tuần k; chạy lại cùng tuần không tạo cảnh báo / thông báo trùng.
 
-### Đồng bộ Moodle bản 3 (Phase 14, chỉ cho demo)
+### Đồng bộ Moodle bản 3 (chuyển sang Phase 18 — người dùng chốt 2026-12-20; chỉ cho demo)
 
 Mapper web service ghi theo buổi + nhóm + giới hạn truy cập + điểm, sinh bộ dữ liệu chuẩn rồi đi đường nạp ở trên (1 đường duy nhất cho mọi nguồn). Bỏ quy đổi phút → tiết (`MOODLE_PERIOD_MINUTES`, `totalPeriodsOverride`) ở đường mới — giữ cho nguồn cũ. Chế độ Tự động / plugin `local_ewars` giữ nguyên, NCKH không dùng (HK2 chỉ thu dữ liệu). Truy cập theo ngày cần thêm hàm đọc nhật ký (chỉ cài trên Moodle demo của nhóm).
 
@@ -243,6 +249,6 @@ Mapper web service ghi theo buổi + nhóm + giới hạn truy cập + điểm, 
 
 ### Câu hỏi mở
 
-- **#8 (Phase 14):** sinh viên vào khóa muộn — buổi / bài / tài liệu trước ngày ghi danh có tính cho em không (đề xuất: không, như Moodle; cần `Enrollment.enrolledAt` — `09`).
-- Đầu Phase 14: 1 loại nhập `COURSE_DATASET` hay mỗi file 1 loại. Đầu Phase 15: lệnh ghép giữ Python hay viết lại TypeScript.
+- ~~#8~~ chốt 2026-12-20: KHÔNG tính buổi / bài / tài liệu trước ngày ghi danh (`ghi-danh.csv` → `Enrollment.enrolledAt`, `08`). ~~Loại nhập~~ chốt 2026-12-20: `COURSE_DATASET`.
+- Đầu Phase 15: lệnh ghép giữ Python hay viết lại TypeScript.
 
