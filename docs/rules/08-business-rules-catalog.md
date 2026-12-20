@@ -145,7 +145,7 @@ Bài **của em đến hạn** tại `asOf`: hạn của em `≤ asOf`. Hạn c�
 
 ## Nhóm truy cập (nhật ký khóa)
 
-**Thao tác học** (người dùng chốt 2026-12-19): mở tài liệu / đường dẫn, xem hoặc làm trắc nghiệm, xem hoặc nộp bài, diễn đàn. KHÔNG tính: xem trang khóa, điểm danh, xem điểm, hồ sơ — sinh viên mở trang khóa để bấm điểm danh, tính vào thì luật truy cập trùng luật vắng. **Ngày có hoạt động học** = ngày (giờ Việt Nam) có ≥ 1 thao tác học. Bảng ghép sự kiện nhật ký → thao tác học chốt ở Phase 15 (theo nhãn tiếng Việt / tiếng Anh của phiên bản Moodle trường).
+**Thao tác học** (người dùng chốt 2026-12-19): mở tài liệu / đường dẫn, xem hoặc làm trắc nghiệm, xem hoặc nộp bài, diễn đàn. KHÔNG tính: xem trang khóa, điểm danh, xem điểm, hồ sơ — sinh viên mở trang khóa để bấm điểm danh, tính vào thì luật truy cập trùng luật vắng. **Ngày có hoạt động học** = ngày (giờ Việt Nam) có ≥ 1 thao tác học. Bảng ghép sự kiện nhật ký → thao tác học: `10` (`DailyActivity`, chốt Phase 15 — theo cột Description tiếng Anh, không phụ thuộc gói ngôn ngữ).
 
 **ENG-01 — Không có hoạt động học** (chốt 2026-12-19: tính theo buổi học, không theo ngày — lớp 1 buổi/tuần thì em chăm cũng cách 7 ngày giữa 2 lần). `K` = số buổi của em có `lần hoạt động học gần nhất < startAt ≤ asOf` (chưa từng có thì đếm từ đầu học kỳ; em vào muộn đếm từ lúc ghi danh — #8). Cần lớp học phần có lịch buổi. `K ≥ 2` → `MEDIUM`; `K ≥ 3` → `HIGH`. Tuần nghỉ không có buổi nên tự không tính. Câu: "chưa học gì trên Moodle từ ngày … (đã qua K buổi)".
 
@@ -190,7 +190,7 @@ Bài **của em đến hạn** tại `asOf`: hạn của em `≤ asOf`. Hạn c�
 
 ## Kiểm tra chất lượng dữ liệu theo khóa — báo Admin / giảng viên, KHÔNG cảnh báo sinh viên
 
-Chỉ 4 mục đổi `DataStatus` / phép đếm (đã ghi ở trên): buổi bỏ sót không vào `H`; buổi nghi lỗi bỏ khỏi `T`, `H`, `V`; bỏ sót + nghi lỗi `> 30%` → điểm danh `STALE`; lớp học phần có `< 2` bài cả học kỳ → bài `NOT_APPLICABLE`. Các mục chỉ báo: tổng số buổi `T` tăng sau tuần 2 (lịch không tạo đủ từ đầu); thời lượng buổi của em không đều; nhiều buổi liền "cả lớp có mặt" hoặc nhiều buổi điểm danh cùng lúc (điểm danh cho có); bấm điểm danh ngoài mạng trường (cờ IP); ký hiệu điểm danh lạ; em có nhật ký mà không có trong điểm danh (bị hủy ghi danh); khóa có bài không có hạn nộp; điểm không xác định được lúc chấm (bị bỏ); gia hạn / hạn riêng nhóm không có lúc cấp (coi như đặt trước hạn chung). Kết quả cuối kỳ là một phần kết quả nghiên cứu ("nguồn dữ liệu đạt x% đầy đủ").
+Chỉ 4 mục đổi `DataStatus` / phép đếm (đã ghi ở trên): buổi bỏ sót không vào `H`; buổi nghi lỗi bỏ khỏi `T`, `H`, `V`; bỏ sót + nghi lỗi `> 30%` → điểm danh `STALE`; lớp học phần có `< 2` bài cả học kỳ → bài `NOT_APPLICABLE`. Các mục chỉ báo: tổng số buổi `T` tăng sau tuần 2 (lịch không tạo đủ từ đầu); thời lượng buổi của em không đều; nhiều buổi liền "cả lớp có mặt" hoặc nhiều buổi điểm danh cùng lúc (điểm danh cho có); ký hiệu điểm danh lạ; em có nhật ký mà không có trong điểm danh (bị hủy ghi danh); khóa có bài không có hạn nộp; điểm không xác định được lúc chấm (bị bỏ); gia hạn / hạn riêng nhóm không có lúc cấp (coi như đặt trước hạn chung). Kết quả cuối kỳ là một phần kết quả nghiên cứu ("nguồn dữ liệu đạt x% đầy đủ").
 
 ## Chấm hiệu quả (NCKH, Phase 19)
 

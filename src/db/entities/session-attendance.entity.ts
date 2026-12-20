@@ -14,7 +14,7 @@ import { ImportBatch } from './import-batch.entity';
 
 /**
  * Trạng thái điểm danh của 1 sinh viên ở 1 buổi (bản 3 — docs/rules/10). Ô trống trong file
- * điểm danh = không biết → KHÔNG có dòng. KHÔNG lưu IP (chỉ cờ `offCampus`).
+ * điểm danh = không biết → KHÔNG có dòng. KHÔNG lưu IP.
  */
 @Entity('session_attendances')
 @Index(['enrollmentId', 'sessionId'], { unique: true })
@@ -45,10 +45,6 @@ export class SessionAttendance {
   /** Sinh viên tự bấm (nhật ký). */
   @Column({ type: 'boolean', nullable: true })
   selfMarked!: boolean | null;
-
-  /** Tự bấm từ ngoài mạng trường — chỉ cờ kiểm tra chất lượng, KHÔNG phạt. */
-  @Column({ type: 'boolean', nullable: true })
-  offCampus!: boolean | null;
 
   /** Lô cập nhật gần nhất. */
   @Column({ type: 'uuid' })

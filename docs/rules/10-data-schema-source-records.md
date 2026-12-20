@@ -112,7 +112,7 @@ RÀNG BUỘC: chỉ nạp khi học phần đã khóa điểm (người dùng ch
 - **Mã ổn định** cho buổi / bài / tài liệu / nhóm: KHÔNG dùng id nội bộ của Moodle (đổi mỗi lần khôi phục sao lưu → bài bị nhân đôi, sinh "bỏ bài" ảo). Id nội bộ chỉ lưu ở `sourceRef` để tra cứu.
 - **Mốc thời gian chống rò rỉ** (`08` mục "Thời điểm tính"): mỗi bản ghi có thời điểm phát sinh khi nguồn có (`sourceCreatedAt`, `recordedAt`, `setAt`, `gradedAt`, `firstSubmittedAt`, `addedAt`, `postedAt`, `firstViewedAt`); NULL = nguồn không có → luật xử lý theo `08` (giới hạn đã ghi). Lệnh chạy lại theo tuần cắt dữ liệu theo đúng các cột này (`12`).
 - **"Áp dụng cho ai"**: không có dòng giới hạn = cả lớp học phần; có = chỉ nhóm / sinh viên được liệt kê. Em không thuộc đối tượng → buổi / bài / tài liệu không tồn tại với em.
-- Bộ dữ liệu chuẩn KHÔNG chứa họ tên, tên đăng nhập, IP. IP chỉ dùng trong lệnh ghép để tính cờ "ngoài mạng trường" rồi bỏ.
+- Bộ dữ liệu chuẩn KHÔNG chứa họ tên, tên đăng nhập, IP. Lệnh ghép KHÔNG đọc cột IP của nhật ký (người dùng chốt 2026-12-20: bỏ hẳn cờ "bấm điểm danh ngoài mạng trường" — không biết dải IP trường, luật không dùng; cột `offCampus` xóa ở migration `Phase15DropOffCampus`).
 
 ### SectionGroup + SectionGroupMember — nhóm trong 1 lớp học phần
 
@@ -154,7 +154,6 @@ UNIQUE `(termId, sectionCode, sessionKey)`. Buổi chờ / bỏ sót / nghi lỗ
 | rawAcronym | String(10) | NOT NULL | Ký hiệu gốc trong file / Moodle |
 | recordedAt | DateTime | NULL | Lúc ghi / sửa gần nhất nếu nguồn có |
 | selfMarked | Boolean | NULL | Sinh viên tự bấm (nhật ký) |
-| offCampus | Boolean | NULL | Tự bấm từ IP ngoài mạng trường — chỉ cờ kiểm tra chất lượng, KHÔNG phạt, KHÔNG lưu IP |
 | importBatchId | String (uuid) | NOT NULL | |
 
 UNIQUE `(enrollmentId, sessionId)` — 2 trạng thái cho 1 em 1 buổi trong cùng lô → `DUPLICATE` (`08`: `INVALID`). Ô trống trong file điểm danh → KHÔNG tạo dòng (không biết). Ký hiệu chưa có trong bảng ghép đã xác nhận → lỗi dòng `UNMAPPED_STATUS` + kiểm tra chất lượng "ký hiệu lạ".
@@ -231,7 +230,16 @@ UNIQUE `(termId, sectionCode, resourceKey)`. Tài liệu ẩn với sinh viên k
 | firstLearningAt / lastLearningAt | DateTime | NULL | Thao tác học đầu / cuối trong ngày — `ENG-01` so với `startAt` của buổi cùng ngày |
 | importBatchId | String (uuid) | NOT NULL | |
 
-UNIQUE `(enrollmentId, activityDate)`; chỉ ngày có ≥ 1 sự kiện. KHÔNG lưu từng dòng nhật ký. Bảng ghép sự kiện nhật ký → loại thao tác chốt ở Phase 15 (theo nhãn tiếng Việt / tiếng Anh của phiên bản Moodle trường).
+UNIQUE `(enrollmentId, activityDate)`; chỉ ngày có ≥ 1 sự kiện. KHÔNG lưu từng dòng nhật ký. **Bảng ghép sự kiện → loại thao tác (chốt Phase 15, 2026-12-20):** phân loại theo cột **Description** của nhật ký (Moodle luôn ghi tiếng Anh, tên sự kiện thì được dịch → không phụ thuộc gói ngôn ngữ) + loại hoạt động tra trong sao lưu theo id hoạt động:
+
+| Sự kiện | Loại |
+|---|---|
+| Xem trang khóa (`viewed the course with id`) | `courseViews` |
+| Tự điểm danh (`Student with id … took attendance`) hoặc mọi sự kiện của hoạt động `attendance` | `attendanceActions` |
+| Mọi sự kiện của hoạt động `resource`, `url`, `page`, `folder`, `book`, `imscp`, `quiz`, `assign`, `forum` (xem, làm, nộp, đăng bài) | `learningActions` |
+| Còn lại (xem điểm, hồ sơ, danh sách thành viên, hoạt động loại khác — báo cáo liệt kê loại khác để bổ sung) | chỉ vào `totalEvents` |
+
+`ResourceView` = lần xem đầu của hoạt động tài liệu (`viewed the '<loại>' activity …`).
 
 ### SectionSourceCoverage — nguồn phủ tới đâu (độ mới nhóm truy cập)
 

@@ -452,10 +452,10 @@ Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập tr�
 
 ### Phase 15 — Lệnh ghép 4 file của giảng viên ⚑
 
-- [ ] Moodle demo đúng phiên bản Moodle + Attendance của trường, gói tiếng Việt (chờ biết phiên bản) — để sinh file mẫu và chụp ảnh hướng dẫn giảng viên.
-- [ ] Lệnh terminal (phát triển từ `dung_lai.py`, chuyển vào `scripts/`; hỏi đầu phase: giữ Python hay viết lại TypeScript): vào = thư mục 4 file của 1 khóa; ra = bộ dữ liệu chuẩn (Phase 14) + **báo cáo kiểm tra chéo**: số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh (bị hủy ghi danh); file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ. Đọc nhãn tiếng Việt và tiếng Anh; nhật ký CSV/xlsx; điểm danh xlsx; sổ điểm xlsx/ods/csv; sao lưu `.mbz` (đọc XML bên trong, không cần khôi phục vào Moodle).
-- [ ] Dữ liệu cá nhân: dữ liệu thật chỉ đặt ở `du-lieu-that/`; IP chỉ dùng tính cờ "trong / ngoài mạng trường" rồi bỏ; không ghi họ tên vào bộ dữ liệu chuẩn.
-- [ ] Test so khớp với dữ liệu gốc của diễn tập (bộ fixture nhỏ, chạy được trong CI).
+- [ ] Moodle demo đúng phiên bản Moodle + Attendance của trường, gói tiếng Việt (chờ biết phiên bản) — để sinh file mẫu và chụp ảnh hướng dẫn giảng viên. **HOÃN** (người dùng chốt 2026-12-20: làm lệnh trước với file diễn tập Moodle 5.3; lệnh đọc nhãn tiếng Việt dự kiến, kiểm lại khi có file thật).
+- [x] (2026-12-20, TypeScript — `npm run ghep`, chi tiết `12`) Lệnh terminal (phát triển từ `dung_lai.py`, chuyển vào `scripts/`; hỏi đầu phase: giữ Python hay viết lại TypeScript): vào = thư mục 4 file của 1 khóa; ra = bộ dữ liệu chuẩn (Phase 14) + **báo cáo kiểm tra chéo**: số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh (bị hủy ghi danh); file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ. Đọc nhãn tiếng Việt và tiếng Anh; nhật ký CSV/xlsx; điểm danh xlsx; sổ điểm xlsx/ods/csv; sao lưu `.mbz` (đọc XML bên trong, không cần khôi phục vào Moodle).
+- [x] (2026-12-20) Dữ liệu cá nhân: dữ liệu thật chỉ đặt ở `du-lieu-that/`; ~~IP chỉ dùng tính cờ "trong / ngoài mạng trường" rồi bỏ~~ bỏ hẳn cờ IP (người dùng chốt, migration `Phase15DropOffCampus`); không ghi họ tên vào bộ dữ liệu chuẩn.
+- [x] (2026-12-20) Test so khớp với dữ liệu gốc của diễn tập (bộ fixture nhỏ, chạy được trong CI) — `tests/fixtures/ghep-4-file/`, khớp mốc `dung_lai.py` (điểm danh 997, tự bấm 780/780, nộp bài, trắc nghiệm 98/98 cả điểm, truy cập theo ngày, mở tài liệu); nạp được qua `COURSE_DATASET`. Còn: ghép 4 file thật của khóa GVHD (chưa có file).
 
 **DoD:** ghép 4 file diễn tập khớp kết quả `dung_lai.py` (điểm danh, bài nộp, lượt làm, truy cập theo ngày); ghép được 4 file khóa giảng viên hướng dẫn tải thử giữa kỳ. **Kiểm tra tay:** đọc báo cáo kiểm tra chéo, nạp bộ dữ liệu chuẩn qua trang Nhập dữ liệu.
 

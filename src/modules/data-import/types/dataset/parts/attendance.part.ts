@@ -22,7 +22,6 @@ export interface AttendanceDatasetRow extends StudentRow {
   acronym: string;
   recordedAt: string | null;
   selfMarked: boolean | null;
-  offCampus: boolean | null;
 }
 
 const unmapped = (row: AttendanceDatasetRow, detail: string): RowError => ({
@@ -38,7 +37,7 @@ export const attendancePart: DatasetPart<AttendanceDatasetRow> = {
   key: 'diem-danh-buoi',
   label: 'Điểm danh từng buổi',
   requiredColumns: ['ma_lop_hoc_phan', 'mssv', 'ma_buoi', 'ky_hieu'],
-  optionalColumns: ['ghi_luc', 'tu_bam', 'ngoai_mang_truong'],
+  optionalColumns: ['ghi_luc', 'tu_bam'],
 
   parseRow: (r) =>
     parseWith(() => ({
@@ -48,7 +47,6 @@ export const attendancePart: DatasetPart<AttendanceDatasetRow> = {
       acronym: take(parseKey(r.ky_hieu, 'Ký hiệu (ô trống = chưa điểm danh, bỏ dòng)', 10)),
       recordedAt: take(optionalInstant(r.ghi_luc)),
       selfMarked: take(parseFlag(r.tu_bam)),
-      offCampus: take(parseFlag(r.ngoai_mang_truong)),
     })),
 
   uniqueKeys: (row) => [keyOf(row.sectionCode, row.studentId, row.sessionKey)],
@@ -102,7 +100,6 @@ export const attendancePart: DatasetPart<AttendanceDatasetRow> = {
         rawAcronym: r.acronym,
         recordedAt: toDate(r.recordedAt),
         selfMarked: r.selfMarked,
-        offCampus: r.offCampus,
       };
       return { key: keyOf(values.enrollmentId, values.sessionId), values };
     });

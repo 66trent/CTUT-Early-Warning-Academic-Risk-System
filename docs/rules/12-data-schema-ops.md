@@ -2,7 +2,7 @@
 
 Xem `00-project-context.md` trước. File này đặc tả các bảng vận hành của module `data-import` (`ImportBatch`, `ImportErrorRow`) và checklist chức năng nhập file. Có 5 loại nhập: danh sách sinh viên + 4 nguồn dữ liệu học tập (điểm danh, bài trắc nghiệm, bài thực hành, kết quả học phần — Phase 8a, chốt 2026-10-18). Nhận file **CSV** và **Excel `.xlsx`** (đọc sheet đầu tiên).
 
-> **Bản 2 — đang chạy:** mọi mục từ "ImportBatch" tới "Đồng bộ Moodle" mô tả code hiện tại. **Bản 3 — thiết kế, CHƯA cài:** mục cuối "Thiết kế bản 3" — bộ dữ liệu chuẩn (Phase 14), lệnh ghép 4 file (Phase 15), lệnh chạy lại theo tuần (Phase 16). Khung nạp 2 bước, kiểm dòng, lô nhiều file, chống nạp trùng giữ nguyên cho bản 3.
+> **Bản 2 — đang chạy:** mọi mục từ "ImportBatch" tới "Đồng bộ Moodle" mô tả code hiện tại. **Bản 3 — thiết kế, CHƯA cài:** mục cuối "Thiết kế bản 3" — bộ dữ liệu chuẩn (Phase 14), lệnh ghép 4 file (Phase 15 — đã cài), lệnh chạy lại theo tuần (Phase 16). Khung nạp 2 bước, kiểm dòng, lô nhiều file, chống nạp trùng giữ nguyên cho bản 3.
 
 ## ImportBatch
 
@@ -178,7 +178,7 @@ Bộ đồng bộ CHỈ ĐỌC Moodle (web service REST, token `MOODLE_WS_TOKEN`
 - **Dữ liệu xóa trên Moodle** (người dùng chốt 2026-11-08): sinh viên rời khóa / bài bị xóa KHÔNG tự xóa ở EWARS — liệt kê ở trang Kết nối (`leftStudents`, `removedActivities`) để Admin đánh dấu Rút học phần.
 - File thực hành có cột tùy chọn **`han_rieng`** (hạn nộp riêng / gia hạn — Moodle *Grant extension*), nhận như `han_nop` (chỉ ngày → 23:59). Nạp file tay cũng dùng được.
 
-## Thiết kế bản 3 — nạp bộ dữ liệu chuẩn ĐÃ cài (Phase 14, 2026-12-20); lệnh ghép, chạy lại CHƯA cài (Phase 15–16)
+## Thiết kế bản 3 — nạp bộ dữ liệu chuẩn ĐÃ cài (Phase 14), lệnh ghép ĐÃ cài (Phase 15, 2026-12-20); chạy lại CHƯA cài (Phase 16)
 
 Theo `08` bản 3 (duyệt 2026-12-19) và `10` mục "Thiết kế bản 3". Không có quyền quản trị Moodle trường → nguồn thật là 4 file / giảng viên (chốt 2026-12-19).
 
@@ -195,7 +195,7 @@ Theo `08` bản 3 (duyệt 2026-12-19) và `10` mục "Thiết kế bản 3". Kh
 | `nhom.csv` | `SectionGroup` + `SectionGroupMember` | **`ma_nhom`**, `ten_nhom` (trống = mã nhóm), `mssv` (trống = nhóm chưa có ai) |
 | `buoi-hoc.csv` | `ClassSession` | **`ma_buoi, bat_dau, thoi_luong_phut`** (1–600), `ma_nhom` (trống = cả lớp), `tao_luc`, `mo_ta`, `ma_nguon` |
 | `ky-hieu-diem-danh.csv` | `AttendanceStatusMap` (gợi ý) | **`ky_hieu`**, `mo_ta`, `trang_thai` (`P`/`L`/`E`/`A` — trống = hệ thống đoán) |
-| `diem-danh-buoi.csv` | `SessionAttendance` | **`mssv, ma_buoi, ky_hieu`**, `ghi_luc`, `tu_bam`, `ngoai_mang_truong` |
+| `diem-danh-buoi.csv` | `SessionAttendance` | **`mssv, ma_buoi, ky_hieu`**, `ghi_luc`, `tu_bam` (cột `ngoai_mang_truong` bỏ ở Phase 15) |
 | `bai.csv` | `LmsActivity` + `ContentAudience` | **`ma_bai, loai`** (`QUIZ`/`ASSIGNMENT`), **`ten_bai`**, `han_nop` (trong học kỳ), `mo_tu`, `them_luc`, `diem_toi_da`, `ap_dung` (trống = cả lớp; `nhom:<mã>` / `mssv:<mã>` cách nhau `;`), `ma_nguon` |
 | `han-rieng.csv` | `LmsDueOverride` | **`ma_bai, han_nop`**, đúng 1 trong `ma_nhom` / `mssv`, `dat_luc` |
 | `luot-trac-nghiem.csv` | `LmsQuizAttempt` | **`mssv, ma_bai, lan_thu`** (1–100, lệnh ghép đánh số), **`bat_dau`**, `nop_luc` (trống = đang làm) — không có điểm (điểm ở `diem-bai`) |
@@ -211,9 +211,25 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 
 **Loại nhập** (người dùng chốt 2026-12-20): 1 loại `COURSE_DATASET` — 1 lô = các file của bộ dữ liệu chuẩn của 1 hoặc nhiều lớp học phần, đọc theo thứ tự bảng trên, chung 1 ngữ cảnh kiểm tra; vẫn 2 bước (xem trước → xác nhận), kiểm dòng, file dòng lỗi, lịch sử nạp, khóa theo `(dataType, termId)`, ≤ 50 file / lô. Màn xem trước có bảng số dòng hợp lệ theo file × lớp học phần + mục "Ký hiệu điểm danh". `ImportErrorReason` thêm `UNMAPPED_STATUS`, `NOT_IN_AUDIENCE`. Học kỳ `isReplay` chỉ nhận lô do lệnh chạy lại tạo (`09`, Phase 16).
 
-### Lệnh ghép 4 file (Phase 15)
+### Lệnh ghép 4 file (Phase 15 — ĐÃ cài 2026-12-20)
 
-Lệnh terminal (phát triển từ `docs/nckh-sv/thu-dung-lai/dung_lai.py`, chuyển vào `scripts/` — giữ Python hay viết lại TypeScript: hỏi đầu Phase 15). Vào: thư mục 4 file của 1 khóa (sao lưu `.mbz` không kèm sinh viên — đọc XML bên trong, không khôi phục vào Moodle; điểm danh `.xlsx`; sổ điểm `.xlsx`/`.ods`/`.csv`; nhật ký `.csv`/`.xlsx`; nhãn tiếng Việt và tiếng Anh). Ra: bộ dữ liệu chuẩn + **báo cáo kiểm tra chéo** (số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh; file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ). Dữ liệu thật chỉ đặt ở `du-lieu-that/` (`.gitignore`), không lên repo.
+**Cách chạy:** `npm run ghep -- <thư mục 4 file> [--ra <thư mục>] [--ma-lop-hoc-phan <mã>] [--hoc-ky <mã>] [--cot-mssv "<nhãn>"] [--khong-doan-nhom] [--sao-luu f] [--diem-danh f] [--so-diem f] [--nhat-ky f]`. Viết TypeScript (người dùng chốt đầu Phase 15): `scripts/merge-teacher-files.ts` (vỏ terminal) + `src/modules/data-import/teacher-files/` (hàm thuần: `archive` đọc `.mbz` tar.gz / zip, `backup` XML, `sheet` xlsx / ods / csv, `logs`, `attendance`, `gradebook`, `roster`, `structure`, `student-rows`, `merge`, `report`). Nhận diện 4 file trong thư mục theo NỘI DUNG (tên file tùy giảng viên). Ra: `<mã lớp học phần>_<tên chuẩn>.csv` × 14 + `bao-cao-kiem-tra.md`; có mục LỖI → chỉ ghi báo cáo, mã thoát 1. Mặc định ghi vào `<thư mục vào>/bo-du-lieu-chuan/`.
+
+**Quy tắc ghép đã chốt khi cài:**
+- Mã lớp học phần = `--ma-lop-hoc-phan`, không có thì Course ID number của khóa (viết hoa); thiếu cả hai → lỗi. Giờ trong file xuất của Moodle = giờ Việt Nam (người tải đặt múi giờ VN — giả định, ghi ở báo cáo).
+- MSSV: cột ID number của file điểm danh (nhận nhãn Anh / Việt, `--cot-mssv` khi lạ); file không có cột mã → ghép theo họ tên với sổ điểm, tên trùng thì BỎ em đó + cảnh báo (không đoán). id Moodle trong nhật ký ghép qua cột "Student ID" của file điểm danh (hoặc theo tên).
+- Buổi: từ sao lưu (giờ + thời lượng + nhóm), đối chiếu tiêu đề cột của file điểm danh theo giờ bắt đầu. `tao_luc` để trống (sao lưu chỉ có lúc sửa gần nhất). Ô trước ngày ghi danh (`User enrolment starts …`, `←`) không tạo dòng. Tự điểm danh: lần `took attendance` của em trong [bắt đầu − max(mở sớm, 15 phút), kết thúc] → `ghi_luc` + `tu_bam = 1`.
+- Bài / tài liệu: bỏ hoạt động ẩn; giới hạn truy cập (nhóm, tổ nhóm, ngày mở, `&` / `|`) → `ap_dung` + ngày đăng; mục tên "… nhóm k" mà KHÔNG đặt giới hạn → đoán áp cho nhóm k + cảnh báo (`--khong-doan-nhom` để tắt). Lúc thêm: `added` của sao lưu nếu không muộn hơn lúc mở / hạn / lần dùng đầu, không thì lúc "đã tạo" trong nhật ký, không thì trống (tài liệu lấy lần mở đầu tiên). Tên trùng → thêm nhóm áp dụng rồi `|cm<id>` vào mã + cảnh báo.
+- Điểm: cột sổ điểm ghép với bài theo tên (trùng tên → theo thứ tự); `cham_luc` = lần chấm cuối trong nhật ký (nộp bài) hoặc lần nộp lượt cuối (trắc nghiệm).
+- Gia hạn cá nhân: nhật ký không ghi hạn mới → KHÔNG ghi `han-rieng`, báo cáo liệt kê để hỏi giảng viên (thêm tay).
+- Truy cập theo ngày: bảng ghép sự kiện ở `10` (`DailyActivity`).
+- Bỏ hẳn cờ IP "ngoài mạng trường" (người dùng chốt 2026-12-20): không đọc cột IP, xóa cột `ngoai_mang_truong` / `off_campus`.
+
+**Báo cáo kiểm tra chéo** (Markdown, giữ ở máy cạnh dữ liệu thật — có thể nêu họ tên người KHÔNG có trong file điểm danh để giảng viên nhận ra): đối chiếu số sinh viên / buổi / bài / tài liệu / nhóm; em có nhật ký mà không có trong điểm danh (hủy ghi danh); chênh danh sách điểm danh ↔ sổ điểm; ký hiệu lạ; gia hạn; nhóm đoán theo tên mục; mã gỡ trùng; thời lượng buổi ngoài 1–600 phút; dòng nhật ký hỏng giờ.
+
+**Kiểm thử:** fixture diễn tập (Moodle 5.3, dữ liệu giả) `tests/fixtures/ghep-4-file/` + đáp án rút gọn `ket-qua-mong-doi.json`; `tests/unit/data-import/teacher-files-{merge,parsers}.test.ts`, nạp qua `COURSE_DATASET` ở `tests/integration/merge-teacher-files.test.ts`.
+
+Thiết kế ban đầu — Vào: thư mục 4 file của 1 khóa (sao lưu `.mbz` không kèm sinh viên — đọc XML bên trong, không khôi phục vào Moodle; điểm danh `.xlsx`; sổ điểm `.xlsx`/`.ods`/`.csv`; nhật ký `.csv`/`.xlsx`; nhãn tiếng Việt và tiếng Anh). Ra: bộ dữ liệu chuẩn + **báo cáo kiểm tra chéo** (số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh; file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ). Dữ liệu thật chỉ đặt ở `du-lieu-that/` (`.gitignore`), không lên repo.
 
 ### Lệnh chạy lại theo tuần (Phase 16)
 
@@ -252,5 +268,5 @@ Mapper web service ghi theo buổi + nhóm + giới hạn truy cập + điểm, 
 ### Câu hỏi mở
 
 - ~~#8~~ chốt 2026-12-20: KHÔNG tính buổi / bài / tài liệu trước ngày ghi danh (`ghi-danh.csv` → `Enrollment.enrolledAt`, `08`). ~~Loại nhập~~ chốt 2026-12-20: `COURSE_DATASET`.
-- Đầu Phase 15: lệnh ghép giữ Python hay viết lại TypeScript.
+- ~~Đầu Phase 15: Python hay TypeScript~~ chốt 2026-12-20: TypeScript.
 
