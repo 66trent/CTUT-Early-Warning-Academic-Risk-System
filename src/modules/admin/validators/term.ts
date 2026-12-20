@@ -26,7 +26,8 @@ export const createTermSchema = z
 export type CreateTermInput = z.input<typeof createTermSchema>;
 export type CreateTerm = z.output<typeof createTermSchema>;
 
-export const termIdSchema = z.string().regex(/^HK\d_\d{4}$/, 'Mã học kỳ không hợp lệ');
+/** `HK…` = học kỳ thường; `CL…` = học kỳ chạy lại do lệnh chạy lại tạo (Phase 16, docs/rules/09). */
+export const termIdSchema = z.string().regex(/^(HK|CL)\d_\d{4}$/, 'Mã học kỳ không hợp lệ');
 
 export function deriveTermIdentity(semester: number, startYear: number) {
   const academicYear = `${startYear}-${startYear + 1}`;

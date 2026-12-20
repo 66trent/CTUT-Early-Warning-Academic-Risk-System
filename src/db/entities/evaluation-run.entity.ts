@@ -30,6 +30,10 @@ export interface EvaluationDataWarning {
 @Entity('evaluation_runs')
 @Index(['termId', 'createdAt'])
 @Index('UQ_evaluation_runs_queued_scope', { synchronize: false })
+@Index('UQ_evaluation_runs_replay_week', ['termId', 'replayWeek'], {
+  unique: true,
+  where: '"replay_week" IS NOT NULL',
+})
 export class EvaluationRun {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -54,6 +58,10 @@ export class EvaluationRun {
 
   @Column({ type: 'uuid', nullable: true })
   importBatchId!: string | null;
+
+  /** Tuần học k của lần chạy do lệnh chạy lại tạo (`REPLAY_WEEK`, Phase 16); NULL = lần chạy thường. */
+  @Column({ type: 'int', nullable: true })
+  replayWeek!: number | null;
 
   @Column({ type: 'jsonb', nullable: true })
   dataWarnings!: EvaluationDataWarning[] | null;

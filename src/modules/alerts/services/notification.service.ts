@@ -17,6 +17,8 @@ import {
 import { APP_NAME } from '@/lib/app-config';
 import { getEnv } from '@/lib/env';
 import { SEVERITY_LABELS } from '@/lib/labels';
+import { logger } from '@/lib/logger';
+import { isLocalMailCatcher } from '@/lib/mail-safety';
 import { sendMail } from '@/lib/mailer';
 import { type AlertEvent } from './alert-sync.service';
 import { loadCurrentTriggers } from './current-signals';
@@ -102,11 +104,41 @@ async function buildEmail(n: Notification): Promise<{ to: string; subject: strin
   };
 }
 
+/**
+ * Lớp chặn 2 của học kỳ chạy lại (docs/rules/11): thư gắn cảnh báo của học kỳ `isReplay` chỉ gửi khi
+ * SMTP của CHÍNH tiến trình này là MailHog cục bộ — worker có thể chạy cấu hình khác lệnh chạy lại.
+ */
+async function isBlockedReplayEmail(n: Notification): Promise<boolean> {
+  const env = getEnv();
+  if (isLocalMailCatcher(env.SMTP_HOST, env.SMTP_PORT)) return false;
+  const term = await (
+    await getDataSource()
+  )
+    .getRepository(Term)
+    .createQueryBuilder('t')
+    .innerJoin(Alert, 'a', 'a.termId = t.termId')
+    .where('a.alertId = :alertId', { alertId: n.alertId })
+    .select(['t.isReplay'])
+    .getOne();
+  return term?.isReplay === true;
+}
+
 /** Job `send-notifications`: gửi 1 email. Lỗi → ném để retry; hết lượt thử → FAILED. Idempotent. */
 export async function sendNotificationEmail(notificationId: string): Promise<void> {
   const repo = (await getDataSource()).getRepository(Notification);
   const n = await repo.findOneBy({ notificationId, channel: NotificationChannel.EMAIL });
   if (!n || n.status !== NotificationStatus.QUEUED) return;
+  if (await isBlockedReplayEmail(n)) {
+    logger.warn(
+      { notificationId },
+      'không gửi thư của học kỳ chạy lại: SMTP không phải MailHog cục bộ',
+    );
+    await repo.update(
+      { notificationId, status: NotificationStatus.QUEUED },
+      { status: NotificationStatus.FAILED },
+    );
+    return;
+  }
   await sendMail(
     n.event === STUDENT_MESSAGE_EVENT ? await buildStudentEmail(n) : await buildEmail(n),
   );

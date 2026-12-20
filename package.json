@@ -30,6 +30,7 @@
     "prepare": "husky || true",
     "worker:build": "esbuild src/workers/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist/worker/index.mjs",
     "templates:build": "tsx scripts/build-templates.ts",
+    "chay-lai": "tsx scripts/replay-weeks.ts",
     "demo:load": "tsx scripts/load-demo-data.ts",
     "perf:seed": "tsx scripts/perf-seed.ts",
     "perf:measure": "tsx scripts/perf-measure.ts",

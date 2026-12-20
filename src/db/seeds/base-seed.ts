@@ -6,11 +6,7 @@ import { Major } from '../entities/major.entity';
 import { User } from '../entities/user.entity';
 import { UserAccountStatus, UserRole } from '../enums';
 import { seedRules } from '@/modules/rule-engine/services/rule-config.service';
-import {
-  MOODLE_SYSTEM_USER_EMAIL,
-  MOODLE_SYSTEM_USER_ID,
-  MOODLE_SYSTEM_USER_NAME,
-} from '@/lib/system-accounts';
+import { SYSTEM_ACCOUNTS } from '@/lib/system-accounts';
 import { DEPARTMENTS, MAJORS } from './departments';
 
 /** Mã cán bộ của Admin đầu tiên (Admin khác do Admin tạo). */
@@ -78,19 +74,19 @@ export async function seedBase(dataSource: DataSource, auth: Auth, env: Env): Pr
     role: UserRole.ADMIN,
     password: env.ADMIN_SEED_PASSWORD,
   });
-  // Tài khoản hệ thống cho Moodle Auto Sync (không đăng nhập được).
+  // Tài khoản hệ thống: Moodle Tự động, lệnh chạy lại theo tuần (không đăng nhập được).
   await dataSource
     .getRepository(User)
     .createQueryBuilder()
     .insert()
-    .values({
-      userId: MOODLE_SYSTEM_USER_ID,
-      fullName: MOODLE_SYSTEM_USER_NAME,
-      email: MOODLE_SYSTEM_USER_EMAIL,
-      role: UserRole.ADMIN,
-      accountStatus: UserAccountStatus.SUSPENDED,
-      authUserId: null,
-    })
+    .values(
+      SYSTEM_ACCOUNTS.map((a) => ({
+        ...a,
+        role: UserRole.ADMIN,
+        accountStatus: UserAccountStatus.SUSPENDED,
+        authUserId: null,
+      })),
+    )
     .orIgnore()
     .execute();
   // 12 luật + RISK-SCORE với ngưỡng mặc định (docs/rules/08) — cần Admin làm người cấu hình.

@@ -137,12 +137,13 @@ function toListItem(batch: ImportBatch, fileCount = 1): ImportBatchListItemDto {
   };
 }
 
-/** Lựa chọn cho form nhập: loại dữ liệu + học kỳ CHƯA chốt (hiện tại lên đầu). */
+/** Lựa chọn cho form nhập: loại dữ liệu + học kỳ CHƯA chốt, không phải học kỳ chạy lại (hiện tại lên đầu). */
 export async function getImportFormOptions(): Promise<ImportFormOptionsDto> {
   const ds = await getDataSource();
   const [terms, courses] = await Promise.all([
     ds.getRepository(Term).find({
       select: { termId: true, termName: true, isCurrent: true, closedAt: true, startDate: true },
+      where: { isReplay: false },
       order: { isCurrent: 'DESC', startDate: 'DESC' },
       take: 50,
     }),

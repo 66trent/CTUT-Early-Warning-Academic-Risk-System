@@ -177,6 +177,8 @@ export enum EvaluationTrigger {
   SCHEDULED = 'SCHEDULED',
   /** Lần chạy cuối khi chốt học kỳ — xong thì đặt `Term.closedAt` (docs/rules/08). */
   TERM_CLOSING = 'TERM_CLOSING',
+  /** Lệnh chạy lại theo tuần trên học kỳ `isReplay` (Phase 16, docs/rules/11) — asOf = hết tuần k. */
+  REPLAY_WEEK = 'REPLAY_WEEK',
 }
 
 export enum EvaluationRunStatus {

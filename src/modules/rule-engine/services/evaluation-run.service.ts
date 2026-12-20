@@ -93,6 +93,14 @@ async function insertRun(em: EntityManager, input: RequestEvaluationInput): Prom
   if (term.closedAt) {
     throw new AppError('TERM_CLOSED', `${term.termName} đã chốt, không chạy đánh giá được nữa.`);
   }
+  // Học kỳ chạy lại: chỉ lệnh chạy lại theo tuần (mốc = hết tuần k); đường khác dùng mốc hôm nay
+  // làm hỏng tính theo tuần (docs/rules/09). Lần chạy REPLAY_WEEK do `prepareReplayEvaluation` tạo.
+  if (term.isReplay || input.trigger === EvaluationTrigger.REPLAY_WEEK) {
+    throw new AppError(
+      'TERM_REPLAY',
+      `${term.termName} là học kỳ chạy lại — chỉ đánh giá qua lệnh chạy lại theo tuần (npm run chay-lai).`,
+    );
+  }
   if (
     input.courseId &&
     !(await em.existsBy(Enrollment, { termId: input.termId, courseId: input.courseId }))
@@ -195,7 +203,8 @@ export async function requestAutoEvaluation(
       enqueue,
     );
   } catch (error) {
-    if (error instanceof AppError && error.code === 'TERM_CLOSED') return null;
+    if (error instanceof AppError && (error.code === 'TERM_CLOSED' || error.code === 'TERM_REPLAY'))
+      return null;
     throw error;
   }
 }
@@ -208,7 +217,7 @@ export async function requestScheduledEvaluation(
   enqueue: EvaluationEnqueuer = enqueueEvaluationJob,
 ): Promise<string | null> {
   const term = await (await getDataSource()).getRepository(Term).findOneBy({ isCurrent: true });
-  if (!term || term.closedAt) return null;
+  if (!term || term.closedAt || term.isReplay) return null;
   return requestEvaluation(
     {
       termId: term.termId,
@@ -220,6 +229,76 @@ export async function requestScheduledEvaluation(
     },
     enqueue,
   );
+}
+
+export interface ReplayEvaluationInput {
+  termId: string;
+  week: number;
+  asOf: Date;
+  actorId: string;
+  importBatchId: string | null;
+}
+
+/**
+ * Lệnh chạy lại tuần k (Phase 16, docs/rules/11): tạo lần chạy `REPLAY_WEEK` của (học kỳ chạy lại,
+ * tuần k), hoặc ĐẶT LẠI chính lần chạy đó về `QUEUED` khi chạy lại cùng tuần (UNIQUE học kỳ × tuần) —
+ * `processEvaluationRun` xóa trigger / RiskScore cũ của lần chạy rồi tính lại, không tạo cảnh báo /
+ * thông báo trùng. Trả id lần chạy (chưa xử lý). Ghi Audit Log `EVALUATION_RUN_REQUESTED`.
+ */
+export async function prepareReplayEvaluation(input: ReplayEvaluationInput): Promise<string> {
+  const dataSource = await getDataSource();
+  return dataSource.transaction(async (em) => {
+    const term = await em.findOneBy(Term, { termId: input.termId });
+    if (!term?.isReplay) {
+      throw new AppError('TERM_NOT_REPLAY', 'Chỉ chạy lại theo tuần trên học kỳ chạy lại.');
+    }
+    if (term.closedAt) throw new AppError('TERM_CLOSED', `${term.termName} đã chốt.`);
+    const existing = await em.findOneBy(EvaluationRun, {
+      termId: input.termId,
+      replayWeek: input.week,
+    });
+    let runId: string;
+    if (existing) {
+      await em.update(
+        EvaluationRun,
+        { id: existing.id },
+        {
+          status: EvaluationRunStatus.QUEUED,
+          asOf: input.asOf,
+          importBatchId: input.importBatchId ?? existing.importBatchId,
+          processedStudents: 0,
+          startedAt: null,
+          finishedAt: null,
+          errorMessage: null,
+        },
+      );
+      runId = existing.id;
+    } else {
+      const run = em.create(EvaluationRun, {
+        termId: input.termId,
+        courseId: null,
+        trigger: EvaluationTrigger.REPLAY_WEEK,
+        asOf: input.asOf,
+        triggeredBy: input.actorId,
+        importBatchId: input.importBatchId,
+        replayWeek: input.week,
+        status: EvaluationRunStatus.QUEUED,
+      });
+      await em.insert(EvaluationRun, run);
+      runId = run.id;
+    }
+    await writeAuditLog(
+      {
+        actorId: input.actorId,
+        action: 'EVALUATION_RUN_REQUESTED',
+        targetType: 'EvaluationRun',
+        targetId: runId,
+        detail: { termId: input.termId, replayWeek: input.week, asOf: input.asOf.toISOString() },
+      },
+      em,
+    );
+    return runId;
+  });
 }
 
 /** Sinh viên còn học phần chưa có kết quả trong học kỳ — hộp thoại "Chốt học kỳ" (docs/rules/08). */

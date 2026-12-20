@@ -51,6 +51,8 @@ export const AUDIT_ACTIONS = [
   'MOODLE_SYNC_CONFIRMED',
   'MOODLE_SYNC_DISCARDED',
   'MOODLE_SYNC_AUTO',
+  'REPLAY_WEEK_RUN',
+  'REPLAY_RESET',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
