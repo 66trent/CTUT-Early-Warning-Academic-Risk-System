@@ -8,7 +8,7 @@ import {
   DATASET_PARTS,
   matchDatasetPart,
 } from '@/modules/data-import/types/dataset/dataset.import';
-import { availableImportTypes, getImportDefinition } from '@/modules/data-import/types/registry';
+import { allImportTypes, getImportDefinition } from '@/modules/data-import/types/registry';
 
 type ParseRow = (
   record: Readonly<Record<string, string>>,
@@ -33,7 +33,8 @@ async function parseFile(parseRow: ParseRow, file: string, required: readonly st
   return values;
 }
 
-const simpleTypes = availableImportTypes().filter((t) => t.templatePath.endsWith('.csv'));
+// Cả loại đã ngừng tự tải lên: file mẫu vẫn nằm trong repo tới khi xóa hẳn (sau Phase 18).
+const simpleTypes = allImportTypes().filter((t) => t.templatePath.endsWith('.csv'));
 
 describe('File mẫu tải về — CSV (có BOM) và Excel cho cùng kết quả', () => {
   it.each(simpleTypes.map((t) => [t.dataType, t.templatePath]))(

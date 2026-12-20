@@ -15,6 +15,7 @@ import {
   finishImportUpload,
   rollbackImportBatch,
 } from '../services/import-batch.service';
+import { isRetiredImportType } from '../types/registry';
 import { batchIdSchema, confirmStatusMapsSchema, uploadImportSchema } from '../validators/import';
 
 const ADMIN = [UserRole.ADMIN] as const;
@@ -56,6 +57,14 @@ export async function uploadImportAction(
         ok: false,
         code: 'INVALID_INPUT',
         message: parsed.error.issues[0]?.message ?? 'Thông tin chưa hợp lệ.',
+      };
+    }
+    if (isRetiredImportType(parsed.data.dataType)) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message:
+          'Loại dữ liệu này đã ngừng nhập bằng file. Dùng "Bộ dữ liệu chuẩn (theo buổi)" hoặc đồng bộ Moodle.',
       };
     }
     const { batchId: existing, last, ...meta } = parsed.data;

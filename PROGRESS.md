@@ -315,3 +315,10 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Kiểm tay (DB dev, `HK1_2026`, bản mẫu dời ngày): tải 14 file → 50/50 dòng hợp lệ, bảng theo lớp học phần, 6 ký hiệu (1 không đoán được), nút nhập bị khóa → hủy đợt nhập (không ghi dữ liệu).
 - Còn: luật bản 3 chưa dùng các bảng mới (Phase 17); lệnh ghép 4 file (Phase 15).
 - Tự kiểm tra: Admin → Nhập dữ liệu → "Tải file mẫu" → "Bộ dữ liệu chuẩn (theo buổi)" (.zip); giải nén, chọn loại "Bộ dữ liệu chuẩn", chọn cả 14 file → xem bảng + mục "Ký hiệu điểm danh" (cần học kỳ phủ tháng 1/2027, hoặc sửa ngày trong file cho vào học kỳ đang có) → Hủy đợt nhập.
+
+## Ngừng tự tải lên 4 loại nhập bản 2 (2026-12-20, nhánh `phase-14`)
+
+- Người dùng chốt "ẩn ngay, xóa sau": Admin chỉ tự nhập Danh sách sinh viên + Bộ dữ liệu chuẩn (dự phòng khi Moodle lỗi). `RETIRED_TYPES` + `isRetiredImportType`/`allImportTypes` ở `data-import/types/registry.ts`; Server Action tải lên từ chối loại cũ; bỏ nút "Nhập lại file đã sửa" cho lô cũ; tab Lịch sử vẫn lọc được mọi loại.
+- Trang Bắt đầu: bước điểm danh / bài đổi chữ (file mẫu = Bộ dữ liệu chuẩn .zip); bỏ bước "Nhập kết quả học phần" và bỏ chặn "Chốt học kỳ" khi chưa có kết quả (chốt học kỳ vốn không bắt buộc kết quả).
+- Giữ code 4 loại (đồng bộ Moodle bản 2, `demo:load`, test). Xóa hẳn sau Phase 18 (đã ghi `implement.md`). Rules: `12`.
+- Test: thêm `registry.test.ts`; e2e `import-errors` đổi sang nhập danh sách sinh viên (chưa chạy e2e).

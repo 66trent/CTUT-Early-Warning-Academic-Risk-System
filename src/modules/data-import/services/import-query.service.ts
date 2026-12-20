@@ -13,7 +13,7 @@ import {
   pageOffset,
   resolveSort,
 } from '@/lib/list-params';
-import { availableImportTypes, getImportDefinition } from '../types/registry';
+import { allImportTypes, availableImportTypes, getImportDefinition } from '../types/registry';
 import { getRollbackEligibility, isBatchBusy } from './import-batch.service';
 import { DATASET_PARTS } from '../types/dataset/dataset.import';
 import { listBatchStatusMaps, type StatusMapItemDto } from './attendance-status-map.service';
@@ -98,7 +98,10 @@ export interface ImportErrorRowDto {
 }
 
 export interface ImportFormOptionsDto {
+  /** Loại Admin còn được tự tải lên (không gồm loại bản 2 đã ngừng). */
   types: { dataType: string; label: string; requiresTerm: boolean; templatePath: string }[];
+  /** Mọi loại, cho bộ lọc lịch sử (lô cũ / lô Moodle mang loại đã ngừng). */
+  historyTypes: { dataType: string; label: string }[];
   terms: { termId: string; termName: string; isCurrent: boolean }[];
   /** Học phần đã có trong hệ thống — chọn (tùy chọn) khi nạp file của 1 học phần. */
   courses: { courseId: string; courseName: string }[];
@@ -151,6 +154,7 @@ export async function getImportFormOptions(): Promise<ImportFormOptionsDto> {
   ]);
   return {
     types: availableImportTypes(),
+    historyTypes: allImportTypes().map((t) => ({ dataType: t.dataType, label: t.label })),
     terms: terms
       .filter((t) => !t.closedAt)
       .map((t) => ({ termId: t.termId, termName: t.termName, isCurrent: t.isCurrent })),

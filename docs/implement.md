@@ -482,6 +482,8 @@ Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập tr�
 - [ ] Xuất 4 file / khóa như giảng viên → lệnh ghép → lệnh chạy lại theo tuần (thử trọn đường đi của dữ liệu thật).
 - [ ] `KET_QUA_MONG_DOI.md` v5 theo tuần; test nghiệm thu so khớp ~20% sinh viên tính tay; bộ v4 lưu trữ `_luu-tru-v4/`; cập nhật `demo:reset`, kịch bản trình diễn.
 
+- [ ] Dọn bản 2 (người dùng chốt 2026-12-20 "ẩn ngay, xóa sau"; đã ẩn khỏi giao diện ở Phase 14): xóa 4 loại nhập `ATTENDANCE_SUMMARY`/`LMS_QUIZ`/`LMS_ASSIGNMENT`/`COURSE_RESULT` (+ file mẫu, mapper Moodle bản 2, `RETIRED_TYPES`), luật bản 2, bộ demo v4 + test cũ, bước học lực ở trang Bắt đầu / chốt học kỳ; bảng cũ: hỏi người dùng xóa (sao lưu trước) hay để yên.
+
 **DoD:** nghiệm thu v5 xanh trên trọn đường đi.
 
 ### Phase 19 — Công cụ nghiên cứu

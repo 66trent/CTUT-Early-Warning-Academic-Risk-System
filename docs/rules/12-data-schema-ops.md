@@ -106,6 +106,8 @@ Học kỳ chọn trên form nhập (mặc định học kỳ hiện tại); c�
 - `STUDENT`: `mssv,ho_ten,email,ma_lop_sinh_hoat,trang_thai_hoc_vu`. Lớp sinh hoạt MUST tồn tại (sai → `CLASS_NOT_FOUND`). Email MUST đuôi `@student.ctuet.edu.vn` (sai → `INVALID_FORMAT`). `trang_thai_hoc_vu` ∈ `OfficialAcademicStatus` (chấp nhận nhãn tiếng Việt: Đang học/Bảo lưu/Đình chỉ/Tốt nghiệp/Buộc thôi học). Tạo/cập nhật `Student` + `User` (`role = STUDENT`, `accountStatus = ACTIVE`, `authUserId = NULL`); sinh viên không có trong file KHÔNG bị xóa. Đây là đường DUY NHẤT ghi `Student.officialAcademicStatus`.
 **Cột chung 4 loại học tập** (chốt 2026-10-18): `mssv`, `ma_lop_hoc_phan` (bắt buộc), tùy chọn `ma_hoc_phan` (trống → `ma_lop_hoc_phan` bỏ 2 ký tự cuối, VD `010100240802` → `0101002408` — giả định chưa xác nhận chính thức, màn xem trước ghi "tự suy"), `ho_dem` + `ten` (đối chiếu với `Student.fullName` sau khi bỏ dấu, chữ thường, gộp khoảng trắng — lệch → cảnh báo `NAME_MISMATCH` "có thể sai MSSV", không chặn), `hoc_ky` (khớp học kỳ đã chọn). Dòng hợp lệ đầu tiên của `(mssv, mã học phần)` trong học kỳ MUST upsert `Course` và tạo `Enrollment` nếu chưa có (`09`), cập nhật `Enrollment.sectionCode`, trong cùng transaction với việc nạp dòng.
 
+**4 loại học tập bản 2 — NGỪNG tự tải lên** (người dùng chốt 2026-12-20): `ATTENDANCE_SUMMARY`, `LMS_QUIZ`, `LMS_ASSIGNMENT`, `COURSE_RESULT` ẩn khỏi form nhập, menu file mẫu, trang Bắt đầu; Server Action tải lên từ chối; lô cũ không còn nút "Nhập lại file đã sửa" (`?parent=` lô loại này mở form nhập mới). Vẫn giữ: định nghĩa loại (đồng bộ Moodle bản 2 + `demo:load` + test ghi qua đó), lô cũ xem / hoàn tác / lọc được ở tab Lịch sử, file mẫu trong repo. Từ nay Admin chỉ tự nhập `STUDENT` và `COURSE_DATASET` (dự phòng khi đồng bộ Moodle lỗi; dữ liệu NCKH = lệnh ghép 4 file → `COURSE_DATASET`). **Xóa hẳn** 4 loại + luật bản 2 + bộ demo v4 sau Phase 18 (khi luật bản 3 và đồng bộ Moodle bản 3 đã chạy; bản cũ lấy lại qua tag `v1-do-an-3`). Danh sách ngừng ở `RETIRED_TYPES` (`data-import/types/registry.ts`).
+
 - `ATTENDANCE_SUMMARY`: chung + `ten_hoc_phan, ngay_chot, tong_so_tiet, vang_co_phep, vang_khong_phep` + tùy chọn `ty_le_vang` (đối chiếu). Đơn vị TIẾT. → `AttendanceSummary`.
 - `LMS_QUIZ`: chung + `ma_bai, ten_bai, trang_thai` + tùy chọn `ten_hoc_phan, han_nop, lan_lam, thoi_diem_bat_dau, thoi_diem_nop, thoi_gian_lam_phut, diem, diem_toi_da, so_cau_dung, tong_so_cau`. `trang_thai`: `SUBMITTED`/`IN_PROGRESS`/`ABANDONED`/`NOT_STARTED` (chấp nhận `Đã nộp`/`Đang làm`/`Bỏ dở`/`Chưa làm`, Moodle `Finished`/`In progress`/`Never submitted`). Khác `NOT_STARTED` thì `thoi_diem_bat_dau` bắt buộc. Học phần mới chưa có tên → tạm lấy tên = mã. → `LmsActivity` (QUIZ) + `LmsQuizAttempt`.
 - `LMS_ASSIGNMENT`: chung + `ma_bai, ten_bai, han_nop, trang_thai_nop` + tùy chọn `ten_hoc_phan, thoi_diem_nop`. `trang_thai_nop`: `ON_TIME`/`LATE`/`NOT_SUBMITTED` (chấp nhận `Đã nộp`/`Nộp trễ`/`Chưa nộp`, Moodle `Submitted for grading`/`No submission`). `thoi_diem_nop` bắt buộc khi đã nộp. → `LmsActivity` (ASSIGNMENT) + `LmsAssignmentSubmission`.
@@ -120,10 +122,10 @@ Học kỳ chọn trên form nhập (mặc định học kỳ hiện tại); c�
 ## Chức năng module data-import — checklist bắt buộc
 
 1. Nhập danh sách sinh viên.
-2. Nhập điểm danh tổng hợp theo ngày chốt.
-3. Nhập kết quả bài trắc nghiệm LMS.
-4. Nhập trạng thái nộp bài thực hành LMS.
-5. Nhập kết quả học phần đã khóa điểm.
+2. Nhập điểm danh tổng hợp theo ngày chốt. (Ngừng tự tải lên 2026-12-20 — chỉ đồng bộ Moodle bản 2 ghi.)
+3. Nhập kết quả bài trắc nghiệm LMS. (Như mục 2.)
+4. Nhập trạng thái nộp bài thực hành LMS. (Như mục 2.)
+5. Nhập kết quả học phần đã khóa điểm. (Ngừng 2026-12-20 — bản 3 không dùng học lực.)
 6. Xem lịch sử các lần nhập (danh sách `ImportBatch`) và số dòng thành công/lỗi.
 7. Tải file dòng lỗi kèm lý do diễn giải tiếng Việt.
 8. Nhập lại các dòng đã sửa, liên kết batch gốc (`parentBatchId`).

@@ -34,6 +34,7 @@ import { parseListParams, type RawSearchParams } from '@/lib/list-params';
 import { isSystemAccount } from '@/lib/system-accounts';
 import { formatFileSize } from '@/lib/utils';
 import { errorReasonLabel } from '@/modules/data-import/labels';
+import { isRetiredImportType } from '@/modules/data-import/types/registry';
 import {
   getImportBatchDetail,
   listErrorRows,
@@ -331,12 +332,14 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
                   Tải file lỗi để sửa
                 </a>
               </Button>
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/admin/imports?parent=${batch.id}`}>
-                  <RotateCw aria-hidden />
-                  Nhập lại file đã sửa
-                </Link>
-              </Button>
+              {!isRetiredImportType(batch.dataType) && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/admin/imports?parent=${batch.id}`}>
+                    <RotateCw aria-hidden />
+                    Nhập lại file đã sửa
+                  </Link>
+                </Button>
+              )}
             </div>
             <ErrorRowsTable
               headers={errorHeaders}
