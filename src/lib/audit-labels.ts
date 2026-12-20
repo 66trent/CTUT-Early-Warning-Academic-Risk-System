@@ -28,6 +28,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   IMPORT_DISCARDED: 'Hủy đợt nhập',
   IMPORT_EXPIRED: 'Đợt nhập tự hủy (quá hạn)',
   IMPORT_ROLLED_BACK: 'Hoàn tác đợt nhập',
+  ATTENDANCE_STATUS_MAP_CONFIRMED: 'Xác nhận ký hiệu điểm danh',
   RULE_VERSION_CREATED: 'Tạo bản nháp luật',
   RULE_DRY_RUN: 'Chạy thử luật',
   RULE_ACTIVATED: 'Kích hoạt phiên bản luật',

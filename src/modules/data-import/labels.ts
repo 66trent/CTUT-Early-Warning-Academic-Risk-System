@@ -9,6 +9,8 @@ export const ERROR_REASON_LABELS: Record<ImportErrorReason, string> = {
   OUT_OF_RANGE: 'Giá trị ngoài phạm vi cho phép',
   TERM_MISMATCH: 'Không khớp học kỳ đã chọn',
   COURSE_MISMATCH: 'Không khớp học phần đã chọn',
+  UNMAPPED_STATUS: 'Ký hiệu điểm danh chưa được xác nhận',
+  NOT_IN_AUDIENCE: 'Sinh viên không thuộc nhóm áp dụng',
 };
 
 export function errorReasonLabel(reason: string): string {

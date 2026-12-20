@@ -6,6 +6,7 @@ import { requireActionUser } from '@/lib/auth-server';
 import { type ActionResult, toActionError } from '@/lib/errors';
 import { hitRateLimit } from '@/lib/rate-limit';
 import { IMPORT_LIMITS } from '../parsing/errors';
+import { confirmStatusMaps } from '../services/attendance-status-map.service';
 import {
   addImportFile,
   beginImportUpload,
@@ -14,7 +15,8 @@ import {
   finishImportUpload,
   rollbackImportBatch,
 } from '../services/import-batch.service';
-import { batchIdSchema, uploadImportSchema } from '../validators/import';
+import { isRetiredImportType } from '../types/registry';
+import { batchIdSchema, confirmStatusMapsSchema, uploadImportSchema } from '../validators/import';
 
 const ADMIN = [UserRole.ADMIN] as const;
 const REVALIDATE = ['/admin/imports', '/admin/classes'];
@@ -55,6 +57,14 @@ export async function uploadImportAction(
         ok: false,
         code: 'INVALID_INPUT',
         message: parsed.error.issues[0]?.message ?? 'Thông tin chưa hợp lệ.',
+      };
+    }
+    if (isRetiredImportType(parsed.data.dataType)) {
+      return {
+        ok: false,
+        code: 'INVALID_INPUT',
+        message:
+          'Loại dữ liệu này đã ngừng nhập bằng file. Dùng "Bộ dữ liệu chuẩn (theo buổi)" hoặc đồng bộ Moodle.',
       };
     }
     const { batchId: existing, last, ...meta } = parsed.data;
@@ -113,5 +123,17 @@ export async function rollbackImportAction(raw: unknown): Promise<ActionResult<n
       await rollbackImportBatch(batchId, user.userId);
       return null;
     },
+  });
+}
+
+/** Admin xác nhận ký hiệu điểm danh của lô bộ dữ liệu chuẩn (docs/rules/10, 12). */
+export async function confirmStatusMapsAction(
+  raw: unknown,
+): Promise<ActionResult<{ confirmed: number }>> {
+  return runAction(raw, {
+    roles: ADMIN,
+    schema: confirmStatusMapsSchema,
+    revalidate: REVALIDATE,
+    run: ({ batchId, entries }, user) => confirmStatusMaps(batchId, entries, user.userId),
   });
 }

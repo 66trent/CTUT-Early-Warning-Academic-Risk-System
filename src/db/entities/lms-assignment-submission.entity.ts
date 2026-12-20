@@ -34,9 +34,13 @@ export class LmsAssignmentSubmission {
   @Column({ type: 'enum', enum: SubmissionStatus, enumName: 'submission_status' })
   status!: SubmissionStatus;
 
-  /** Bắt buộc khi đã nộp — để biết đã nộp TẠI asOf (chống rò rỉ thời gian). */
+  /** Bắt buộc khi đã nộp — để biết đã nộp TẠI asOf (chống rò rỉ thời gian). Bản 3: lần sửa cuối. */
   @Column({ type: 'timestamptz', nullable: true })
   submittedAt!: Date | null;
+
+  /** Bản 3: lần nộp đầu trong nhật ký — luật dùng cột này nếu có (docs/rules/08). */
+  @Column({ type: 'timestamptz', nullable: true })
+  firstSubmittedAt!: Date | null;
 
   /**
    * Hạn nộp riêng của sinh viên này (gia hạn — cột `han_rieng`, Phase 10b). NULL = theo hạn chung

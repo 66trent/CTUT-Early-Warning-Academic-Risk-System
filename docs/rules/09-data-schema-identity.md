@@ -145,7 +145,7 @@ Theo `08` bản 3 (duyệt 2026-12-19). Chỉ thêm cột / quy tắc; cột b�
 
 **User — tài khoản hệ thống cho chạy lại** (Phase 16): `SYSTEM_REPLAY` — cùng kiểu `SYSTEM_MOODLE` (`06`): `SUSPENDED`, không có tài khoản Better Auth, email đuôi `.invalid` → không đăng nhập, không nhận thông báo. Là `performedBy` của lô nạp và `triggeredBy` của lần đánh giá do lệnh chạy lại tạo.
 
-**Enrollment** — thêm `enrolledAt` (DateTime, NULL): lúc sinh viên được ghi danh vào khóa Moodle nếu nguồn có (nhật ký / đồng bộ). CHỈ dùng khi chốt câu hỏi mở #8 (Phase 14: buổi / bài / tài liệu trước ngày ghi danh có tính cho em không — đề xuất: không, như Moodle). Bản 3 không dùng `attemptNumber`, `attemptOutcome` (không còn kết quả học phần — giữ cột). Nhóm của em trong lớp học phần: bảng `SectionGroupMember` (`10`). Quy tắc tự tạo `Enrollment` giữ nguyên: dòng hợp lệ đầu tiên của `(mssv, mã học phần)` trong bộ dữ liệu chuẩn.
+**Enrollment** — thêm `enrolledAt` (DateTime, NULL): lúc sinh viên được ghi danh vào khóa Moodle nếu nguồn có (nhật ký / đồng bộ). ĐÃ cài Phase 14 (2026-12-20). Câu #8 chốt: buổi / bài / tài liệu trước `enrolledAt` KHÔNG tính cho em (`08`); NULL = từ đầu học kỳ. Nạp từ `ghi-danh.csv` (`12`); lô không có file này thì giữ giá trị cũ. Bản 3 không dùng `attemptNumber`, `attemptOutcome` (không còn kết quả học phần — giữ cột). Nhóm của em trong lớp học phần: bảng `SectionGroupMember` (`10`). Quy tắc tự tạo `Enrollment` giữ nguyên: dòng hợp lệ đầu tiên của `(mssv, mã học phần)` trong bộ dữ liệu chuẩn.
 
 **Course**, **AdministrativeClass** — không đổi cột. `credits`, `theoryPeriods`, `practicePeriods` và `cohortYear` (học kỳ đầu khóa cho `ACA-03`) chỉ bản 2 dùng trong luật.
 

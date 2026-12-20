@@ -101,6 +101,23 @@ export async function cleanupImportBatches(ds: DataSource): Promise<void> {
   await ds.query(`DELETE FROM rule_triggers WHERE evaluation_run_id IN (${tstRuns})`);
   await ds.query(`DELETE FROM risk_score_logs WHERE evaluation_run_id IN (${tstRuns})`);
   await ds.query(`DELETE FROM evaluation_runs WHERE id IN (${tstRuns})`);
+  // Bản 3 (Phase 14): bảng con trước bảng cha; ghép ký hiệu điểm danh thuộc học kỳ thử.
+  for (const table of [
+    'content_audiences',
+    'session_attendances',
+    'lms_due_overrides',
+    'lms_grades',
+    'resource_views',
+    'daily_activities',
+    'section_group_members',
+    'class_sessions',
+    'learning_resources',
+    'section_groups',
+    'section_source_coverages',
+  ]) {
+    await ds.query(`DELETE FROM ${table} WHERE import_batch_id IN (${tstBatches})`);
+  }
+  await ds.query(`DELETE FROM attendance_status_maps WHERE term_id LIKE 'TST%'`);
   for (const table of [
     'attendance_summaries',
     'lms_quiz_attempts',

@@ -21,7 +21,7 @@ export const PHASE_INTROS: Record<SetupPhase, string> = {
   FOUNDATION: 'Làm 1 lần khi bắt đầu dùng hệ thống, và lặp lại khi có khóa sinh viên mới.',
   TERM: 'Đầu mỗi học kỳ (1 năm học có 3 học kỳ chính).',
   DURING_TERM: 'Lặp lại mỗi tuần trong học kỳ, càng đều đặn, cảnh báo càng sớm.',
-  END_OF_TERM: 'Khi các học phần khóa điểm, trước khi sang học kỳ mới.',
+  END_OF_TERM: 'Khi học kỳ kết thúc, trước khi sang học kỳ mới.',
 };
 
 export const STEP_GUIDES: Record<string, StepGuide> = {
@@ -66,20 +66,18 @@ export const STEP_GUIDES: Record<string, StepGuide> = {
   },
   attendance: {
     what: [
-      'Xuất số liệu điểm danh theo tiết của từng lớp học phần (tổng tiết, tiết vắng có phép, không phép).',
-      'Nhập file, chọn học kỳ; kiểm tra thẻ nhận diện học phần ở màn xem trước rồi xác nhận.',
+      'Nối khóa Moodle của từng lớp học phần ở trang Kết nối Moodle; hệ thống tự kéo điểm danh về.',
+      'Khi Moodle lỗi: nhập "Bộ dữ liệu chuẩn (theo buổi)" của lớp học phần ở trang Nhập dữ liệu.',
     ],
     why: 'Vắng học là dấu hiệu sớm nhất, phát hiện từ giữa học kỳ, trước khi có điểm.',
-    templates: ['ATTENDANCE_SUMMARY'],
-    tip: 'Mỗi lần nhập là 1 ngày chốt; hệ thống giữ mọi ngày chốt để so sánh xu hướng.',
+    templates: ['COURSE_DATASET'],
+    tip: 'Nhập file điểm danh theo tiết đã ngừng; đợt nhập cũ vẫn xem được ở tab Lịch sử.',
   },
   lms: {
     what: [
-      'Xuất kết quả bài trắc nghiệm và trạng thái nộp bài thực hành từ LMS, kèm hạn nộp từng bài.',
-      'Nhập 2 loại file riêng, mỗi loại 1 lần.',
+      'Bài trắc nghiệm và bài nộp đi cùng đồng bộ Moodle (hoặc cùng Bộ dữ liệu chuẩn khi Moodle lỗi).',
     ],
     why: 'Bỏ bài, điểm thấp, nộp trễ là dấu hiệu học tập sa sút trước kỳ thi.',
-    templates: ['LMS_QUIZ', 'LMS_ASSIGNMENT'],
   },
   evaluation: {
     what: [
@@ -95,16 +93,9 @@ export const STEP_GUIDES: Record<string, StepGuide> = {
     ],
     why: 'Cảnh báo chỉ có ích khi có người liên hệ sinh viên. Sinh viên chỉ thấy cảnh báo sau khi Cố vấn học tập xác nhận.',
   },
-  'final-results': {
-    what: [
-      'Học phần nào khóa điểm thì xuất bảng điểm và nhập ngay, không cần đợi đủ mọi học phần.',
-    ],
-    why: 'Dùng cho các luật học lực: không đạt học phần, tín chỉ không đạt, điểm trung bình, và nhận diện học lại ở học kỳ sau.',
-    templates: ['COURSE_RESULT'],
-  },
   'close-term': {
     what: [
-      'Mở Học kỳ → Chốt học kỳ; xem danh sách sinh viên còn thiếu kết quả.',
+      'Mở Học kỳ → Chốt học kỳ (đợi dữ liệu Moodle của tuần cuối về đủ).',
       'Xác nhận: hệ thống chạy đánh giá lần cuối rồi chốt.',
     ],
     why: 'Sau khi chốt, học kỳ không nhận thêm dữ liệu, kết quả đánh giá cuối kỳ được giữ nguyên làm căn cứ.',

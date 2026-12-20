@@ -13,6 +13,8 @@ import { BatchFilesTable } from '@/components/imports/batch-files-table';
 import { BatchStatusBadge } from '@/components/imports/batch-status-badge';
 import { DataPagination } from '@/components/data-table/data-pagination';
 import { CourseCards } from '@/components/imports/course-cards';
+import { DatasetSectionsTable } from '@/components/imports/dataset-sections-table';
+import { StatusMapForm } from '@/components/imports/status-map-form';
 import { ErrorRowsTable } from '@/components/imports/error-rows-table';
 import { Button } from '@/components/ui/button';
 import { PageBreadcrumbs } from '@/components/page-header';
@@ -32,6 +34,7 @@ import { parseListParams, type RawSearchParams } from '@/lib/list-params';
 import { isSystemAccount } from '@/lib/system-accounts';
 import { formatFileSize } from '@/lib/utils';
 import { errorReasonLabel } from '@/modules/data-import/labels';
+import { isRetiredImportType } from '@/modules/data-import/types/registry';
 import {
   getImportBatchDetail,
   listErrorRows,
@@ -72,6 +75,8 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
   const multi = batch.files.length > 1;
   const courseName = new Map(batch.courses.map((c) => [c.courseId, c.courseName]));
   const fileLabel = multi ? `${batch.files.length} file` : batch.fileName;
+  const dataset = batch.dataset;
+  const pendingMaps = dataset?.statusMaps.filter((m) => !m.confirmedMark).length ?? 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -168,6 +173,22 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
         </Card>
       )}
 
+      {dataset && dataset.statusMaps.length > 0 && (staged || loaded) && (
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle>Ký hiệu điểm danh ({dataset.statusMaps.length})</CardTitle>
+            <CardDescription>
+              Mỗi khóa Moodle có thể đặt ký hiệu riêng. Hệ thống gợi ý theo mô tả và ký hiệu; hãy
+              kiểm tra rồi xác nhận — chưa xác nhận hết thì chưa nhập được. Ký hiệu đã xác nhận được
+              dùng cho mọi lần nhập sau của lớp học phần đó.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <StatusMapForm batchId={batch.id} items={dataset.statusMaps} editable={staged} />
+          </CardContent>
+        </Card>
+      )}
+
       {staged && (
         <Card className="shadow-sm">
           <CardHeader>
@@ -199,7 +220,15 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
                 <CourseCards cards={batch.courses} staged />
               </section>
             )}
-            {batch.preview.length > 0 && (
+            {dataset && (
+              <section className="flex flex-col gap-2" aria-label="Bộ dữ liệu chuẩn">
+                <h3 className="text-sm font-semibold">
+                  Số dòng hợp lệ theo {dataset.sections.length} lớp học phần
+                </h3>
+                <DatasetSectionsTable parts={dataset.parts} sections={dataset.sections} />
+              </section>
+            )}
+            {!dataset && batch.preview.length > 0 && (
               <div className="overflow-x-auto rounded-md border">
                 <Table>
                   <TableHeader>
@@ -225,6 +254,11 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
               batchId={batch.id}
               successRows={batch.successRows}
               errorRows={batch.errorRows}
+              blocked={
+                pendingMaps > 0
+                  ? `Còn ${pendingMaps} ký hiệu điểm danh chưa xác nhận (mục phía trên).`
+                  : null
+              }
             />
           </CardContent>
         </Card>
@@ -243,6 +277,7 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <CourseCards cards={batch.courses} staged={false} />
+            {dataset && <DatasetSectionsTable parts={dataset.parts} sections={dataset.sections} />}
             <RollbackAction
               batchId={batch.id}
               allowed={batch.rollback.allowed}
@@ -297,12 +332,14 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
                   Tải file lỗi để sửa
                 </a>
               </Button>
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/admin/imports?parent=${batch.id}`}>
-                  <RotateCw aria-hidden />
-                  Nhập lại file đã sửa
-                </Link>
-              </Button>
+              {!isRetiredImportType(batch.dataType) && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/admin/imports?parent=${batch.id}`}>
+                    <RotateCw aria-hidden />
+                    Nhập lại file đã sửa
+                  </Link>
+                </Button>
+              )}
             </div>
             <ErrorRowsTable
               headers={errorHeaders}

@@ -4,7 +4,7 @@ Xem `00-project-context.md` và `09-data-schema-identity.md` trước (đặc bi
 
 Phiên bản 2 (Phase 8a, chốt 2026-10-18): cột theo ảnh hệ thống của trường (điểm danh theo TIẾT; Moodle bài trắc nghiệm và bài nộp; bảng điểm học phần đã khóa). Cột file: xem `12-data-schema-ops.md`.
 
-> **Bản 2 — đang chạy:** các mục từ "AttendanceSummary" tới "Quan hệ tóm tắt" mô tả code hiện tại. **Bản 3 — thiết kế, CHƯA cài:** mục cuối "Thiết kế bản 3" (Phase 14) — dữ liệu theo buổi / theo bài / theo ngày cho `08` bản 3. Bản 3 giữ `AttendanceSummary`, `CourseResult` làm nguồn cũ ngừng dùng (không xóa bảng, không nạp mới).
+> **Bản 2 — đang chạy:** các mục từ "AttendanceSummary" tới "Quan hệ tóm tắt" mô tả code hiện tại. **Bản 3 — bảng + nạp ĐÃ cài (Phase 14, 2026-12-20), luật CHƯA dùng (Phase 17):** mục cuối "Thiết kế bản 3" — dữ liệu theo buổi / theo bài / theo ngày cho `08` bản 3. Bản 3 giữ `AttendanceSummary`, `CourseResult` làm nguồn cũ ngừng dùng (không xóa bảng, không nạp mới).
 
 **Thời gian trong file nguồn** không ghi múi giờ → MUST hiểu là giờ Việt Nam (UTC+7). Cột chỉ có ngày (`ngay_chot`, `ngay_cong_bo`) → 00:00 giờ Việt Nam; `han_nop` chỉ có ngày → 23:59 giờ Việt Nam của ngày đó. Lưu `timestamptz` (UTC).
 
@@ -104,7 +104,7 @@ RÀNG BUỘC: chỉ nạp khi học phần đã khóa điểm (người dùng ch
 
 `Enrollment 1—n AttendanceSummary, LmsQuizAttempt, LmsAssignmentSubmission` · `Enrollment 1—0..1 CourseResult` · `LmsActivity 1—n LmsQuizAttempt, LmsAssignmentSubmission` · `Course, Term 1—n LmsActivity` · tất cả `n—1 ImportBatch`.
 
-## Thiết kế bản 3 — CHƯA cài (Phase 14; tên bảng / cột là tên tạm, chốt khi viết entity)
+## Thiết kế bản 3 — ĐÃ cài bảng + nạp (Phase 14, 2026-12-20; migration `Phase14SessionData`)
 
 Đầu vào của `08` bản 3 (duyệt 2026-12-19). Nguồn: **bộ dữ liệu chuẩn** do lệnh ghép 4 file của giảng viên sinh ra (Phase 15) hoặc do đồng bộ Moodle sinh ra (demo) — cùng 1 định dạng, cùng 1 đường nạp (`12`). Mọi bảng giữ quy tắc chung của file này: trỏ qua `enrollmentId` (bảng theo sinh viên), upsert theo khóa nghiệp vụ, có `importBatchId`, không lưu họ tên.
 
@@ -161,7 +161,7 @@ UNIQUE `(enrollmentId, sessionId)` — 2 trạng thái cho 1 em 1 buổi trong c
 
 ### AttendanceStatusMap — ghép ký hiệu điểm danh theo từng khóa
 
-`(termId, sectionCode, acronym String(10), description String(100) NULL, mark AttendanceMark, guessed Boolean, confirmedBy NULL → User, confirmedAt NULL)`, UNIQUE `(termId, sectionCode, acronym)`. Gói tiếng Việt / giảng viên có thể đổi ký hiệu → hệ thống tự đoán theo ký hiệu + mô tả (tiếng Việt và tiếng Anh; bảng đoán chốt ở Phase 14 khi có Moodle demo tiếng Việt), Admin xác nhận; chỉ nạp điểm danh khi mọi ký hiệu của khóa đã xác nhận. Thay biến `MOODLE_EXCUSED_ACRONYMS` / `MOODLE_UNEXCUSED_ACRONYMS` của bản 2 ở đường mới. Ghi Audit Log khi xác nhận.
+`(termId, sectionCode, acronym String(10), description String(100) NULL, mark AttendanceMark, guessed Boolean, confirmedBy String(20) NULL → User, confirmedAt DateTime NOT NULL)`, UNIQUE `(termId, sectionCode, acronym)`. **Chỉ có dòng khi Admin ĐÃ xác nhận** (chốt khi cài 2026-12-20) — là cấu hình, KHÔNG có `importBatchId`, hoàn tác lô không xóa; `guessed = true` khi Admin giữ đúng gợi ý. Gói tiếng Việt / giảng viên có thể đổi ký hiệu → hệ thống gợi ý theo cột `trang_thai` của file, rồi mô tả, rồi ký hiệu (tiếng Việt + tiếng Anh; bảng gợi ý ở `12` — kiểm lại khi có Moodle demo tiếng Việt), Admin xác nhận ở màn xem trước; còn ký hiệu chưa xác nhận thì không xác nhận nạp được. Ghép đã xác nhận không sửa trên giao diện. Thay biến `MOODLE_EXCUSED_ACRONYMS` / `MOODLE_UNEXCUSED_ACRONYMS` của bản 2 ở đường mới. Ghi Audit Log `ATTENDANCE_STATUS_MAP_CONFIRMED`.
 
 ### LmsActivity — thêm cột (bản 3)
 
@@ -194,7 +194,7 @@ UNIQUE `(activityId, groupId)` và `(activityId, enrollmentId)` (partial). Thứ
 
 ### LmsQuizAttempt, LmsAssignmentSubmission — bản 3
 
-- `LmsQuizAttempt`: giữ bảng. Đường 4 file lấy lượt từ nhật ký (bắt đầu, nộp — có giây, `LMS-08`), KHÔNG có điểm từng lượt → `score`, `maxScore` NULL (điểm ở `LmsGrade`); bản 3 nới ràng buộc "`SUBMITTED` MUST có `score`". `attemptNumber` = thứ tự `startedAt` của em với bài đó.
+- `LmsQuizAttempt`: giữ bảng. Đường 4 file lấy lượt từ nhật ký (bắt đầu, nộp — có giây, `LMS-08`), KHÔNG có điểm từng lượt → `score`, `maxScore` NULL (điểm ở `LmsGrade`); bản 3 nới ràng buộc "`SUBMITTED` MUST có `score`". `attemptNumber` = thứ tự `startedAt` của em với bài đó — lệnh ghép đánh số, ghi cột `lan_thu` (bắt buộc, khóa upsert `(enrollmentId, activityId, attemptNumber)`); `nop_luc` trống → `IN_PROGRESS`.
 - `LmsAssignmentSubmission`: thêm `firstSubmittedAt` (DateTime NULL) — lần nộp đầu trong nhật ký; `submittedAt` = lần sửa cuối. Luật dùng `firstSubmittedAt` nếu có (`08` giới hạn). Bản 3 không tạo dòng `NOT_SUBMITTED` (bỏ bài suy ra từ thiếu nộp); `status` chỉ hiển thị — luật tính lại đúng / trễ theo hạn của em tại `asOf`.
 
 ### LmsGrade — điểm 1 bài của 1 em

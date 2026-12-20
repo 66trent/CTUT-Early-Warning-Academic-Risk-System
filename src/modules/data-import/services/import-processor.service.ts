@@ -14,7 +14,11 @@ import { type ImportFileKind } from '../parsing/file-sniff';
 import { buildHeaderMap, type HeaderMap, missingColumns } from '../parsing/headers';
 import { locateHeader, openRowSource, type RawRow, type RowSource } from '../parsing/row-reader';
 import {
+  type AnyImportDefinition,
+  type DatasetSummary,
   type ImportTypeDefinition,
+  type ImportTypeInfo,
+  isDatasetDefinition,
   type LoadResult,
   type RowError,
   type RowWarning,
@@ -69,6 +73,31 @@ interface PassResult {
   cards: CardAccumulators;
   /** Theo `fileOrder`. */
   files: Map<number, FileStats>;
+  /** Lô bộ dữ liệu chuẩn: số dòng theo lớp học phần + ký hiệu điểm danh. */
+  dataset?: DatasetSummary;
+}
+
+/** Thứ tự đọc file + định nghĩa đọc từng file của 1 lượt. */
+interface PassPlan {
+  files: { file: ImportBatchFile; def: ImportTypeDefinition<unknown> }[];
+  summarize?: (em: EntityManager) => Promise<DatasetSummary>;
+}
+
+/**
+ * Loại thường: mọi file cùng 1 định nghĩa, theo thứ tự tải lên. Bộ dữ liệu chuẩn: nhận diện từng
+ * file theo tên, đọc theo thứ tự phụ thuộc, chung 1 ngữ cảnh (docs/rules/12).
+ */
+function planPass(def: AnyImportDefinition, files: ImportBatchFile[], load: boolean): PassPlan {
+  if (!isDatasetDefinition(def)) return { files: files.map((file) => ({ file, def })) };
+  const plan = def.plan(files, { load });
+  const byOrder = new Map(files.map((f) => [f.fileOrder, f]));
+  return {
+    files: plan.files.flatMap((p) => {
+      const file = byOrder.get(p.fileOrder);
+      return file ? [{ file, def: p.def }] : [];
+    }),
+    summarize: (em) => plan.summarize(em),
+  };
 }
 
 function fileKindOf(fileName: string): ImportFileKind {
@@ -89,11 +118,7 @@ function canonicalRecord(map: HeaderMap, row: RawRow): Record<string, string> {
   return Object.fromEntries([...map.index].map(([name, i]) => [name, row.values[i] ?? '']));
 }
 
-async function assertTermOpen(
-  em: EntityManager,
-  batch: ImportBatch,
-  def: ImportTypeDefinition<unknown>,
-) {
+async function assertTermOpen(em: EntityManager, batch: ImportBatch, def: ImportTypeInfo) {
   if (!def.requiresTerm) return;
   const term = batch.termId ? await em.findOneBy(Term, { termId: batch.termId }) : null;
   if (!term) throw new FileRejectedError('Chưa chọn học kỳ cho đợt nhập.');
@@ -157,13 +182,14 @@ function duplicateDetail(first: RowOrigin, current: RowOrigin, files: ImportBatc
  */
 async function runPass(
   batch: ImportBatch,
-  def: ImportTypeDefinition<unknown>,
+  typeDef: AnyImportDefinition,
   load: boolean,
 ): Promise<PassResult> {
   const dataSource = await getDataSource();
-  await assertTermOpen(dataSource.manager, batch, def);
+  await assertTermOpen(dataSource.manager, batch, typeDef);
   const files = await batchFiles(batch.id);
   if (files.length === 0) throw new FileRejectedError('Đợt nhập không có file nào.');
+  const plan = planPass(typeDef, files, load);
   const fileNameOf = new Map(files.map((f) => [f.fileOrder, f.fileName]));
   const multi = files.length > 1;
 
@@ -189,7 +215,7 @@ async function runPass(
   let pending: PendingRow[] = [];
   let errors: ErrorRow[] = [];
 
-  const flush = async () => {
+  const flush = async (def: ImportTypeDefinition<unknown>) => {
     const rows = pending;
     const rowErrors = errors;
     pending = [];
@@ -202,6 +228,7 @@ async function runPass(
         (i, warning) => rows[i]?.warnings.push(warning),
       );
       const valid = rows.filter((_, i) => !refErrors.has(i));
+      if (def.accept) for (const row of valid) def.accept(row.value);
       for (const [i, error] of refErrors) {
         const row = rows[i];
         if (row) rowErrors.push({ file: row.file, rowNumber: row.rowNumber, raw: row.raw, error });
@@ -260,7 +287,11 @@ async function runPass(
     });
   };
 
-  for (const file of files) {
+  let current: ImportTypeDefinition<unknown> | null = null;
+  for (const { file, def } of plan.files) {
+    // Định nghĩa đổi (bộ dữ liệu chuẩn) → ghi hết dòng của file trước: file sau tham chiếu tới.
+    if (current && current !== def && pending.length + errors.length > 0) await flush(current);
+    current = def;
     const { source, headerMap } = await openBatchFile(
       file,
       def,
@@ -305,10 +336,11 @@ async function runPass(
           pending.push({ ...origin, raw, value: parsed.value, warnings: parsed.warnings ?? [] });
         }
       }
-      if (pending.length + errors.length >= CHUNK_SIZE) await flush();
+      if (pending.length + errors.length >= CHUNK_SIZE) await flush(def);
     }
   }
-  if (pending.length + errors.length > 0) await flush();
+  if (current && pending.length + errors.length > 0) await flush(current);
+  if (plan.summarize) result.dataset = await plan.summarize(dataSource.manager);
   return result;
 }
 
@@ -353,7 +385,7 @@ async function rejectBatch(batchId: string, message: string): Promise<void> {
   });
 }
 
-function requireDefinition(batch: ImportBatch): ImportTypeDefinition<unknown> {
+function requireDefinition(batch: ImportBatch): AnyImportDefinition {
   const def = getImportDefinition(batch.dataType);
   if (!def) throw new Error(`Loại nhập ${batch.dataType} chưa được hỗ trợ`);
   return def;
@@ -388,6 +420,7 @@ export async function validateImportBatch(batchId: string): Promise<void> {
       preview: pass.preview,
       errorRate: pass.totalRows === 0 ? 0 : pass.errorRows / pass.totalRows,
       courses: await buildCourseCards(dataSource.manager, batch, pass.cards),
+      ...(pass.dataset ? { dataset: pass.dataset } : {}),
     };
     await dataSource.getRepository(ImportBatch).update(batchId, {
       status: ImportBatchStatus.STAGED,
@@ -451,6 +484,7 @@ export async function loadImportBatch(
         updated: pass.load.updated,
         unchanged: pass.load.unchanged,
         createdKeys: pass.load.createdKeys,
+        ...(pass.dataset ? { dataset: pass.dataset } : {}),
       };
       const now = new Date();
       await dataSource.transaction(async (em) => {

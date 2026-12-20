@@ -301,5 +301,24 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - `08` bản 3 — **người dùng duyệt 2026-12-19** sau rà soát như hội đồng: 14 luật, mã giữ khi cùng nghĩa / mã mới khi đổi nghĩa, ENG-01 theo buổi + chỉ thao tác học, ENG-02 chỉ tuần có buổi, ATT-04 tính cả A và E, luật thử nghiệm mức Thấp, chấm báo 2 con số. Rà soát đổi thêm: `CRITICAL` chỉ cho vượt quy chế (COMB-01 → Cao), ATT-05 → Cao, buổi không ai có mặt = buổi nghi lỗi, đếm theo buổi cho mọi môn (bảng ngưỡng 10–30 buổi), ENG-03 theo buổi, ENG-02 nền ≥ 1 ngày/tuần, (b) chỉ loại ca đã thỏa Đ1, Đ2 bài không nộp = 0; chống rò rỉ cho điểm / gia hạn; bảng ca kiểm thử. Bản 2 (code đang chạy tới Phase 17) ở `docs/rules/_luu-tru/`.
 - `00`, `09`–`12`: tách rõ "Bản 2 — đang chạy" / "Thiết kế bản 3 — CHƯA cài" (chỉ tài liệu, tên tạm): buổi học + điểm danh từng buổi + ghép ký hiệu theo khóa, nhóm + "áp dụng cho ai", mã bài ổn định, hạn riêng / gia hạn có lúc đặt, điểm bài, tài liệu + lượt mở đầu, truy cập theo ngày, bộ dữ liệu chuẩn (13 file / lớp học phần), học kỳ chạy lại (`isReplay`, tuần k) + bảng cắt dữ liệu theo tuần, `SYSTEM_REPLAY`, `REPLAY_WEEK`, mã kiểm tra chất lượng. Câu hỏi #8 để Phase 14.
 - Kiểm tra: typecheck, lint, format, migration:check, 504 test (+3), build xanh; kiểm tay trang Kết nối Moodle trên dev server. Lần sửa tài liệu cuối: format:check xanh (không đụng code).
-- Còn: gộp PR #26 vào `main` (chờ người dùng), CI `main` xanh.
+- Gộp PR #26 vào `main` (2026-12-20, merge commit `98f2c36`), CI `main` xanh, không còn PR mở — đạt DoD. Tiếp: Phase 14.
 - Tự kiểm tra: Admin → Kết nối Moodle → chọn "Học kỳ 1, 2025–2026": 4 khóa HK1 2026–2027 hiện "Đã nối với…, không bật được" + dòng cam "Bắt đầu …, ngoài học kỳ".
+
+## Phase 14 — Dữ liệu theo buổi, theo bài, theo ngày (2026-12-20)
+
+- Hỏi đầu phase (người dùng chốt): #8 sinh viên vào khóa muộn → KHÔNG tính buổi / bài / tài liệu trước lúc ghi danh (`ghi-danh.csv` → `Enrollment.enrolledAt`); 1 loại nhập `COURSE_DATASET`; mapper Moodle bản 3 dời sang Phase 18.
+- Dữ liệu: sao lưu `backups/ewars-20261220-000824.dump`; 12 bảng mới (buổi, điểm danh từng buổi, ghép ký hiệu, nhóm + thành viên, áp dụng cho ai, hạn riêng, điểm bài, tài liệu + lượt mở đầu, truy cập theo ngày, độ phủ nguồn) + cột mới ở `LmsActivity`, `LmsAssignmentSubmission`, `Enrollment` — migration `Phase14SessionData`. `AttendanceSummary` giữ làm nguồn cũ.
+- Nạp: `data-import/types/dataset/` — 14 file / lớp học phần, nhận diện theo tên (được thêm tiền tố mã lớp), đọc theo thứ tự phụ thuộc, chung 1 ngữ cảnh; lỗi mới `NOT_IN_AUDIENCE`, `UNMAPPED_STATUS`; chỉ thêm / cập nhật; hoàn tác như cũ (giữ ghép ký hiệu). Khung nhập: `planPass` + `accept` (`import-processor.service.ts`), `summary.dataset`, bỏ chống trùng từng file cho loại này, chặn xác nhận khi còn ký hiệu chưa xác nhận.
+- Giao diện đợt nhập: bảng số dòng theo file × lớp học phần, mục "Ký hiệu điểm danh" (gợi ý P/L/E/A, Admin chọn + xác nhận, Audit Log `ATTENDANCE_STATUS_MAP_CONFIRMED`); menu "Tải file mẫu" thêm gói `.zip`. Mẫu `public/templates/bo-du-lieu-chuan/` (`npm run templates:build` sinh `.zip`).
+- Agent tự chốt khi cài (đã ghi `12`): `bo-du-lieu.json` → `lop-hoc-phan.csv`; mọi file có `ma_lop_hoc_phan`; `lan_thu` bắt buộc ở lượt trắc nghiệm; ghép ký hiệu chỉ có dòng khi đã xác nhận (không thuộc lô). Rules sửa: `08`, `09`, `10`, `12`, `implement.md`.
+- Kiểm tra: typecheck, lint, format:check, migration:check, 528 test (+24: mẫu + `import-dataset.test.ts` — nạp đủ mẫu, lớp 2 nhóm mẫu số đúng nhóm, chặn ký hiệu, hoàn tác, nạp lại), build, worker:build xanh. Migration trên DB trống: CI.
+- Kiểm tay (DB dev, `HK1_2026`, bản mẫu dời ngày): tải 14 file → 50/50 dòng hợp lệ, bảng theo lớp học phần, 6 ký hiệu (1 không đoán được), nút nhập bị khóa → hủy đợt nhập (không ghi dữ liệu).
+- Còn: luật bản 3 chưa dùng các bảng mới (Phase 17); lệnh ghép 4 file (Phase 15).
+- Tự kiểm tra: Admin → Nhập dữ liệu → "Tải file mẫu" → "Bộ dữ liệu chuẩn (theo buổi)" (.zip); giải nén, chọn loại "Bộ dữ liệu chuẩn", chọn cả 14 file → xem bảng + mục "Ký hiệu điểm danh" (cần học kỳ phủ tháng 1/2027, hoặc sửa ngày trong file cho vào học kỳ đang có) → Hủy đợt nhập.
+
+## Ngừng tự tải lên 4 loại nhập bản 2 (2026-12-20, nhánh `phase-14`)
+
+- Người dùng chốt "ẩn ngay, xóa sau": Admin chỉ tự nhập Danh sách sinh viên + Bộ dữ liệu chuẩn (dự phòng khi Moodle lỗi). `RETIRED_TYPES` + `isRetiredImportType`/`allImportTypes` ở `data-import/types/registry.ts`; Server Action tải lên từ chối loại cũ; bỏ nút "Nhập lại file đã sửa" cho lô cũ; tab Lịch sử vẫn lọc được mọi loại.
+- Trang Bắt đầu: bước điểm danh / bài đổi chữ (file mẫu = Bộ dữ liệu chuẩn .zip); bỏ bước "Nhập kết quả học phần" và bỏ chặn "Chốt học kỳ" khi chưa có kết quả (chốt học kỳ vốn không bắt buộc kết quả).
+- Giữ code 4 loại (đồng bộ Moodle bản 2, `demo:load`, test). Xóa hẳn sau Phase 18 (đã ghi `implement.md`). Rules: `12`.
+- Test: thêm `registry.test.ts`; e2e `import-errors` đổi sang nhập danh sách sinh viên (chưa chạy e2e).

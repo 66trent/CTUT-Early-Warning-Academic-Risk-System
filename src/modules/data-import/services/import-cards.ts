@@ -58,7 +58,7 @@ export function addToCard(
   }
   card.validRows += 1;
   if (outcome.warned) card.warningRows += 1;
-  card.students.add(input.studentId);
+  if (input.studentId) card.students.add(input.studentId);
   if (input.totalPeriods !== undefined) card.totalPeriods = input.totalPeriods;
   if (input.snapshotDate) card.snapshotDates.add(input.snapshotDate);
   if (input.activity) card.activities.set(input.activity.key, input.activity);

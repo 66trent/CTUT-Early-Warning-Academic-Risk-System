@@ -42,9 +42,29 @@ export class LmsActivity {
   @Column({ type: 'varchar', length: 200 })
   activityName!: string;
 
-  /** Hạn nộp — bắt buộc với bài thực hành, tùy chọn với trắc nghiệm. */
+  /** Hạn nộp chung — bản 2 bắt buộc với bài thực hành; bản 3 cho phép trống (bài không có hạn). */
   @Column({ type: 'timestamptz', nullable: true })
   dueAt!: Date | null;
+
+  /** Bản 3: giờ "cho nộp từ" / giờ mở trắc nghiệm (LMS-07). */
+  @Column({ type: 'timestamptz', nullable: true })
+  opensAt!: Date | null;
+
+  /** Bản 3: lúc bài được thêm vào khóa (sao lưu) — LMS-07 khi không có `opensAt`. */
+  @Column({ type: 'timestamptz', nullable: true })
+  addedAt!: Date | null;
+
+  /** Bản 3: điểm tối đa của bài (sổ điểm). */
+  @Column({ type: 'double precision', nullable: true })
+  maxScore!: number | null;
+
+  /** Bản 3: `true` = chỉ áp dụng cho đối tượng trong `ContentAudience`. */
+  @Column({ type: 'boolean', default: false })
+  restricted!: boolean;
+
+  /** Bản 3: id nội bộ của nguồn — chỉ tra cứu, KHÔNG dùng làm khóa. */
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  sourceRef!: string | null;
 
   /** Lô cập nhật gần nhất. */
   @Column({ type: 'uuid' })

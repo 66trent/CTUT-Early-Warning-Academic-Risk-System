@@ -40,7 +40,6 @@ describe('Trang "Bắt đầu" — checklist theo Quy trình vận hành (docs/r
       'lms',
       'evaluation',
       'advisor-handling',
-      'final-results',
       'close-term',
     ]);
   });
@@ -89,7 +88,8 @@ describe('Trang "Bắt đầu" — checklist theo Quy trình vận hành (docs/r
     expect(stepOf(evaluated, 'evaluation').done).toBe(true);
     expect(stepOf(evaluated, 'advisor-handling')).toMatchObject({ done: false, next: true });
     expect(stepOf({ ...evaluated, waitingAlerts: 0 }, 'advisor-handling').done).toBe(true);
-    expect(stepOf(evaluated, 'close-term').blockedReason).toMatch(/kết quả học phần/);
+    // Kết quả học phần ngừng nhập (2026-12-20) → chốt học kỳ không chờ kết quả.
+    expect(stepOf(evaluated, 'close-term').blockedReason).toBeNull();
   });
 
   it('học kỳ đã chốt → bước chốt xong; không nhập thêm dữ liệu học tập', () => {

@@ -7,6 +7,18 @@ import { AdministrativeClass } from './entities/administrative-class.entity';
 import { AlertStateHistory } from './entities/alert-state-history.entity';
 import { Alert } from './entities/alert.entity';
 import { AttendanceSummary } from './entities/attendance-summary.entity';
+import { AttendanceStatusMap } from './entities/attendance-status-map.entity';
+import { ClassSession } from './entities/class-session.entity';
+import { ContentAudience } from './entities/content-audience.entity';
+import { DailyActivity } from './entities/daily-activity.entity';
+import { LearningResource } from './entities/learning-resource.entity';
+import { LmsDueOverride } from './entities/lms-due-override.entity';
+import { LmsGrade } from './entities/lms-grade.entity';
+import { ResourceView } from './entities/resource-view.entity';
+import { SectionGroupMember } from './entities/section-group-member.entity';
+import { SectionGroup } from './entities/section-group.entity';
+import { SectionSourceCoverage } from './entities/section-source-coverage.entity';
+import { SessionAttendance } from './entities/session-attendance.entity';
 import { AuditLog } from './entities/audit-log.entity';
 import { Course } from './entities/course.entity';
 import { CourseResult } from './entities/course-result.entity';
@@ -49,6 +61,7 @@ import { Phase10bExtendedDue1794091272457 } from './migrations/1794091272457-Pha
 import { Phase10cMoodleAuto1794093584029 } from './migrations/1794093584029-Phase10cMoodleAuto';
 import { Phase10cUpdateNotifications1794112792767 } from './migrations/1794112792767-Phase10cUpdateNotifications';
 import { Phase12StudentEmail1797353996614 } from './migrations/1797353996614-Phase12StudentEmail';
+import { Phase14SessionData1797700470930 } from './migrations/1797700470930-Phase14SessionData';
 
 // Entity và migration: import trực tiếp từng class — KHÔNG dùng glob (docs/rules/01).
 export const ENTITIES = [
@@ -82,6 +95,19 @@ export const ENTITIES = [
   MoodleSyncRun,
   MoodleEventInbox,
   UpdateNotification,
+  // Bản 3 — dữ liệu theo buổi / theo bài / theo ngày (Phase 14, docs/rules/10).
+  SectionSourceCoverage,
+  SectionGroup,
+  SectionGroupMember,
+  ClassSession,
+  AttendanceStatusMap,
+  SessionAttendance,
+  LmsDueOverride,
+  LmsGrade,
+  LearningResource,
+  ContentAudience,
+  ResourceView,
+  DailyActivity,
 ];
 const MIGRATIONS = [
   Phase1Identity1791766886196,
@@ -100,6 +126,7 @@ const MIGRATIONS = [
   Phase10cMoodleAuto1794093584029,
   Phase10cUpdateNotifications1794112792767,
   Phase12StudentEmail1797353996614,
+  Phase14SessionData1797700470930,
 ];
 
 const POOL_MAX = { web: 20, worker: 10 } as const;

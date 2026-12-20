@@ -111,13 +111,15 @@ function StepGuideBody({ step, templates }: { step: SetupStep; templates: Templa
                         Mẫu {tpl.label}
                       </a>
                     </Button>
-                    <a
-                      href={tpl.csv}
-                      download
-                      className="text-xs text-muted-foreground underline underline-offset-2"
-                    >
-                      CSV
-                    </a>
+                    {tpl.csv.endsWith('.csv') && (
+                      <a
+                        href={tpl.csv}
+                        download
+                        className="text-xs text-muted-foreground underline underline-offset-2"
+                      >
+                        CSV
+                      </a>
+                    )}
                   </span>
                 );
               })}

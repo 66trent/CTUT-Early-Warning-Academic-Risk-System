@@ -442,11 +442,11 @@ Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập tr�
 
 ### Phase 14 — Dữ liệu theo buổi, theo bài, theo ngày
 
-- [ ] Entity + migration theo mục "Thiết kế bản 3 — CHƯA cài" của `09`–`12` (sao lưu DB trước): buổi học (học phần × học kỳ × lớp học phần × bắt đầu × thời lượng × nhóm, mã ổn định); trạng thái điểm danh (`Enrollment` × buổi: P/L/E/A/chưa ghi danh, lúc ghi nếu có); bài áp dụng cho ai (theo nhóm / danh sách sinh viên, hạn riêng theo nhóm); mã bài ổn định (ID number giảng viên đặt, không có thì loại + tên + hạn nộp); truy cập theo ngày (`Enrollment` × ngày: số lần vào khóa, số lượt bấm, có thao tác điểm danh); tài liệu + lượt mở đầu tiên. Giữ `AttendanceSummary` làm nguồn cũ (ngừng dùng).
-- [ ] Bộ dữ liệu chuẩn: mẫu CSV mới ở `public/templates/` + loại nhập mới ở `data-import/types` (vẫn nạp 2 bước, kiểm dòng, lô nhiều file).
-- [ ] Mapper Moodle web service ghi theo buổi + nhóm + giới hạn truy cập (dùng cho demo).
-- [ ] Ghép ký hiệu điểm danh theo từng khóa (tự đoán P/L/E/A, Admin xác nhận) — gói tiếng Việt có thể đổi ký hiệu.
-- [ ] Hỏi đầu phase: sinh viên vào khóa muộn — buổi trước ngày ghi danh có tính vào tổng của em đó không (câu hỏi #8, đề xuất: không, như Moodle).
+- [x] Entity + migration theo mục "Thiết kế bản 3 — CHƯA cài" của `09`–`12` (sao lưu DB trước): buổi học (học phần × học kỳ × lớp học phần × bắt đầu × thời lượng × nhóm, mã ổn định); trạng thái điểm danh (`Enrollment` × buổi: P/L/E/A/chưa ghi danh, lúc ghi nếu có); bài áp dụng cho ai (theo nhóm / danh sách sinh viên, hạn riêng theo nhóm); mã bài ổn định (ID number giảng viên đặt, không có thì loại + tên + hạn nộp); truy cập theo ngày (`Enrollment` × ngày: số lần vào khóa, số lượt bấm, có thao tác điểm danh); tài liệu + lượt mở đầu tiên. Giữ `AttendanceSummary` làm nguồn cũ (ngừng dùng). (2026-12-20: 12 bảng + `Enrollment.enrolledAt`, migration `Phase14SessionData`; sao lưu `backups/ewars-20261220-000824.dump`)
+- [x] Bộ dữ liệu chuẩn: mẫu CSV mới ở `public/templates/` + loại nhập mới ở `data-import/types` (vẫn nạp 2 bước, kiểm dòng, lô nhiều file). (2026-12-20: 1 loại `COURSE_DATASET`, 14 file `public/templates/bo-du-lieu-chuan/` + `.zip`, `data-import/types/dataset/` — `12`)
+- [x] ~~Mapper Moodle web service ghi theo buổi + nhóm + giới hạn truy cập (dùng cho demo).~~ Chuyển sang Phase 18 (người dùng chốt 2026-12-20).
+- [x] Ghép ký hiệu điểm danh theo từng khóa (tự đoán P/L/E/A, Admin xác nhận) — gói tiếng Việt có thể đổi ký hiệu. (2026-12-20: mục "Ký hiệu điểm danh" ở màn xem trước đợt nhập)
+- [x] Hỏi đầu phase: sinh viên vào khóa muộn — buổi trước ngày ghi danh có tính vào tổng của em đó không (câu hỏi #8, đề xuất: không, như Moodle). (2026-12-20: không tính; `ghi-danh.csv` → `Enrollment.enrolledAt` — `08`)
 
 **DoD:** migration chạy được trên DB trống và DB dev; test nạp mẫu chuẩn; test lớp chia 2 nhóm: mẫu số mỗi em chỉ gồm buổi của nhóm mình, bài của nhóm khác không bị tính "không nộp".
 
@@ -477,9 +477,12 @@ Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập tr�
 
 ### Phase 18 — Bộ demo v5 + nghiệm thu
 
+- [ ] Mapper Moodle web service bản 3 (chuyển từ Phase 14): đồng bộ sinh bộ dữ liệu chuẩn (theo buổi + nhóm + giới hạn truy cập + điểm) rồi đi đường nạp `COURSE_DATASET` — chỉ cho demo.
 - [ ] Dựng 5 lớp học phần trên Moodle demo (mở rộng `ewars_nckh_drill.php`), cấu trúc theo danh sách lớp học phần + lớp sinh hoạt thật người dùng gửi; 6 kiểu hành vi + tình huống xấu (quên điểm danh, khóa ít bài, gia hạn, rút giữa kỳ, vào muộn, nghỉ Tết, nhóm thực hành).
 - [ ] Xuất 4 file / khóa như giảng viên → lệnh ghép → lệnh chạy lại theo tuần (thử trọn đường đi của dữ liệu thật).
 - [ ] `KET_QUA_MONG_DOI.md` v5 theo tuần; test nghiệm thu so khớp ~20% sinh viên tính tay; bộ v4 lưu trữ `_luu-tru-v4/`; cập nhật `demo:reset`, kịch bản trình diễn.
+
+- [ ] Dọn bản 2 (người dùng chốt 2026-12-20 "ẩn ngay, xóa sau"; đã ẩn khỏi giao diện ở Phase 14): xóa 4 loại nhập `ATTENDANCE_SUMMARY`/`LMS_QUIZ`/`LMS_ASSIGNMENT`/`COURSE_RESULT` (+ file mẫu, mapper Moodle bản 2, `RETIRED_TYPES`), luật bản 2, bộ demo v4 + test cũ, bước học lực ở trang Bắt đầu / chốt học kỳ; bảng cũ: hỏi người dùng xóa (sao lưu trước) hay để yên.
 
 **DoD:** nghiệm thu v5 xanh trên trọn đường đi.
 

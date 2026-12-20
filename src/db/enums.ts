@@ -60,6 +60,29 @@ export enum SubmissionStatus {
   NOT_SUBMITTED = 'NOT_SUBMITTED',
 }
 
+/**
+ * Trạng thái điểm danh 1 buổi (bản 3 — docs/rules/00, 10): `P` có mặt · `L` đi trễ · `E` vắng có
+ * phép · `A` vắng không phép. Ký hiệu gốc của từng khóa ghép về 4 giá trị qua `AttendanceStatusMap`.
+ */
+export enum AttendanceMark {
+  P = 'P',
+  L = 'L',
+  E = 'E',
+  A = 'A',
+}
+
+/** Loại tài liệu trên khóa (bản 3 — docs/rules/10), lưu varchar. */
+export const LEARNING_RESOURCE_TYPES = ['FILE', 'URL', 'PAGE', 'FOLDER', 'BOOK', 'OTHER'] as const;
+export type LearningResourceType = (typeof LEARNING_RESOURCE_TYPES)[number];
+
+/** Nguồn của bộ dữ liệu chuẩn (bản 3 — docs/rules/12): 4 file giảng viên / đồng bộ Moodle (demo). */
+export const DATASET_SOURCES = ['TEACHER_FILES', 'MOODLE_WS'] as const;
+export type DatasetSource = (typeof DATASET_SOURCES)[number];
+
+/** Nguồn điểm 1 bài (bản 3 — docs/rules/10): sổ điểm giảng viên xuất / đồng bộ Moodle. */
+export const LMS_GRADE_SOURCES = ['GRADEBOOK', 'MOODLE_WS'] as const;
+export type LmsGradeSource = (typeof LMS_GRADE_SOURCES)[number];
+
 // ── Trạng thái dữ liệu 2 tầng (00) ────────────────────────────────
 /** Tầng 1 — trạng thái của TỪNG nhóm chỉ số đầu vào. */
 export enum DataStatus {
@@ -210,6 +233,8 @@ export const IMPORT_DATA_TYPES = [
   'LMS_QUIZ',
   'LMS_ASSIGNMENT',
   'COURSE_RESULT',
+  /** Bộ dữ liệu chuẩn bản 3 — nhiều loại file trong 1 lô (docs/rules/12, Phase 14). */
+  'COURSE_DATASET',
 ] as const;
 export type ImportDataType = (typeof IMPORT_DATA_TYPES)[number];
 
@@ -221,6 +246,10 @@ export const IMPORT_ERROR_REASONS = [
   'OUT_OF_RANGE',
   'TERM_MISMATCH',
   'COURSE_MISMATCH',
+  /** Ký hiệu điểm danh chưa được Admin xác nhận ghép P/L/E/A (bản 3). */
+  'UNMAPPED_STATUS',
+  /** Sinh viên không thuộc nhóm / đối tượng của buổi, bài, tài liệu (bản 3). */
+  'NOT_IN_AUDIENCE',
 ] as const;
 export type ImportErrorReason = (typeof IMPORT_ERROR_REASONS)[number];
 
