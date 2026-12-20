@@ -9,3 +9,4 @@ docs
 backups
 *.md
 .claude
+tests/fixtures/ghep-4-file/

@@ -322,3 +322,14 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Trang Bắt đầu: bước điểm danh / bài đổi chữ (file mẫu = Bộ dữ liệu chuẩn .zip); bỏ bước "Nhập kết quả học phần" và bỏ chặn "Chốt học kỳ" khi chưa có kết quả (chốt học kỳ vốn không bắt buộc kết quả).
 - Giữ code 4 loại (đồng bộ Moodle bản 2, `demo:load`, test). Xóa hẳn sau Phase 18 (đã ghi `implement.md`). Rules: `12`.
 - Test: thêm `registry.test.ts`; e2e `import-errors` đổi sang nhập danh sách sinh viên (chưa chạy e2e).
+
+## Phase 15 — Lệnh ghép 4 file của giảng viên (2026-12-20)
+
+- Hỏi đầu phase (người dùng chốt): viết TypeScript; hoãn Moodle demo đúng phiên bản trường (làm với file diễn tập Moodle 5.3); bỏ hẳn cờ IP (migration `Phase15DropOffCampus` xóa `session_attendances.off_campus`, mẫu bỏ cột `ngoai_mang_truong`); chép fixture nhỏ (dữ liệu giả) lên repo.
+- Lệnh: `npm run ghep -- <thư mục 4 file> [--ra …] [--ma-lop-hoc-phan …] [--hoc-ky …]` (`scripts/merge-teacher-files.ts`) → 14 file bộ dữ liệu chuẩn + `bao-cao-kiem-tra.md`; có lỗi thì không ghi bộ dữ liệu, mã thoát 1. Nhận diện 4 file theo nội dung; đọc `.mbz` (tar.gz / zip), xlsx / ods / csv.
+- Code: `src/modules/data-import/teacher-files/` (hàm thuần: sao lưu XML, nhật ký phân loại theo cột Description tiếng Anh, điểm danh, sổ điểm, ghép MSSV, cấu trúc khóa + nhóm theo giới hạn truy cập / tên mục, dòng theo sinh viên, báo cáo).
+- Quy tắc ghép + bảng sự kiện → thao tác học đã ghi `10`, `12` (+ trỏ ở `08`); `implement.md` tick.
+- Test: `tests/fixtures/ghep-4-file/` + đáp án rút gọn (không họ tên / IP); `teacher-files-merge.test.ts` khớp mốc `dung_lai.py`: điểm danh 997 (thiếu đúng 17 dòng em bị hủy ghi danh), tự bấm 780/780 đúng giờ, nộp bài, trắc nghiệm 98/98 cả điểm, truy cập theo ngày + mở tài liệu đúng mọi cặp, ghép theo họ tên không sai; `teacher-files-parsers.test.ts`; `tests/integration/merge-teacher-files.test.ts` nạp đầu ra qua `COURSE_DATASET`: 0 lỗi, đủ 14 bảng.
+- Báo cáo kiểm tra chéo bản diễn tập: 0 lỗi; cần xem = nhóm đoán theo tên mục (khóa không đặt giới hạn truy cập), 4 tài liệu trùng tên, 1 gia hạn (nhật ký không có hạn mới), 1 em có nhật ký nhưng bị hủy ghi danh.
+- Còn: ghép 4 file THẬT của khóa GVHD (chưa có file — mốc cứng của phase); Moodle demo đúng phiên bản + nhãn tiếng Việt (chờ phiên bản EL trường).
+- Tự kiểm tra: `npm run ghep -- tests/fixtures/ghep-4-file --sao-luu tests/fixtures/ghep-4-file/sao-luu.mbz --diem-danh tests/fixtures/ghep-4-file/diem-danh-day-du.xlsx --ra du-lieu-that/thu` → mở `du-lieu-that/thu/bao-cao-kiem-tra.md`.

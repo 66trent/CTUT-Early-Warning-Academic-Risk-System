@@ -52,3 +52,5 @@ docs/BAO_CAO_TIEN_DO.md
 # Dữ liệu THẬT của sinh viên (NCKH HK2 2026–2027) — chỉ để trong thư mục này, không bao giờ commit
 du-lieu-that/
 *.mbz
+# Sao lưu diễn tập (Moodle demo, dữ liệu giả) làm fixture lệnh ghép — Phase 15
+!tests/fixtures/ghep-4-file/*.mbz
