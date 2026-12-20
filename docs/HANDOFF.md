@@ -33,7 +33,7 @@
 | 13 Dọn nền + đặc tả luật v3 | Xong, đạt DoD (PR #26 gộp 2026-12-20, CI `main` xanh) | `phase-13` (từ `main`) | #26 → `main` | xanh |
 | 14 Dữ liệu theo buổi / bài / ngày (12 bảng, `COURSE_DATASET`, ghép ký hiệu) | Xong (PR #27 gộp 2026-12-20) | `phase-14` (từ `main`) | #27 → `main` | xanh |
 | 15 Lệnh ghép 4 file của giảng viên (`npm run ghep`, bỏ cờ IP) | Xong (PR #28 gộp 2026-12-20; chờ file thật khóa GVHD) | `phase-15` (từ `main`) | #28 → `main` | — |
-| 16 Lệnh chạy lại theo tuần (`npm run chay-lai`, học kỳ `CL…`, `SYSTEM_REPLAY`) | Xong (2026-12-20) | `phase-16` (từ `main`) | — | — |
+| 16 Lệnh chạy lại theo tuần (`npm run chay-lai`, học kỳ `CL…`, `SYSTEM_REPLAY`) | Xong (2026-12-20) | `phase-16` (từ `main`) | #29 → `main` | — |
 
 - Repo: https://github.com/66trent/CTUT-Early-Warning-Academic-Risk-System — **đã merge #1–#17, #19–#28 vào `main` (merge commit; #1–#8 ngày 2026-10-15, còn lại 2026-12-19 ở Phase 13)**, #18 đóng (Next 16.4.3 đã vào qua #19), tag `v1-do-an-3` = hết Đồ án 3 + bài báo. Nhánh mới tạo từ `main`.
 - Quy trình mỗi phase (người dùng đã đồng ý, làm liên tục từ Phase 0): code → `typecheck`, `lint`, `format:check`, `migration:check`, `test`, `build` → kiểm tra tay trên trình duyệt → tick `docs/implement.md` → ghi `PROGRESS.md` (≤15 dòng) → commit (kèm `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`) → push → `gh pr create` (body kết thúc bằng `🤖 Generated with [Claude Code](https://claude.com/claude-code)`) → `bind_pr` → báo kết quả theo DoD + hướng dẫn tự kiểm tra.
