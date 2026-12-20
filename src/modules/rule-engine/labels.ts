@@ -13,6 +13,7 @@ export const RUN_TRIGGER_LABELS: Record<EvaluationTrigger, string> = {
   [EvaluationTrigger.MANUAL]: 'Admin chạy',
   [EvaluationTrigger.SCHEDULED]: 'Tự động theo lịch',
   [EvaluationTrigger.TERM_CLOSING]: 'Chốt học kỳ (lần cuối)',
+  [EvaluationTrigger.REPLAY_WEEK]: 'Chạy lại theo tuần (NCKH)',
 };
 
 export const RULE_GROUP_LABELS: Record<RuleGroup, string> = {

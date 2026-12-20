@@ -31,7 +31,7 @@ import { ImportBatchStatus, UserRole } from '@/db/enums';
 import { requireUser } from '@/lib/auth-server';
 import { formatVnDateTime } from '@/lib/dates';
 import { parseListParams, type RawSearchParams } from '@/lib/list-params';
-import { isSystemAccount } from '@/lib/system-accounts';
+import { systemAccountLabel } from '@/lib/system-accounts';
 import { formatFileSize } from '@/lib/utils';
 import { errorReasonLabel } from '@/modules/data-import/labels';
 import { isRetiredImportType } from '@/modules/data-import/types/registry';
@@ -97,7 +97,9 @@ export default async function BatchPage({ params, searchParams }: BatchPageProps
           {batch.termName ? ` · ${batch.termName}` : ''}
           {batch.selectedCourseId ? ` · chỉ học phần ${batch.selectedCourseId}` : ''} · tải lên{' '}
           {formatVnDateTime(batch.createdAt)}
-          {isSystemAccount(batch.performedBy) ? ' · đồng bộ tự động' : ` bởi ${batch.performedBy}`}
+          {systemAccountLabel(batch.performedBy)
+            ? ` · ${systemAccountLabel(batch.performedBy)}`
+            : ` bởi ${batch.performedBy}`}
         </p>
       </div>
 

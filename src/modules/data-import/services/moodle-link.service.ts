@@ -274,6 +274,12 @@ export async function setMoodleLink(
   const term = await dataSource.getRepository(Term).findOneBy({ termId: input.termId });
   if (!term) throw new AppError('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.');
   if (term.closedAt) throw new AppError('TERM_CLOSED', `${term.termName} đã chốt.`);
+  if (term.isReplay) {
+    throw new AppError(
+      'TERM_REPLAY',
+      `${term.termName} là học kỳ chạy lại — không nối khóa Moodle (dữ liệu chỉ vào qua lệnh chạy lại).`,
+    );
+  }
   if (input.enabled) {
     const other = (await findOtherTermLinks([input.moodleCourseId], input.termId)).get(
       input.moodleCourseId,

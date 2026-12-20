@@ -10,6 +10,7 @@ import { ImportBatchStatus, ImportSource } from '@/db/enums';
 import { writeAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors';
 import { getStorage } from '@/lib/storage';
+import { REPLAY_SYSTEM_USER_ID } from '@/lib/system-accounts';
 import { requestAutoEvaluation } from '@/modules/rule-engine/services/evaluation-run.service';
 import { FileRejectedError, IMPORT_LIMITS } from '../parsing/errors';
 import { sniffImportFile } from '../parsing/file-sniff';
@@ -66,8 +67,8 @@ const tooManyFiles = () =>
     `Mỗi lần nhập tối đa ${IMPORT_LIMITS.maxFilesPerBatch} file. Hãy chia thành nhiều lần.`,
   );
 
-/** Kiểm tra loại, học kỳ (chưa chốt), học phần chọn trên form. */
-async function resolveMeta(meta: ImportBatchMeta) {
+/** Kiểm tra loại, học kỳ (chưa chốt; học kỳ chạy lại chỉ nhận lệnh chạy lại), học phần chọn. */
+async function resolveMeta(meta: ImportBatchMeta, actorId: string) {
   const def = getImportDefinition(meta.dataType);
   if (!def) throw new AppError('INVALID_TYPE', 'Loại dữ liệu chưa được hỗ trợ.');
   const dataSource = await getDataSource();
@@ -77,6 +78,12 @@ async function resolveMeta(meta: ImportBatchMeta) {
     if (!term) throw new AppError('TERM_REQUIRED', 'Chọn học kỳ cho dữ liệu này.');
     if (term.closedAt)
       throw new AppError('TERM_CLOSED', `${term.termName} đã chốt, không nhận thêm dữ liệu.`);
+    if (term.isReplay && actorId !== REPLAY_SYSTEM_USER_ID) {
+      throw new AppError(
+        'TERM_REPLAY',
+        `${term.termName} là học kỳ chạy lại — chỉ nhận dữ liệu qua lệnh chạy lại theo tuần (npm run chay-lai).`,
+      );
+    }
   }
   const courseId = def.requiresTerm ? (meta.courseId ?? null) : null;
   if (courseId && !(await dataSource.getRepository(Course).existsBy({ courseId }))) {
@@ -99,12 +106,16 @@ function checkFile(file: ImportFileInput): string {
 export const fileChecksum = sha256;
 
 /**
- * Checksum lô Moodle gắn id lô: chỉ số UNIQUE "lô còn hiệu lực cùng checksum" không được chặn lô Moodle
- * có nội dung giống 1 lô cũ (dữ liệu quay lại trạng thái cũ) — chống trùng do bộ đồng bộ tự làm.
+ * Checksum lô do máy tạo (lô Moodle, lô của lệnh chạy lại theo tuần) gắn id lô: chỉ số UNIQUE "lô còn
+ * hiệu lực cùng checksum" không được chặn lô có nội dung giống 1 lô cũ (dữ liệu quay lại trạng thái
+ * cũ, tuần nghỉ không có dữ liệu mới) — chống trùng do bộ đồng bộ / lệnh chạy lại tự làm.
  */
 function moodleBatchChecksum(batchId: string, checksums: readonly string[]): string {
   return sha256(Buffer.from(`moodle|${batchId}|${[...checksums].sort().join(',')}`, 'utf8'));
 }
+
+const isMachineBatch = (source: ImportSource | null | undefined, actorId: string) =>
+  source === ImportSource.MOODLE || actorId === REPLAY_SYSTEM_USER_ID;
 
 /**
  * Tên file → checksum của file MỚI NHẤT cùng tên trong 1 lô còn hiệu lực cùng loại, cùng học kỳ.
@@ -194,7 +205,7 @@ export async function beginImportUpload(
   file: ImportFileInput,
   actorId: string,
 ): Promise<{ batchId: string }> {
-  const { termId, courseId } = await resolveMeta(meta);
+  const { termId, courseId } = await resolveMeta(meta, actorId);
   const checksum = checkFile(file);
   const dataSource = await getDataSource();
   const scope = { dataType: meta.dataType, termId };
@@ -214,8 +225,9 @@ export async function beginImportUpload(
       courseId,
       source: meta.source ?? ImportSource.FILE,
       fileName,
-      sourceChecksum:
-        meta.source === ImportSource.MOODLE ? moodleBatchChecksum(id, [checksum]) : checksum,
+      sourceChecksum: isMachineBatch(meta.source, actorId)
+        ? moodleBatchChecksum(id, [checksum])
+        : checksum,
       performedBy: actorId,
       status: ImportBatchStatus.UPLOADING,
       parentBatchId: meta.parentBatchId,
@@ -303,20 +315,19 @@ export async function finishImportUpload(
       where: { importBatchId: batchId },
       order: { fileOrder: 'ASC' },
     });
-    const checksum =
-      batch.source === ImportSource.MOODLE
-        ? moodleBatchChecksum(
-            batchId,
-            files.map((f) => f.sourceChecksum),
-          )
-        : files.length === 1
-          ? batch.sourceChecksum
-          : sha256(
-              files
-                .map((f) => f.sourceChecksum)
-                .sort()
-                .join(','),
-            );
+    const checksum = isMachineBatch(batch.source, batch.performedBy)
+      ? moodleBatchChecksum(
+          batchId,
+          files.map((f) => f.sourceChecksum),
+        )
+      : files.length === 1
+        ? batch.sourceChecksum
+        : sha256(
+            files
+              .map((f) => f.sourceChecksum)
+              .sort()
+              .join(','),
+          );
     await em.update(
       ImportBatch,
       { id: batchId },
@@ -490,6 +501,13 @@ export async function getRollbackEligibility(batch: ImportBatch): Promise<Rollba
     return {
       allowed: false,
       reason: 'Dữ liệu đồng bộ từ Moodle không hoàn tác được. Hãy sửa trên Moodle rồi đồng bộ lại.',
+    };
+  }
+  if (batch.performedBy === REPLAY_SYSTEM_USER_ID) {
+    return {
+      allowed: false,
+      reason:
+        'Đợt nhập của lệnh chạy lại theo tuần không hoàn tác được — dùng lệnh làm lại từ đầu.',
     };
   }
   const summary = readSummary(batch.summary);

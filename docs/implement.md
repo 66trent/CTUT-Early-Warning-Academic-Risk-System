@@ -461,9 +461,12 @@ Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập tr�
 
 ### Phase 16 — Lệnh chạy lại theo tuần
 
-- [ ] Lệnh terminal: tạo / dùng học kỳ chạy lại riêng; `tuần k` → nạp phần dữ liệu chuẩn phát sinh tới hết tuần k → chạy đánh giá với `asOf` = hết tuần k → cảnh báo thật; in tóm tắt (số em mới bị báo, theo mức, theo luật). Có "tuần kế tiếp" và "làm lại từ đầu" (chỉ xóa học kỳ chạy lại, hỏi xác nhận).
-- [ ] Tuần tính đều đặn từ ngày bắt đầu học kỳ, không bỏ tuần nghỉ. Email chỉ ra MailHog; người thực hiện ghi là tài khoản hệ thống.
-- [ ] Test: sau lệnh tuần k, DB không có dữ liệu phát sinh sau tuần k; chạy lại cùng tuần không tạo cảnh báo / thông báo trùng.
+Hỏi đầu phase (người dùng chốt 2026-12-20, ghi `06`, `09`, `11`, `12`): lệnh không phụ thuộc bộ luật (chạy luật đang áp dụng — bản 2 chỉ luật bài ra cảnh báo trên bộ dữ liệu chuẩn; đủ loại sau Phase 17); ký hiệu điểm danh đoán được → lệnh tự xác nhận, không đoán được → dừng + `--ky-hieu`; email chặn 2 lớp (lệnh + worker, chỉ MailHog cục bộ); lệnh tự tạo học kỳ mã `CL…`, không đặt hiện tại. Agent chốt: nạp cộng dồn 1 lô / tuần, nhảy tuần chạy bù, lùi tuần phải làm lại từ đầu, chạy trong tiến trình (không cần worker), chặn nhập tay / Moodle / chạy đánh giá / lịch đêm / hoàn tác / chốt trên học kỳ chạy lại.
+
+
+- [x] Lệnh terminal: tạo / dùng học kỳ chạy lại riêng; `tuần k` → nạp phần dữ liệu chuẩn phát sinh tới hết tuần k → chạy đánh giá với `asOf` = hết tuần k → cảnh báo thật; in tóm tắt (số em mới bị báo, theo mức, theo luật). Có "tuần kế tiếp" và "làm lại từ đầu" (chỉ xóa học kỳ chạy lại, hỏi xác nhận).
+- [x] Tuần tính đều đặn từ ngày bắt đầu học kỳ, không bỏ tuần nghỉ. Email chỉ ra MailHog; người thực hiện ghi là tài khoản hệ thống.
+- [x] Test: sau lệnh tuần k, DB không có dữ liệu phát sinh sau tuần k; chạy lại cùng tuần không tạo cảnh báo / thông báo trùng.
 
 **DoD:** chạy tuần 1 → hết học kỳ trên dữ liệu diễn tập. **Kiểm tra tay:** đăng nhập Cố vấn học tập sau mỗi tuần, thấy cảnh báo hiện dần; giao diện không "biết trước" dữ liệu tuần sau.
 

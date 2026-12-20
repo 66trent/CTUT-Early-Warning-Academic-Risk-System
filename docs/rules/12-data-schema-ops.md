@@ -178,7 +178,7 @@ Bộ đồng bộ CHỈ ĐỌC Moodle (web service REST, token `MOODLE_WS_TOKEN`
 - **Dữ liệu xóa trên Moodle** (người dùng chốt 2026-11-08): sinh viên rời khóa / bài bị xóa KHÔNG tự xóa ở EWARS — liệt kê ở trang Kết nối (`leftStudents`, `removedActivities`) để Admin đánh dấu Rút học phần.
 - File thực hành có cột tùy chọn **`han_rieng`** (hạn nộp riêng / gia hạn — Moodle *Grant extension*), nhận như `han_nop` (chỉ ngày → 23:59). Nạp file tay cũng dùng được.
 
-## Thiết kế bản 3 — nạp bộ dữ liệu chuẩn ĐÃ cài (Phase 14), lệnh ghép ĐÃ cài (Phase 15, 2026-12-20); chạy lại CHƯA cài (Phase 16)
+## Thiết kế bản 3 — nạp bộ dữ liệu chuẩn ĐÃ cài (Phase 14), lệnh ghép ĐÃ cài (Phase 15, 2026-12-20), chạy lại ĐANG cài (Phase 16)
 
 Theo `08` bản 3 (duyệt 2026-12-19) và `10` mục "Thiết kế bản 3". Không có quyền quản trị Moodle trường → nguồn thật là 4 file / giảng viên (chốt 2026-12-19).
 
@@ -250,6 +250,19 @@ Lệnh terminal trên học kỳ `isReplay` (`09`): `tuần k` · `tuần kế t
 | `mo-tai-lieu` | `mo_lan_dau ≤ asOf` |
 | `truy-cap-ngay` | `ngay ≤` ngày của `asOf` |
 | `lop-hoc-phan` | Nhật ký phủ tới `min(thật, asOf)`; số bài cả học kỳ giữ nguyên (`08` giới hạn) |
+
+**Cách chạy + quyết định khi cài** (2026-12-20; người dùng chốt: ký hiệu tự nhận, email 2 lớp, tạo học kỳ bằng lệnh; còn lại agent chốt theo đặc tả):
+
+`npm run chay-lai -- [<thư mục bộ dữ liệu> …] --hoc-ky CL2_2026 (--tuan <k> | --tuan-ke-tiep | --lam-lai) [--tao --bat-dau YYYY-MM-DD --ket-thuc YYYY-MM-DD] [--ky-hieu "<mã lớp>:<ký hiệu>=<P|L|E|A>" …] [--co]` (`scripts/replay-weeks.ts`).
+- Thư mục: 1 hoặc nhiều (VD mỗi lớp học phần 1 thư mục ra của `npm run ghep`); đọc mọi file `.csv` nhận ra tên chuẩn. Lưu vào `Term.replayDatasetRef`; lần sau không ghi thư mục → dùng thư mục đã lưu.
+- Mỗi tuần nạp **cộng dồn**: mọi dòng tới hết tuần k (không chỉ phần mới) → chạy lại tuần cũ không đổi gì, dòng tuần trước được cập nhật (lượt đang làm → đã nộp). File cùng tên chuẩn của mọi lớp học phần gộp thành 1 file (cột `ma_lop_hoc_phan`) → 1 lô / tuần (quá 50.000 dòng thì chia lô theo lớp học phần). Cột `hoc_ky` ghi lại = mã học kỳ chạy lại.
+- Checksum lô gắn id lô (như lô Moodle — lô của lệnh không bị chặn "file đã nạp"). Bộ file của tuần y hệt bộ file của lô gần nhất đã nạp (tuần nghỉ không có dữ liệu mới, chạy lại cùng tuần) → bỏ qua bước nạp, chỉ đánh giá lại.
+- Nạp + đánh giá chạy NGAY trong tiến trình lệnh (không cần worker; worker chỉ để gửi thư ra MailHog). Lỗi > 10% dòng → hủy lô, dừng, in lỗi.
+- **Ký hiệu điểm danh** (người dùng chốt): lệnh tự xác nhận ký hiệu đoán được (cột `trang_thai`, mô tả, ký hiệu quen — như màn xem trước), người xác nhận `SYSTEM_REPLAY`, in bảng ghép + Audit Log `ATTENDANCE_STATUS_MAP_CONFIRMED`; ký hiệu không đoán được → dừng, thêm `--ky-hieu` rồi chạy lại.
+- **Nhảy tuần** (k > tuần đã chạy + 1): chạy lần lượt mọi tuần còn thiếu (mỗi tuần 1 lần đánh giá — dữ liệu cho học máy). **Lùi tuần** (k < tuần đã chạy): từ chối, phải `--lam-lai` (DB đã có dữ liệu sau tuần k). k = tuần đã chạy: chạy lại (idempotent). k quá tuần cuối của học kỳ → từ chối.
+- `--lam-lai`: in số dòng sẽ xóa, hỏi gõ lại mã học kỳ (hoặc `--co` để không hỏi — dùng cho script), nhắc sao lưu (`npm run backup`) trước.
+- Tóm tắt mỗi tuần: `asOf`, số dòng nạp theo file, số sinh viên được đánh giá, số em lần đầu bị báo tuần này, cảnh báo đang mở theo mức, dấu hiệu theo luật, chưa đủ dữ liệu, cảnh báo dữ liệu (`dataWarnings`).
+- Bảng cắt, thêm 1 điều (agent chốt): `nhom` bỏ dòng của em có `ghi_danh_luc > asOf` (em chưa vào khóa thì chưa có `Enrollment`); `lop-hoc-phan`: `sao_luu_luc`, `xuat_*_luc`, `nhat_ky_toi` cắt về `≤ asOf`, nhật ký chưa bắt đầu (`nhat_ky_tu > asOf`) → để trống cả 2.
 
 Kiểm thử bắt buộc (Phase 16 DoD): sau lệnh tuần k, DB của học kỳ chạy lại KHÔNG có dòng phát sinh sau `asOf` tuần k; chạy lại cùng tuần không tạo cảnh báo / thông báo trùng.
 

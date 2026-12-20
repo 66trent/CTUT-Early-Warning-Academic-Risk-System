@@ -42,8 +42,9 @@ export async function listTermStudents(
 
 /** Học kỳ liền trước theo `Term.startDate` (ACA-04, RiskScore học lực — docs/rules/08). */
 export async function findPreviousTerm(em: EntityManager, term: Term): Promise<Term | null> {
+  // Học kỳ chạy lại trùng ngày với học kỳ thật → không bao giờ là "học kỳ liền trước" (HANDOFF #32).
   return em.findOne(Term, {
-    where: { startDate: LessThan(term.startDate) },
+    where: { startDate: LessThan(term.startDate), isReplay: false },
     order: { startDate: 'DESC' },
   });
 }

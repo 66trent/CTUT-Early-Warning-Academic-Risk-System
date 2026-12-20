@@ -47,6 +47,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   MOODLE_SYNC_CONFIRMED: 'Xác nhận nhập dữ liệu Moodle',
   MOODLE_SYNC_DISCARDED: 'Hủy lần đồng bộ Moodle',
   MOODLE_SYNC_AUTO: 'Đồng bộ Moodle tự động',
+  REPLAY_WEEK_RUN: 'Chạy lại 1 tuần học (NCKH)',
+  REPLAY_RESET: 'Làm lại học kỳ chạy lại từ đầu',
 };
 
 /** Tên đối tượng bằng tiếng Việt thay cho tên bảng (docs/rules/07). */

@@ -158,8 +158,10 @@ function toListItem(run: EvaluationRun, counts: Map<Severity, number>): Evaluati
 }
 
 export async function getEvaluationFormOptions(): Promise<EvaluationFormOptionsDto> {
+  // Học kỳ chạy lại chỉ đánh giá qua lệnh chạy lại theo tuần (docs/rules/09).
   const terms = await (await getDataSource()).getRepository(Term).find({
     select: { termId: true, termName: true, isCurrent: true, closedAt: true, startDate: true },
+    where: { isReplay: false },
     order: { isCurrent: 'DESC', startDate: 'DESC' },
     take: 50,
   });

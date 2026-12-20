@@ -38,7 +38,7 @@ const clip = (text: string, max: number) =>
 
 /** Tiêu đề theo nguồn kích hoạt (thuần — test được). */
 export function updateTitle(
-  run: Pick<EvaluationRun, 'trigger' | 'courseId'>,
+  run: Pick<EvaluationRun, 'trigger' | 'courseId'> & { replayWeek?: number | null },
   data: ImportDescription | null,
 ): string {
   if (run.trigger === EvaluationTrigger.AUTO_AFTER_IMPORT && data) {
@@ -54,6 +54,8 @@ export function updateTitle(
       return 'Đánh giá tự động theo lịch';
     case EvaluationTrigger.TERM_CLOSING:
       return 'Chốt học kỳ: đánh giá lần cuối';
+    case EvaluationTrigger.REPLAY_WEEK:
+      return `Chạy lại theo tuần: dữ liệu tới hết tuần ${run.replayWeek ?? '?'}`;
   }
 }
 
