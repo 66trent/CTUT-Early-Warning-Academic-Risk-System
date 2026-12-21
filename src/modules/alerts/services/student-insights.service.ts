@@ -12,7 +12,7 @@ import {
   getStudentTermGpas,
   type TermGpaDto,
 } from '@/modules/rule-engine/services/student-academic.service';
-import { type SignalSource, sourceOf } from './alert-presentation';
+import { type SignalSource, sourceOf, sourcesFor } from './alert-presentation';
 
 /**
  * Phần "nhìn nhanh" của hồ sơ sinh viên (Cố vấn học tập, Admin — docs/rules/07): mức theo nguồn,
@@ -42,7 +42,6 @@ export interface StudentInsightsDto {
   timeline: TimelineEventDto[];
 }
 
-const SOURCES: SignalSource[] = ['ATTENDANCE', 'LMS', 'ACADEMIC', 'COMBINED'];
 const TIMELINE_LIMIT = 30;
 const rank = (s: Severity | null) => (s ? SEVERITY_ORDER.indexOf(s) : -1);
 const iso = (d: Date | string) => new Date(d).toISOString();
@@ -56,7 +55,10 @@ async function sourceLevels(studentId: string, termId: string) {
      WHERE a.student_id = $1 AND a.term_id = $2 AND a.status = ANY($3)`,
     [studentId, termId, OPEN_ALERT_STATUSES],
   );
-  return SOURCES.map((source) => ({
+  const term = await (
+    await getDataSource()
+  ).query<{ is_replay: boolean }[]>('SELECT is_replay FROM terms WHERE term_id = $1', [termId]);
+  return sourcesFor(term[0]?.is_replay ?? false).map((source) => ({
     source,
     severity: rows
       .filter((r) => sourceOf(r.rule_code) === source)

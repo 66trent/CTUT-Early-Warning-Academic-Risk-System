@@ -13,11 +13,12 @@ import { User } from './user.entity';
 
 /**
  * Phiên bản cụ thể của 1 luật (docs/rules/11). Sửa ngưỡng = tạo phiên bản mới, KHÔNG ghi đè.
- * Tối đa 1 phiên bản ACTIVE / luật (partial unique index). Chưa chạy thử → không kích hoạt được.
+ * Tối đa 1 phiên bản ACTIVE / (luật, bộ luật) (partial unique index). Chưa chạy thử → không kích
+ * hoạt được.
  */
 @Entity('rule_versions')
 @Index(['ruleCode', 'version'], { unique: true })
-@Index('UQ_rule_versions_single_active', ['ruleCode'], {
+@Index('UQ_rule_versions_single_active', ['ruleCode', 'ruleSet'], {
   unique: true,
   where: `"status" = 'ACTIVE'`,
 })
@@ -30,6 +31,13 @@ export class RuleVersion {
 
   @Column({ type: 'int' })
   version!: number;
+
+  /**
+   * Bộ luật của phiên bản (Phase 17, người dùng chốt 2026-12-20): `V2` học kỳ thường, `V3` học kỳ
+   * chạy lại. Luật dùng chung mã có phiên bản ACTIVE ở cả 2 bộ. Kiểu TS `RuleSet`; Phase 18 bỏ bộ 2.
+   */
+  @Column({ type: 'varchar', length: 2, default: 'V2' })
+  ruleSet!: 'V2' | 'V3';
 
   /**
    * Ngưỡng/tham số — cấu trúc khác nhau theo luật, LUÔN validate bằng Zod của luật khi ghi và

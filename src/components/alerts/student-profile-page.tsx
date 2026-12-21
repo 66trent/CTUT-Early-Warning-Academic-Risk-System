@@ -4,7 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { listTermOptions, pickTerm } from '@/modules/alerts/services/alert-terms';
 import { getStudentProfile } from '@/modules/alerts/services/student-profile.service';
 import { getStudentInsights } from '@/modules/alerts/services/student-insights.service';
+import { formatVnDate } from '@/lib/dates';
 import { StudentInsightsPanel } from './student-insights';
+import { CourseSnapshotV3Table } from './student-profile-v3-view';
 import { CourseSnapshotTable } from './student-profile-view';
 import { TermFilter } from './term-filter';
 
@@ -44,19 +46,27 @@ export async function StudentProfilePage({
         <p className="mt-1 text-muted-foreground">Lớp {profile.classId}</p>
       </div>
       <TermFilter terms={terms} value={term.termId} />
-      <StudentInsightsPanel insights={insights} />
+      <StudentInsightsPanel insights={insights} sessionBased={profile.replay !== null} />
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Học tập theo học phần · {profile.termName}</CardTitle>
-          <CardDescription>Số liệu điểm danh lấy theo ngày chốt gần nhất.</CardDescription>
+          <CardDescription>
+            {profile.replay
+              ? `Số liệu tính đến hết tuần ${profile.replay.week} (${formatVnDate(profile.replay.asOf)}), cùng cách tính với luật cảnh báo.`
+              : 'Số liệu điểm danh lấy theo ngày chốt gần nhất.'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <CourseSnapshotTable
-            courses={profile.courses}
-            manageStudentId={
-              manageEnrollments && !profile.termClosed ? profile.studentId : undefined
-            }
-          />
+          {profile.replay ? (
+            <CourseSnapshotV3Table courses={profile.courses} />
+          ) : (
+            <CourseSnapshotTable
+              courses={profile.courses}
+              manageStudentId={
+                manageEnrollments && !profile.termClosed ? profile.studentId : undefined
+              }
+            />
+          )}
         </CardContent>
       </Card>
     </div>

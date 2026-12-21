@@ -122,6 +122,8 @@ export enum RuleGroup {
   LMS = 'LMS',
   COMBINED = 'COMBINED',
   EXCEPTION = 'EXCEPTION',
+  /** Nhóm truy cập (nhật ký khóa — `ENG-*`), bộ luật 3 (docs/rules/08). */
+  ENGAGEMENT = 'ENGAGEMENT',
   /** Chỉ `Rule` cấu hình chung `RISK-SCORE` (trọng số + tham số dữ liệu) — không phải luật cảnh báo. */
   RISK_SCORE = 'RISK_SCORE',
 }

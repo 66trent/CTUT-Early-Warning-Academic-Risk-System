@@ -40,6 +40,8 @@ export interface StudentEvaluation {
    * hiệu điểm danh cũ của học phần này được GIỮ, không coi là đã hết (docs/rules/08, chốt 2026-10-15).
    */
   staleScopes: string[];
+  /** Bộ luật 3: học phần có truy cập QUÁ HẠN — giữ dấu hiệu ENG-* / COMB-* cũ (docs/rules/08). */
+  staleEngagementScopes?: string[];
 }
 
 /** Ngoại lệ bước 3: nhóm dữ liệu luật cần phải AVAILABLE. */

@@ -64,6 +64,7 @@ import { Phase12StudentEmail1797353996614 } from './migrations/1797353996614-Pha
 import { Phase14SessionData1797700470930 } from './migrations/1797700470930-Phase14SessionData';
 import { Phase15DropOffCampus1797744583886 } from './migrations/1797744583886-Phase15DropOffCampus';
 import { Phase16ReplayTerm1797776483047 } from './migrations/1797776483047-Phase16ReplayTerm';
+import { Phase17RuleSetV31797814000000 } from './migrations/1797814000000-Phase17RuleSetV3';
 
 // Entity và migration: import trực tiếp từng class — KHÔNG dùng glob (docs/rules/01).
 export const ENTITIES = [
@@ -131,6 +132,7 @@ const MIGRATIONS = [
   Phase14SessionData1797700470930,
   Phase15DropOffCampus1797744583886,
   Phase16ReplayTerm1797776483047,
+  Phase17RuleSetV31797814000000,
 ];
 
 const POOL_MAX = { web: 20, worker: 10 } as const;

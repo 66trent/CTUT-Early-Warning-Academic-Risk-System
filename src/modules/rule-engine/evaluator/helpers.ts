@@ -14,6 +14,31 @@ export function maxSeverity(values: readonly Severity[]): Severity | null {
   );
 }
 
+/** Dải phần trăm nguyên; `gt` = vượt quá (VD > 20%). Dùng chung cho ATT-01 (bản 2, bản 3), ACA-02. */
+export const percentBandsSchema = z
+  .array(
+    z.object({
+      percent: z.number().int().min(1).max(100),
+      op: z.enum(['gte', 'gt']),
+      severity: severitySchema,
+    }),
+  )
+  .min(1);
+
+/** Mức cao nhất khớp `part / whole` theo dải — so sánh số nguyên `part × 100` với `% × whole`. */
+export function matchPercentBands(
+  bands: z.infer<typeof percentBandsSchema>,
+  part: number,
+  whole: number,
+): { severity: Severity | null; exceeded: number | null } {
+  const matched = bands.filter((b) =>
+    b.op === 'gt' ? part * 100 > b.percent * whole : part * 100 >= b.percent * whole,
+  );
+  const severity = maxSeverity(matched.map((b) => b.severity));
+  const top = matched.find((b) => b.op === 'gt' && b.severity === severity);
+  return { severity, exceeded: top?.percent ?? null };
+}
+
 /** Nâng `steps` bậc, tối đa CRITICAL. */
 export function bumpSeverity(s: Severity, steps: number): Severity {
   const index = Math.min(SEVERITY_ORDER.length - 1, severityRank(s) + steps);

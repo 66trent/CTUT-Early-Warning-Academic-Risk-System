@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { RULES } from '@/modules/rule-engine/evaluator/rules';
+import { RULES_V3 } from '@/modules/rule-engine/evaluator/v3/rules';
 import {
   composeStudentEmail,
   defaultStudentMessage,
@@ -14,23 +16,9 @@ import {
 const ALERT_ID = '00000000-0000-4000-8000-000000000001';
 
 describe('Phase 12: lời nhắn tự điền theo dấu hiệu', () => {
-  it('đủ 12 luật, mỗi luật 1 câu', () => {
-    expect(Object.keys(RULE_ADVICE).sort()).toEqual(
-      [
-        'ACA-01',
-        'ACA-02',
-        'ACA-03',
-        'ACA-04',
-        'ATT-01',
-        'ATT-02',
-        'COMB-01',
-        'COMB-02',
-        'LMS-01',
-        'LMS-02',
-        'LMS-03',
-        'LMS-04',
-      ].sort(),
-    );
+  it('mỗi luật của cả 2 bộ có đúng 1 câu gợi ý', () => {
+    const codes = new Set([...RULES, ...RULES_V3].map((r) => r.meta.ruleCode));
+    expect(Object.keys(RULE_ADVICE).sort()).toEqual([...codes].sort());
   });
 
   it('ghép câu theo thứ tự cố định, mỗi luật 1 lần dù nhiều học phần cùng dấu hiệu', () => {

@@ -31,6 +31,8 @@ export interface StudentRunSignals {
   signals: RunSignal[];
   /** Học phần có điểm danh quá hạn ở lần chạy này — giữ dấu hiệu điểm danh cũ (docs/rules/08). */
   staleScopes?: string[];
+  /** Bộ luật 3: học phần có nhật ký truy cập quá hạn — giữ dấu hiệu truy cập (ENG-*) cũ. */
+  staleEngagementScopes?: string[];
 }
 
 /** Sự kiện cần thông báo (docs/rules/06). `recipientId` NULL = lớp chưa có Cố vấn học tập. */
@@ -62,6 +64,10 @@ interface RunInfo {
 /** Dấu hiệu dựa trên điểm danh — được giữ khi điểm danh của học phần quá hạn. */
 const dependsOnAttendance = (ruleCode: string) =>
   ruleCode.startsWith('ATT-') || ruleCode.startsWith('COMB-');
+
+/** Dấu hiệu dựa trên nhật ký truy cập (bộ luật 3) — được giữ khi nhật ký của học phần quá hạn. */
+const dependsOnEngagement = (ruleCode: string) =>
+  ruleCode.startsWith('ENG-') || ruleCode.startsWith('COMB-');
 
 /** Mức cao nhất đã ghi nhận của từng dấu hiệu, theo cảnh báo — MAX trên enum Postgres theo thứ tự khai báo. */
 async function loadKnownSignals(
@@ -138,8 +144,12 @@ function nextCurrentSignals(
     return { current: [...kept, ...student.signals], carried: [] };
   }
   const stale = new Set(student.staleScopes ?? []);
+  const staleEngagement = new Set(student.staleEngagementScopes ?? []);
   const carried = previous.filter(
-    (s) => dependsOnAttendance(s.ruleCode) && stale.has(s.scopeId) && !fresh.has(signalKey(s)),
+    (s) =>
+      !fresh.has(signalKey(s)) &&
+      ((dependsOnAttendance(s.ruleCode) && stale.has(s.scopeId)) ||
+        (dependsOnEngagement(s.ruleCode) && staleEngagement.has(s.scopeId))),
   );
   return { current: [...student.signals, ...carried], carried };
 }

@@ -28,6 +28,8 @@ export const closeTermSchema = z.object({
 /** Tạo phiên bản nháp — `condition` được kiểm tra bằng Zod của chính luật ở service. */
 export const createRuleVersionSchema = z.object({
   ruleCode: z.string().trim().min(1).max(20),
+  /** Bộ luật của bản nháp (docs/rules/08 — 2 bộ chạy song song tới Phase 18). */
+  ruleSet: z.enum(['V2', 'V3']).default('V2'),
   condition: z.unknown(),
 });
 

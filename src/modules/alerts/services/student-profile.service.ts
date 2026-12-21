@@ -18,6 +18,10 @@ import {
   Severity,
   SEVERITY_ORDER,
 } from '@/db/enums';
+import {
+  type CourseSnapshotV3Dto,
+  getStudentSnapshotV3,
+} from '@/modules/rule-engine/services/student-snapshot-v3.service';
 import { type SignalSource, sourceOf, STUDENT_SUGGESTIONS } from './alert-presentation';
 import { loadCurrentTriggers } from './current-signals';
 
@@ -48,6 +52,8 @@ export interface CourseSnapshotDto {
     eligibleForExam: boolean | null;
     absentFromExam: boolean | null;
   } | null;
+  /** Học kỳ chạy lại (bộ luật 3): số liệu theo buổi / bài / truy cập tại mốc dữ liệu. */
+  v3: CourseSnapshotV3Dto | null;
 }
 
 export interface StudentProfileDto {
@@ -58,6 +64,8 @@ export interface StudentProfileDto {
   termName: string;
   /** Học kỳ đã chốt — không sửa dữ liệu (VD đánh dấu rút học phần) được nữa. */
   termClosed: boolean;
+  /** Học kỳ chạy lại: mốc dữ liệu (hết tuần đang chạy lại) — số liệu không vượt mốc này. */
+  replay: { week: number; asOf: string } | null;
   courses: CourseSnapshotDto[];
 }
 
@@ -99,7 +107,7 @@ export async function getStudentProfile(
     order: { courseId: 'ASC' },
   });
   const ids = enrollments.map((e) => e.enrollmentId);
-  const [snapshots, attempts, submissions, results, activities] = await Promise.all([
+  const [snapshots, attempts, submissions, results, activities, v3] = await Promise.all([
     ds.getRepository(AttendanceSummary).find({
       where: { enrollmentId: In(ids) },
       order: { snapshotDate: 'DESC' },
@@ -110,6 +118,7 @@ export async function getStudentProfile(
     ds.getRepository(LmsActivity).find({
       where: { termId, courseId: In([...new Set(enrollments.map((e) => e.courseId))]) },
     }),
+    getStudentSnapshotV3(studentId, term),
   ]);
   const now = new Date();
   return {
@@ -119,6 +128,7 @@ export async function getStudentProfile(
     termId,
     termName: term.termName,
     termClosed: term.closedAt !== null,
+    replay: v3 ? { week: v3.week, asOf: v3.asOf } : null,
     courses: enrollments.map((e) => {
       const latest = snapshots.find((s) => s.enrollmentId === e.enrollmentId);
       const mine = attempts.filter((a) => a.enrollmentId === e.enrollmentId);
@@ -163,6 +173,7 @@ export async function getStudentProfile(
               absentFromExam: r.absentFromExam,
             }
           : null,
+        v3: v3?.courses.find((c) => c.enrollmentId === e.enrollmentId) ?? null,
       };
     }),
   };

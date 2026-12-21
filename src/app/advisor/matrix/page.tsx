@@ -99,9 +99,10 @@ export default async function MatrixPage({
   const classId = classes.find((c) => c.classId === requested)?.classId ?? classes[0]?.classId;
   const matrix = classId ? await getClassMatrix(user.userId, classId, term.termId) : null;
   if (!matrix) notFound();
-  // "Cả học kỳ" lên đầu: cột quan trọng nhất luôn trong màn hình, kể cả trên điện thoại.
+  // "Cả học kỳ" lên đầu: cột quan trọng nhất luôn trong màn hình, kể cả trên điện thoại. Học kỳ
+  // chạy lại (bộ luật 3) không có luật cả học kỳ — mọi dấu hiệu theo học phần — nên bỏ cột này.
   const columns = [
-    { key: TERM_COLUMN, title: 'Cả học kỳ', sub: 'Học lực, kết hợp' },
+    ...(term.isReplay ? [] : [{ key: TERM_COLUMN, title: 'Cả học kỳ', sub: 'Học lực, kết hợp' }]),
     ...matrix.courses.map((c) => ({ key: c.courseId, title: c.courseName, sub: c.courseId })),
   ];
   const withSignals = matrix.rows.filter((r) => r.worst).length;

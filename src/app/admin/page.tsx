@@ -8,6 +8,7 @@ import {
   GraduationCap,
   Layers,
   Laptop,
+  MousePointerClick,
   ShieldAlert,
   UserX,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ const SOURCE_ICONS = {
   ATTENDANCE: CalendarCheck,
   LMS: Laptop,
   ACADEMIC: GraduationCap,
+  ENGAGEMENT: MousePointerClick,
   COMBINED: Layers,
 } as const;
 

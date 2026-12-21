@@ -23,6 +23,8 @@ import { CONDITION_ENUM_LABELS, conditionFieldLabel } from '@/modules/rule-engin
 
 interface EditorProps {
   ruleCode: string;
+  /** Bộ luật — nhãn trường của luật dùng chung mã có thể khác nhau giữa 2 bộ. */
+  ruleSet?: 'V2' | 'V3';
   schema: ConditionSchema;
   value: ConditionValue;
   onChange?: (value: ConditionValue) => void;
@@ -108,7 +110,7 @@ function ScalarField({
 }
 
 /** Mảng các object (VD các dải ngưỡng) — bảng nhỏ, thêm/bớt dòng. */
-function ArrayField({ ruleCode, schema, value, onChange, readOnly, path }: FieldProps) {
+function ArrayField({ ruleCode, ruleSet, schema, value, onChange, readOnly, path }: FieldProps) {
   const itemSchema = schema.items ?? {};
   const rows = asArray(value);
   const columns = Object.entries(itemSchema.properties ?? {});
@@ -122,7 +124,7 @@ function ArrayField({ ruleCode, schema, value, onChange, readOnly, path }: Field
             <tr>
               {columns.map(([key]) => (
                 <th key={key} className="px-3 py-2 font-medium">
-                  {conditionFieldLabel(ruleCode, key)}
+                  {conditionFieldLabel(ruleCode, key, ruleSet)}
                 </th>
               ))}
               {!readOnly && <th className="w-12" />}
@@ -135,7 +137,7 @@ function ArrayField({ ruleCode, schema, value, onChange, readOnly, path }: Field
                   <td key={key} className="px-3 py-2">
                     <ScalarField
                       id={`${path}-${i}-${key}`}
-                      label={`${conditionFieldLabel(ruleCode, key)} (dòng ${i + 1})`}
+                      label={`${conditionFieldLabel(ruleCode, key, ruleSet)} (dòng ${i + 1})`}
                       schema={s}
                       value={asObject(row)[key] ?? null}
                       readOnly={readOnly}
@@ -210,6 +212,7 @@ function RecordField({ schema, value, onChange, readOnly, path }: FieldProps) {
 
 interface FieldProps {
   ruleCode: string;
+  ruleSet: 'V2' | 'V3';
   schema: ConditionSchema;
   value: ConditionValue;
   onChange: (v: ConditionValue) => void;
@@ -218,8 +221,8 @@ interface FieldProps {
 }
 
 function Field(props: FieldProps & { name: string }) {
-  const { ruleCode, schema, name, path } = props;
-  const label = conditionFieldLabel(ruleCode, name);
+  const { ruleCode, ruleSet, schema, name, path } = props;
+  const label = conditionFieldLabel(ruleCode, name, ruleSet);
   if (schema.type === 'object' && schema.properties) {
     return (
       <fieldset className="flex flex-col gap-3 rounded-md border p-3">
@@ -247,7 +250,7 @@ function Field(props: FieldProps & { name: string }) {
   );
 }
 
-function ObjectFields({ ruleCode, schema, value, onChange, readOnly, path }: FieldProps) {
+function ObjectFields({ ruleCode, ruleSet, schema, value, onChange, readOnly, path }: FieldProps) {
   const obj = asObject(value);
   return (
     <>
@@ -256,6 +259,7 @@ function ObjectFields({ ruleCode, schema, value, onChange, readOnly, path }: Fie
           key={key}
           name={key}
           ruleCode={ruleCode}
+          ruleSet={ruleSet}
           schema={s}
           value={obj[key] ?? null}
           readOnly={readOnly}
@@ -273,6 +277,7 @@ function ObjectFields({ ruleCode, schema, value, onChange, readOnly, path }: Fie
  */
 export function ConditionEditor({
   ruleCode,
+  ruleSet = 'V2',
   schema,
   value,
   onChange,
@@ -282,6 +287,7 @@ export function ConditionEditor({
     <div className="flex flex-col gap-4">
       <ObjectFields
         ruleCode={ruleCode}
+        ruleSet={ruleSet}
         schema={schema}
         value={value}
         readOnly={readOnly}

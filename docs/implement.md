@@ -472,9 +472,11 @@ Hỏi đầu phase (người dùng chốt 2026-12-20, ghi `06`, `09`, `11`, `12`
 
 ### Phase 17 — Bộ luật v3
 
-- [ ] Cài theo `08` mới: 1 file / luật, registry, seed, ≥ 4 ca test / luật; điểm ưu tiên 3 nhóm (điểm danh · bài · truy cập); độ mới tính theo buổi (bỏ `freshnessDays` theo ngày); kiểm chất lượng dữ liệu theo khóa; câu hành động trong lý do ("còn được vắng N buổi").
-- [ ] Ngừng dùng ACA-01..04, COMB-02, nạp kết quả học phần, chốt học kỳ theo học lực (ẩn giao diện, giữ code).
-- [ ] Mẫu lời nhắn email sinh viên + nhãn giao diện theo luật mới.
+Hỏi đầu phase (người dùng chốt 2026-12-20, ghi `00`, `08`, `11`): **2 bộ luật song song** — cột `RuleVersion.ruleSet` (`V2`/`V3`), học kỳ chạy lại dùng bộ 3, học kỳ thường giữ bộ 2 tới Phase 18 (đồng bộ Moodle bản 2, `demo:load`, demo v4 còn dữ liệu theo tiết), trang Cấu hình luật chia 2 nhóm; buổi nghi lỗi loại khỏi phép đếm nhóm truy cập; "nhiều buổi liền cả lớp có mặt" / "nhiều buổi điểm danh cùng lúc" để Phase 19; sao lưu rồi chạy lại bản diễn tập `CL1_2025` tuần 1→21. Agent chốt (ghi đầu `08`): buổi / tuần cả lớp không có thao tác học không tính cho nhóm truy cập (bản diễn tập: 3 tuần cuối hết nội dung, `ENG-01` báo cả 59 em); cùng các chi tiết cài đặt nhỏ liệt kê ở `08`.
+
+- [x] Cài theo `08` mới: 1 file / luật (`evaluator/v3/rules/`), registry `RULES_V3`, seed bộ `V3`, ≥ 4 ca test / luật (`tests/unit/rule-engine/v3/`); điểm ưu tiên 3 nhóm (điểm danh · bài · truy cập); độ mới tính theo buổi; kiểm chất lượng dữ liệu theo lớp học phần (`EvaluationRun.dataWarnings`); câu hành động trong lý do ("còn được vắng N buổi").
+- [ ] Ngừng dùng ACA-01..04, COMB-02, nạp kết quả học phần, chốt học kỳ theo học lực — **dời sang Phase 18** (người dùng chốt "song song": học kỳ thường vẫn chạy bộ 2 tới khi đồng bộ Moodle chuyển sang bản 3; học kỳ chạy lại đã không dùng các luật này).
+- [x] Mẫu lời nhắn email sinh viên (đủ luật 2 bộ, lời chung "buổi" / "bài") + nhãn giao diện theo luật mới (nguồn "Truy cập khóa học", nhãn trường cấu hình theo bộ, cảnh báo chất lượng dữ liệu).
 
 **DoD:** coverage `rule-engine` ≥ 90%; test chống rò rỉ thời gian và thiếu dữ liệu (`FULL` / `PARTIAL` / `INSUFFICIENT`) theo 3 nhóm mới.
 
@@ -485,7 +487,7 @@ Hỏi đầu phase (người dùng chốt 2026-12-20, ghi `06`, `09`, `11`, `12`
 - [ ] Xuất 4 file / khóa như giảng viên → lệnh ghép → lệnh chạy lại theo tuần (thử trọn đường đi của dữ liệu thật).
 - [ ] `KET_QUA_MONG_DOI.md` v5 theo tuần; test nghiệm thu so khớp ~20% sinh viên tính tay; bộ v4 lưu trữ `_luu-tru-v4/`; cập nhật `demo:reset`, kịch bản trình diễn.
 
-- [ ] Dọn bản 2 (người dùng chốt 2026-12-20 "ẩn ngay, xóa sau"; đã ẩn khỏi giao diện ở Phase 14): xóa 4 loại nhập `ATTENDANCE_SUMMARY`/`LMS_QUIZ`/`LMS_ASSIGNMENT`/`COURSE_RESULT` (+ file mẫu, mapper Moodle bản 2, `RETIRED_TYPES`), luật bản 2, bộ demo v4 + test cũ, bước học lực ở trang Bắt đầu / chốt học kỳ; bảng cũ: hỏi người dùng xóa (sao lưu trước) hay để yên.
+- [ ] Dọn bản 2 (người dùng chốt 2026-12-20 "ẩn ngay, xóa sau"; đã ẩn khỏi giao diện ở Phase 14): xóa bộ luật 2 + cột `RuleVersion.ruleSet` thành 1 bộ (Phase 17 chạy song song — mục 2 của Phase 17 làm ở đây: ngừng ACA-01..04, COMB-02, nạp kết quả học phần, chốt học kỳ theo học lực); xóa 4 loại nhập `ATTENDANCE_SUMMARY`/`LMS_QUIZ`/`LMS_ASSIGNMENT`/`COURSE_RESULT` (+ file mẫu, mapper Moodle bản 2, `RETIRED_TYPES`), luật bản 2, bộ demo v4 + test cũ, bước học lực ở trang Bắt đầu / chốt học kỳ; bảng cũ: hỏi người dùng xóa (sao lưu trước) hay để yên.
 
 **DoD:** nghiệm thu v5 xanh trên trọn đường đi.
 

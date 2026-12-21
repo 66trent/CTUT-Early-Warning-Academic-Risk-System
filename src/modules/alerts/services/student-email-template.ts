@@ -14,15 +14,30 @@ export const STUDENT_EMAIL_BULK_LIMIT = 50;
 /** 1 câu gợi ý cho mỗi luật — thứ tự khóa = thứ tự câu trong lời nhắn. */
 export const RULE_ADVICE: Readonly<Record<string, string>> = {
   'ATT-01':
-    'Em sắp xếp tham gia đầy đủ các buổi học còn lại để không vượt số tiết vắng cho phép; nếu có lý do vắng, em báo sớm với giảng viên học phần.',
+    'Em sắp xếp tham gia đầy đủ các buổi học còn lại để không vượt số buổi vắng cho phép; nếu có lý do vắng, em báo sớm với giảng viên học phần.',
   'ATT-02':
     'Thời gian gần đây số tiết vắng của em tăng nhanh; em xem lại lịch học và đi học đều đặn trở lại.',
+  'ATT-03': 'Em đi học đúng giờ để không bỏ lỡ phần đầu buổi học.',
+  'ATT-04':
+    'Em đã vắng mấy buổi liền gần đây; em đi học lại ngay buổi tới và hỏi bạn hoặc giảng viên phần đã bỏ lỡ.',
+  'ATT-05':
+    'Nếu giữ nhịp vắng như hiện nay, em có thể vượt số buổi vắng cho phép trước khi học phần kết thúc; em ưu tiên đi học đầy đủ từ buổi tới.',
   'LMS-01': 'Em hoàn thành các bài trắc nghiệm còn thiếu trên hệ thống học trực tuyến.',
   'LMS-02':
-    'Em xem lại các bài trắc nghiệm gần đây và ôn thêm phần kiến thức chưa vững; cần thì hỏi giảng viên học phần.',
+    'Em xem lại các bài gần đây và ôn thêm phần kiến thức chưa vững; cần thì hỏi giảng viên học phần.',
   'LMS-03':
     'Em hoàn thành các bài thực hành còn thiếu và hỏi giảng viên học phần xem còn được nộp bổ sung không.',
-  'LMS-04': 'Em theo dõi hạn nộp để nộp bài thực hành đúng hạn.',
+  'LMS-04': 'Em theo dõi hạn nộp để nộp bài đúng hạn.',
+  'LMS-05':
+    'Em hoàn thành các bài còn thiếu trên hệ thống học trực tuyến và hỏi giảng viên học phần xem còn được nộp bổ sung không.',
+  'LMS-06': 'Em đã bỏ mấy bài liền gần đây; em làm lại từ bài mới nhất để theo kịp lớp.',
+  'LMS-07': 'Em bắt đầu làm bài sớm hơn để có thời gian kiểm tra trước khi nộp.',
+  'LMS-08':
+    'Em dành đủ thời gian đọc kỹ câu hỏi khi làm bài trắc nghiệm để bài làm phản ánh đúng sức học của em.',
+  'ENG-01':
+    'Đã mấy buổi học em chưa vào học trên hệ thống học trực tuyến; em vào xem tài liệu và bài của các buổi gần đây.',
+  'ENG-02': 'Gần đây em vào học trực tuyến ít hơn trước; em giữ thói quen học đều mỗi tuần.',
+  'ENG-03': 'Em mở xem tài liệu giảng viên đã đăng cho các buổi học để chuẩn bị bài tốt hơn.',
   'ACA-01': 'Em có học phần chưa đạt; em tìm hiểu kế hoạch học lại và đăng ký vào học kỳ phù hợp.',
   'ACA-02':
     'Số tín chỉ chưa đạt trong học kỳ của em khá nhiều; em cân nhắc khối lượng đăng ký học kỳ tới cho vừa sức.',

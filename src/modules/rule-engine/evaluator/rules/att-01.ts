@@ -1,32 +1,13 @@
 import { z } from 'zod';
 import { RuleGroup, Severity } from '@/db/enums';
-import { formatPercent, maxSeverity, severitySchema, vnDateKey } from '../helpers';
+import {
+  formatPercent,
+  matchPercentBands,
+  maxSeverity,
+  percentBandsSchema,
+  vnDateKey,
+} from '../helpers';
 import { type CourseRule } from '../types';
-
-/** Dải phần trăm nguyên; `gt` = vượt quá (VD > 20%). Dùng chung cho ATT-01, ACA-02. */
-export const percentBandsSchema = z
-  .array(
-    z.object({
-      percent: z.number().int().min(1).max(100),
-      op: z.enum(['gte', 'gt']),
-      severity: severitySchema,
-    }),
-  )
-  .min(1);
-
-/** Mức cao nhất khớp `part / whole` theo dải — so sánh số nguyên `part × 100` với `% × whole`. */
-export function matchPercentBands(
-  bands: z.infer<typeof percentBandsSchema>,
-  part: number,
-  whole: number,
-): { severity: Severity | null; exceeded: number | null } {
-  const matched = bands.filter((b) =>
-    b.op === 'gt' ? part * 100 > b.percent * whole : part * 100 >= b.percent * whole,
-  );
-  const severity = maxSeverity(matched.map((b) => b.severity));
-  const top = matched.find((b) => b.op === 'gt' && b.severity === severity);
-  return { severity, exceeded: top?.percent ?? null };
-}
 
 const conditionSchema = z.object({
   /** Tính cả tiết vắng có phép (quy chế: có phép và không phép đều tính). */

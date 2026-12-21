@@ -216,6 +216,7 @@ const SOURCE_PREFIX: Record<SignalSource, string> = {
   ATTENDANCE: 'ATT%',
   LMS: 'LMS%',
   ACADEMIC: 'ACA%',
+  ENGAGEMENT: 'ENG%',
   COMBINED: 'COMB%',
 };
 

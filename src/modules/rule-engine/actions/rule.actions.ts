@@ -33,7 +33,9 @@ export async function createRuleVersionAction(
     run: async (input, user) => {
       const version = await (
         await getDataSource()
-      ).transaction((em) => createRuleVersion(em, input.ruleCode, input.condition, user.userId));
+      ).transaction((em) =>
+        createRuleVersion(em, input.ruleCode, input.condition, user.userId, input.ruleSet),
+      );
       return { versionId: version.id };
     },
   });
