@@ -122,10 +122,12 @@ function lmsFacts(
     .filter((a) => appliesTo(a, input.enrollmentId, input.groupIds))
     .map((activity): ActivityFact => {
       const dueAt = dueOf(activity, input, section, asOf);
+      const due = dueAt !== null && dueAt <= asOf;
       return {
         activity,
         dueAt,
-        due: dueAt !== null && dueAt <= asOf,
+        due,
+        suspect: due && section.suspectActivities.has(activity.activityId),
         submittedAt: submittedAt(activity, input, asOf),
       };
     })
@@ -134,7 +136,8 @@ function lmsFacts(
     .sort(byDueThenKey);
   const planned = section.input.coverage?.plannedActivityCount ?? section.input.activities.length;
   if (planned < config.minDueActivities) return { status: DataStatus.NOT_APPLICABLE, activities };
-  const due = activities.filter((a) => a.due).length;
+  // Bài nghi lỗi không vào D (như buổi nghi lỗi không vào H).
+  const due = activities.filter((a) => a.due && !a.suspect).length;
   return {
     status: due < config.minDueActivities ? DataStatus.MISSING : DataStatus.AVAILABLE,
     activities,

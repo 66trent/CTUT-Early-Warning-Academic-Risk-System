@@ -79,6 +79,8 @@ export interface SectionMemberInput {
   enrolledAt: Date | null;
   groupIds: readonly string[];
   attempts: readonly AttemptInput[];
+  /** Lần nộp đầu của từng nộp bài (không có thì lần sửa cuối) — để nhận ra bài nghi lỗi. */
+  submissions: readonly { activityId: string; submittedAt: Date }[];
 }
 
 /** Số liệu chất lượng đếm sẵn ở tầng nạp (không cần cho luật). */
@@ -149,6 +151,11 @@ export interface SectionFacts {
   quizDurations: ReadonlyMap<string, readonly number[]>;
   /** Ngày có thao tác học của lớp, nhìn thấy tại asOf. */
   classLearningDays: ReadonlySet<string>;
+  /**
+   * Bài nghi lỗi tại asOf: đã đến hạn mà không em nào thuộc đối tượng của bài nộp (bài chỉ để nhập
+   * điểm bài làm giấy, bài không dùng) — loại khỏi D, B của mọi em (docs/rules/08 bản 3).
+   */
+  suspectActivities: ReadonlySet<string>;
 }
 
 /** Dữ liệu riêng của 1 Enrollment (nạp theo lô sinh viên). */
@@ -202,6 +209,8 @@ export interface ActivityFact {
   /** Hạn của em (gia hạn → hạn nhóm → hạn chung → hạn suy ra); NULL = không có hạn. */
   dueAt: Date | null;
   due: boolean;
+  /** Bài nghi lỗi (đã đến hạn với em mà cả lớp / nhóm không ai nộp) — không vào D, B. */
+  suspect: boolean;
   /** Lúc nộp (lần nộp đầu) nếu đã nộp tại asOf. */
   submittedAt: Date | null;
 }
@@ -254,6 +263,11 @@ export interface RuleMetaV3 {
   signal: SignalSourceV3 | null;
   /** Nhóm dữ liệu phải AVAILABLE thì luật mới chạy (ngoại lệ bước 3). */
   requires: 'ATTENDANCE' | 'LMS' | 'ENGAGEMENT' | null;
+  /**
+   * Luật thử nghiệm (docs/rules/08 "Luật thử nghiệm"): mức thấp, chỉ hiện trong ứng dụng — không
+   * email, không vào email Cố vấn học tập gửi sinh viên, không tính vào COMB-01.
+   */
+  experimental?: true;
 }
 
 export interface PriorHitV3 {
@@ -267,6 +281,11 @@ export interface RuleContextV3 {
   asOf: Date;
   config: RiskScoreConfigV3;
   priorHits: readonly PriorHitV3[];
+  /**
+   * Điều kiện đang áp dụng của mọi luật trong lần chạy (theo mã luật) — cho luật định nghĩa theo
+   * luật khác (ATT-05 dùng ngưỡng cấm thi của ATT-01).
+   */
+  conditions: ReadonlyMap<string, unknown>;
 }
 
 export interface RuleV3<C> {

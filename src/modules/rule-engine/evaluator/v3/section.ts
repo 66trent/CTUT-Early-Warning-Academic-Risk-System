@@ -181,7 +181,47 @@ function inferQuizDue(
   return due <= asOf ? due : null;
 }
 
-/** Thời gian làm (giây) lượt nộp ĐẦU TIÊN của từng em đã nộp tại asOf (LMS-08). */
+/** Hạn sớm nhất của bài nhìn thấy tại asOf: hạn chung hoặc hạn riêng nhóm đã đặt. NULL = không hạn. */
+function earliestDue(activity: ActivityInput, asOf: Date): Date | null {
+  const dues = [
+    activity.dueAt,
+    ...activity.groupOverrides
+      .filter((o) => o.setAt === null || o.setAt <= asOf)
+      .map((o) => o.dueAt),
+  ].filter((d): d is Date => d !== null);
+  return dues.reduce<Date | null>((min, d) => (min === null || d < min ? d : min), null);
+}
+
+/** Em đã nộp bài tại asOf: trắc nghiệm = có lượt nộp; nộp bài = có lần nộp. */
+function hasSubmitted(member: SectionMemberInput, activity: ActivityInput, asOf: Date): boolean {
+  if (activity.activityType === LmsActivityType.QUIZ) {
+    return firstSubmission(member, activity.activityId, asOf) !== null;
+  }
+  return member.submissions.some(
+    (s) => s.activityId === activity.activityId && s.submittedAt <= asOf,
+  );
+}
+
+/**
+ * Bài nghi lỗi tại asOf (docs/rules/08 bản 3, người dùng duyệt 2026-12-21): đã đến hạn (hạn chung
+ * hoặc hạn riêng nhóm sớm nhất) mà KHÔNG em nào thuộc đối tượng của bài nộp — bài chỉ để nhập điểm
+ * bài làm giấy, hoặc bài không dùng. Cùng nguyên tắc buổi nghi lỗi: hiện tượng của cả lớp, không
+ * phải của em. Trắc nghiệm không hạn không bao giờ nghi lỗi (chưa ai nộp thì chưa đến hạn).
+ */
+function suspectActivities(input: SectionInput, asOf: Date): Set<string> {
+  const out = new Set<string>();
+  for (const activity of input.activities) {
+    const due = earliestDue(activity, asOf);
+    if (!due || due > asOf) continue;
+    const audience = classOf(activity, input.members, asOf);
+    if (audience.length > 0 && !audience.some((m) => hasSubmitted(m, activity, asOf))) {
+      out.add(activity.activityId);
+    }
+  }
+  return out;
+}
+
+/** Thời gian làm (giây) lượt nộp ĐẦU TIÊN của từng em (chưa rút) đã nộp tại asOf (LMS-08). */
 function quizDurations(
   activity: ActivityInput,
   members: readonly SectionMemberInput[],
@@ -189,6 +229,7 @@ function quizDurations(
 ): number[] {
   const durations: number[] = [];
   for (const m of members) {
+    if (m.withdrawn) continue;
     const first = m.attempts
       .filter((a) => a.activityId === activity.activityId && a.submittedAt && a.submittedAt <= asOf)
       .sort(
@@ -229,6 +270,7 @@ export function buildSectionFacts(
     inferredQuizDue,
     quizDurations: durations,
     classLearningDays: visibleClassLearningDays(input, asOf),
+    suspectActivities: suspectActivities(input, asOf),
   };
 }
 

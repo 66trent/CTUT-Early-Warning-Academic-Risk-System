@@ -98,6 +98,14 @@ describe('ATT-03 (bộ 3): đi trễ nhiều', () => {
     expect(ev.triggers).toEqual([]);
     expect(factsOf({ asOf: afterSession(6) }).attendance.status).toBe(DataStatus.MISSING);
   });
+
+  it('điểm danh STALE (bỏ sót 4/10 buổi) → không chạy dù đã đi trễ 4 buổi', () => {
+    const ev = evaluateV3(
+      { asOf: afterSession(10), sessions: 10, myMarks: 'LLLLPP', peerMarks: 'PPPPPP' },
+      ATT,
+    );
+    expect(hitOf(ev, 'ATT-03')).toBeNull();
+  });
 });
 
 describe('ATT-04 (bộ 3): vắng liên tiếp', () => {
@@ -162,6 +170,29 @@ describe('ATT-05 (bộ 3): nhịp vắng dự báo cấm thi', () => {
     const ev = evaluateV3({ asOf: afterSession(5), sessions: 15, myMarks: 'PAAAA' }, ATT);
     expect(hitOf(ev, 'ATT-05')).toBeNull();
     expect(hitOf(ev, 'ATT-01')?.severity).toBe(Severity.CRITICAL);
+  });
+
+  it('ngưỡng cấm thi và cách đếm vắng có phép lấy theo ATT-01 đang áp dụng', () => {
+    const att01 = (percent: number, countExcused = true) => ({
+      'ATT-01': {
+        countExcused,
+        bands: [
+          { percent: 10, op: 'gte', severity: Severity.MEDIUM },
+          { percent, op: 'gt', severity: Severity.CRITICAL },
+        ],
+      },
+    });
+    const run = (marksOfMe: string, conditions: Record<string, unknown>) =>
+      hitOf(
+        evaluateV3({ asOf: afterSession(5), sessions: 15, myMarks: marksOfMe }, ATT, conditions),
+        'ATT-05',
+      );
+    // Ngưỡng 50%: vắng 2/5 = 40% chưa vượt nhịp → không báo (ngưỡng 20% thì báo).
+    expect(run('PPPAA', att01(50))).toBeNull();
+    expect(run('PPPAA', att01(20))?.inputSnapshot).toMatchObject({ limitPercent: 20 });
+    // ATT-01 không tính vắng có phép → 2 buổi E không phải vắng.
+    expect(run('PPPEE', att01(20, false))).toBeNull();
+    expect(run('PPPEE', att01(20, true))?.severity).toBe(Severity.HIGH);
   });
 });
 

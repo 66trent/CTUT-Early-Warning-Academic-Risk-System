@@ -111,11 +111,113 @@ describe('LMS-04 (bộ 3): nộp trễ nhiều', () => {
     expect(hitOf(ev, 'LMS-04')).toBeNull();
   });
 
+  it('S = 3, N = 3 → Thấp; nộp trễ theo hạn của em (gia hạn đã cấp thì không trễ)', () => {
+    const three = acts.slice(0, 3);
+    const subs = three.map((a) => submitted(a, -3));
+    const late = evaluateV3(
+      { asOf: ASOF, section: { activities: three }, me: { submissions: subs } },
+      LMS,
+    );
+    expect(hitOf(late, 'LMS-04')?.reason).toBe('Nộp trễ 3/3 bài đã nộp.');
+    const extended = three.slice(0, 2).map((a) => ({
+      activityId: a.activityId,
+      dueAt: addDays(a.dueAt ?? ASOF, 2),
+      setAt: addDays(a.dueAt ?? ASOF, -1),
+    }));
+    const ev = evaluateV3(
+      {
+        asOf: ASOF,
+        section: { activities: three },
+        me: { submissions: subs, personalOverrides: extended },
+      },
+      LMS,
+    );
+    expect(hitOf(ev, 'LMS-04')).toBeNull();
+  });
+
+  it('bài không có hạn vào N nhưng không bao giờ trễ: S = 2, N = 7 → không báo', () => {
+    const late = acts.slice(0, 2);
+    const noDue = Array.from({ length: 5 }, (_, i) => activity(`n${i}`, { dueAt: null }));
+    const subs = [
+      ...late.map((a) => submitted(a, -3)),
+      ...noDue.map((a) => ({
+        activityId: a.activityId,
+        submittedAt: vn('2026-03-01'),
+        firstSubmittedAt: null,
+      })),
+    ];
+    const ev = evaluateV3(
+      { asOf: ASOF, section: { activities: [...late, ...noDue] }, me: { submissions: subs } },
+      LMS,
+    );
+    expect(hitOf(ev, 'LMS-04')).toBeNull();
+  });
+
   it('trắc nghiệm làm sau hạn không tính là nộp trễ', () => {
     const quizzes = assignments(3, { activityType: LmsActivityType.QUIZ });
     const attempts = quizzes.map((q) => attempt(q.activityId, addHours(q.dueAt ?? ASOF, 2), 600));
     const ev = evaluateV3({ asOf: ASOF, section: { activities: quizzes }, me: { attempts } }, LMS);
     expect(hitOf(ev, 'LMS-04')).toBeNull();
+  });
+});
+
+describe('Bài nghi lỗi (bộ 3): đã đến hạn mà không em nào nộp', () => {
+  /** Bạn cùng lớp nộp mọi bài trừ `skip`. */
+  const peerExcept = (acts: ActivityInput[], skip: string[]) =>
+    member(PEER, {
+      submissions: acts
+        .filter((a) => !skip.includes(a.activityId))
+        .map((a) => ({ activityId: a.activityId, submittedAt: addHours(a.dueAt ?? ASOF, -1) })),
+    });
+
+  it('LMS-05: bỏ 2/10 nhưng 1 bài cả lớp không ai nộp → còn 1/9, không báo', () => {
+    const acts = assignments(10);
+    const subs = acts.slice(2).map((a) => submitted(a, 5));
+    const section = { activities: acts, members: [member(ME), peerExcept(acts, ['a01'])] };
+    const ev = evaluateV3({ asOf: ASOF, section, me: { submissions: subs } }, LMS);
+    expect(hitOf(ev, 'LMS-05')).toBeNull();
+    const f = factsOf({ asOf: ASOF, section, me: { submissions: subs } });
+    expect(f.lms.activities.find((a) => a.activity.activityId === 'a01')?.suspect).toBe(true);
+  });
+
+  it('LMS-06: bài nghi lỗi giữa chuỗi không cộng, không ngắt → bỏ a02, (a03), a04 = chuỗi 2', () => {
+    const acts = assignments(4);
+    const section = { activities: acts, members: [member(ME), peerExcept(acts, ['a03'])] };
+    const ev = evaluateV3(
+      { asOf: ASOF, section, me: { submissions: [submitted(acts[0], 5)] } },
+      LMS,
+    );
+    expect(hitOf(ev, 'LMS-06')?.severity).toBe(Severity.MEDIUM);
+    expect(hitOf(ev, 'LMS-06')?.inputSnapshot).toMatchObject({ activities: 'a02 ; a04' });
+  });
+
+  it('chỉ xét tới mốc: bạn nộp sau mốc thì tại mốc bài còn nghi lỗi, sau đó là bài em bỏ', () => {
+    const acts = assignments(3);
+    const latePeer = member(PEER, {
+      submissions: [{ activityId: 'a03', submittedAt: addDays(acts[2]?.dueAt ?? ASOF, 2) }],
+    });
+    const section = { activities: acts, members: [member(ME), latePeer] };
+    const me = { submissions: acts.slice(0, 2).map((a) => submitted(a, 5)) };
+    const a03 = (asOf: Date) =>
+      factsOf({ asOf, section, me }).lms.activities.find((a) => a.activity.activityId === 'a03');
+    const due = acts[2]?.dueAt ?? ASOF;
+    expect(a03(addDays(due, 1))?.suspect).toBe(true);
+    expect(a03(addDays(due, 3))?.suspect).toBe(false);
+  });
+
+  it('bài em đã nộp không bao giờ nghi lỗi; bài chưa đến hạn không xét', () => {
+    const acts = [...assignments(2), activity('later', { dueAt: addDays(ASOF, 5) })];
+    const f = factsOf({
+      asOf: ASOF,
+      section: { activities: acts },
+      peerSubmits: false,
+      me: { submissions: [submitted(acts[0], 5)] },
+    });
+    expect(f.lms.activities.map((a) => [a.activity.activityId, a.suspect])).toEqual([
+      ['a01', false],
+      ['a02', true],
+      ['later', false],
+    ]);
   });
 });
 
@@ -173,6 +275,25 @@ describe('LMS-06 (bộ 3): bỏ bài liên tiếp', () => {
     );
     expect(hitOf(ev, 'LMS-06')).toBeNull();
   });
+
+  it('3 bài cuối bỏ → Cao, lý do ghi chuỗi', () => {
+    const ev = evaluateV3(
+      { asOf: ASOF, section: { activities: acts }, me: { submissions: [submitted(acts[0], 5)] } },
+      LMS,
+    );
+    expect(hitOf(ev, 'LMS-06')?.severity).toBe(Severity.HIGH);
+    expect(hitOf(ev, 'LMS-06')?.inputSnapshot).toMatchObject({
+      missedStreak: 3,
+      activities: 'a02 ; a03 ; a04',
+    });
+  });
+
+  it('chỉ 1 bài đến hạn (bỏ) → nhóm bài MISSING, không chạy', () => {
+    const asOf = addDays(acts[0]?.dueAt ?? ASOF, 1);
+    const ev = evaluateV3({ asOf, section: { activities: acts } }, LMS);
+    expect(factsOf({ asOf, section: { activities: acts } }).lms.status).toBe(DataStatus.MISSING);
+    expect(hitOf(ev, 'LMS-06')).toBeNull();
+  });
 });
 
 describe('LMS-07 (bộ 3): nộp sát giờ chót', () => {
@@ -199,6 +320,46 @@ describe('LMS-07 (bộ 3): nộp sát giờ chót', () => {
       LMS,
     );
     expect(hitOf(ev, 'LMS-07')).toBeNull();
+  });
+
+  it('4 bài, 2 nộp sát giờ (50%) → không báo; nộp đúng mốc 2 giờ vẫn tính sát giờ', () => {
+    const acts = assignments(4).map((a) => open(a, 72));
+    const half = acts.map((a, i) => submitted(a, i < 2 ? 1 : 30));
+    const run = (subs: typeof half) =>
+      evaluateV3({ asOf: ASOF, section: { activities: acts }, me: { submissions: subs } }, LMS);
+    expect(hitOf(run(half), 'LMS-07')).toBeNull();
+    const edge = acts.map((a, i) => submitted(a, i < 3 ? 2 : 30));
+    expect(hitOf(run(edge), 'LMS-07')?.inputSnapshot).toMatchObject({ closeToDeadline: 3 });
+  });
+
+  it('không đặt giờ mở → lấy lúc thêm bài (72 giờ tính, 23 giờ loại)', () => {
+    const added = (hours: number) => (a: ActivityInput) => ({
+      ...a,
+      addedAt: addHours(a.dueAt ?? ASOF, -hours),
+    });
+    const subs = (acts: ActivityInput[]) => acts.map((a) => submitted(a, 1));
+    const long = assignments(4).map(added(72));
+    const ev = evaluateV3(
+      { asOf: ASOF, section: { activities: long }, me: { submissions: subs(long) } },
+      LMS,
+    );
+    expect(hitOf(ev, 'LMS-07')?.severity).toBe(Severity.LOW);
+    const short = assignments(4).map(added(23));
+    const none = evaluateV3(
+      { asOf: ASOF, section: { activities: short }, me: { submissions: subs(short) } },
+      LMS,
+    );
+    expect(hitOf(none, 'LMS-07')).toBeNull();
+  });
+
+  it('bài nộp trễ không vào mẫu số: 4 bài sát giờ + 1 trễ → 4/4, không phải 4/5', () => {
+    const acts = assignments(5).map((a) => open(a, 72));
+    const subs = acts.map((a, i) => submitted(a, i < 4 ? 1 : -5));
+    const ev = evaluateV3(
+      { asOf: ASOF, section: { activities: acts }, me: { submissions: subs } },
+      LMS,
+    );
+    expect(hitOf(ev, 'LMS-07')?.inputSnapshot).toMatchObject({ closeToDeadline: 4, onTime: 4 });
   });
 });
 

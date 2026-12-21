@@ -15,6 +15,7 @@ import {
   factsOf,
   learningDay,
   marks,
+  member,
   ME,
   PEER,
   resource,
@@ -224,14 +225,31 @@ describe('Kiểm tra chất lượng dữ liệu theo lớp học phần (bộ 3
     expect(warnings.every((w) => w.courseId === 'TSTV3' && w.sectionCode === 'TSTV301')).toBe(true);
   });
 
+  it('bài đã đến hạn mà không ai nộp → bài nghi lỗi (bài chưa đến hạn không tính)', () => {
+    const submittedAll = ACTS.slice(1).map((a) => ({
+      activityId: a.activityId,
+      submittedAt: addDays(a.dueAt ?? ASOF, -1),
+    }));
+    const warnings = quality({
+      activities: [...ACTS, activity('later', { dueAt: addDays(ASOF, 3) })],
+      members: [member(ME), member(PEER, { submissions: submittedAll })],
+    });
+    expect(warnings.find((w) => w.code === 'ACTIVITY_SUSPECT')?.count).toBe(1);
+  });
+
   it('dữ liệu sạch → không có cảnh báo chất lượng', () => {
     const sessions = weeklySessions(4);
+    const submittedAll = ACTS.map((a) => ({
+      activityId: a.activityId,
+      submittedAt: addDays(a.dueAt ?? ASOF, -1),
+    }));
     expect(
       quality(
         {
           sessions,
           marks: [...marks(ME, sessions, 'PPPP'), ...marks(PEER, sessions, 'PPPP')],
           activities: ACTS,
+          members: [member(ME), member(PEER, { submissions: submittedAll })],
           classLearning: classDays('2026-01-05', '2026-03-31'),
         },
         afterSession(4),

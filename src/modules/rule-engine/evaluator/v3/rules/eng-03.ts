@@ -32,6 +32,7 @@ export const eng03: RuleV3<Eng03Condition> = {
     scope: 'PER_COURSE',
     priority: 33,
     signal: null,
+    experimental: true,
     requires: 'ENGAGEMENT',
   },
   conditionSchema,

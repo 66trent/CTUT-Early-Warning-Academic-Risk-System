@@ -51,6 +51,7 @@ export const lms08: RuleV3<Lms08Condition> = {
     scope: 'PER_COURSE',
     priority: 28,
     signal: null,
+    experimental: true,
     requires: 'LMS',
   },
   conditionSchema,

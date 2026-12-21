@@ -477,6 +477,7 @@ Hỏi đầu phase (người dùng chốt 2026-12-20, ghi `00`, `08`, `11`): **2
 - [x] Cài theo `08` mới: 1 file / luật (`evaluator/v3/rules/`), registry `RULES_V3`, seed bộ `V3`, ≥ 4 ca test / luật (`tests/unit/rule-engine/v3/`); điểm ưu tiên 3 nhóm (điểm danh · bài · truy cập); độ mới tính theo buổi; kiểm chất lượng dữ liệu theo lớp học phần (`EvaluationRun.dataWarnings`); câu hành động trong lý do ("còn được vắng N buổi").
 - [ ] Ngừng dùng ACA-01..04, COMB-02, nạp kết quả học phần, chốt học kỳ theo học lực — **dời sang Phase 18** (người dùng chốt "song song": học kỳ thường vẫn chạy bộ 2 tới khi đồng bộ Moodle chuyển sang bản 3; học kỳ chạy lại đã không dùng các luật này).
 - [x] Mẫu lời nhắn email sinh viên (đủ luật 2 bộ, lời chung "buổi" / "bài") + nhãn giao diện theo luật mới (nguồn "Truy cập khóa học", nhãn trường cấu hình theo bộ, cảnh báo chất lượng dữ liệu).
+- [x] Vá sau rà soát như hội đồng (người dùng duyệt 2026-12-21, ghi `06`, `08`, `11`): bổ sung ca test để mọi luật đủ ≥ 4 ca (LMS-06, LMS-07, ATT-03, LMS-04, ENG-03 trước đó thiếu); bài nghi lỗi (đã đến hạn mà không em nào nộp → bỏ khỏi `D`, `B`, cảnh báo `ACTIVITY_SUSPECT`); email sinh viên bỏ 4 luật thử nghiệm; `ATT-05` + hồ sơ lấy ngưỡng / cách đếm vắng theo `ATT-01`; `OVERRIDE_TIME_UNKNOWN` đếm cả hạn nhóm; `LMS-08` bỏ em đã rút; hồ sơ nạp dữ liệu lớp học phần 1 lần; đối chiếu độc lập `tests/helpers/v3-oracle.ts` trên bản diễn tập (tuần 6/10/15/21).
 
 **DoD:** coverage `rule-engine` ≥ 90%; test chống rò rỉ thời gian và thiếu dữ liệu (`FULL` / `PARTIAL` / `INSUFFICIENT`) theo 3 nhóm mới.
 

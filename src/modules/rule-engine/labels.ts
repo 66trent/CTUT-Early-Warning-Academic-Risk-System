@@ -76,7 +76,7 @@ export const RULE_DESCRIPTIONS_V3: Record<string, string> = {
   'ATT-03': 'Số buổi đi trễ trong học phần.',
   'ATT-04': 'Số buổi vắng liên tiếp gần nhất (tính cả vắng có phép).',
   'ATT-05':
-    'Dự báo vắng vượt ngưỡng cấm thi nếu giữ nhịp vắng hiện tại tới hết học phần. Không xét khi đã vượt ngưỡng.',
+    'Dự báo vắng vượt ngưỡng cấm thi nếu giữ nhịp vắng hiện tại tới hết học phần. Không xét khi đã vượt ngưỡng. Ngưỡng cấm thi và cách tính vắng có phép lấy theo ATT-01 đang áp dụng.',
   'LMS-02': 'Điểm các bài gần nhất đã có điểm đều thấp hơn ngưỡng (theo thang điểm của bài).',
   'LMS-04': 'Số bài và tỷ lệ bài nộp sau hạn trong các bài đã đến hạn.',
   'LMS-05': 'Số bài và tỷ lệ bài đã đến hạn mà sinh viên không nộp.',

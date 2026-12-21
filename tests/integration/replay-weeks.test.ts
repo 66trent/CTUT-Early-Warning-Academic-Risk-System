@@ -30,6 +30,7 @@ import {
   requestAutoEvaluation,
   requestEvaluation,
 } from '@/modules/rule-engine/services/evaluation-run.service';
+import { getRuleDefinitionV3 } from '@/modules/rule-engine/evaluator/v3/rules';
 import { cleanupDemo, vn } from '../helpers/demo-setup';
 import {
   confirmAndLoad,
@@ -38,6 +39,7 @@ import {
   uploadAndValidate,
   useMemoryStorage,
 } from '../helpers/import-helpers';
+import { ORACLE_RULES, oracleHits } from '../helpers/v3-oracle';
 
 /**
  * Phase 16 — lệnh chạy lại theo tuần trên bộ dữ liệu ghép từ khóa diễn tập (`tests/fixtures/ghep-4-file`,
@@ -267,6 +269,46 @@ describe('Lệnh chạy lại theo tuần (Phase 16)', () => {
     expect(counts.notifications).toBeGreaterThan(0);
     await expectRuleSetV3(runs.at(-1));
   }, 300_000);
+
+  it('đối chiếu độc lập (Phase 17): ATT-01/04/05, LMS-05/06 tính thẳng từ bộ dữ liệu khớp DB', async () => {
+    // Phép tính độc lập giả định ngưỡng mặc định — DB phải đang áp dụng đúng ngưỡng đó.
+    const active = await ds.query<{ rule_code: string; condition: unknown }[]>(
+      `SELECT rule_code, condition FROM rule_versions
+        WHERE rule_set = 'V3' AND status = 'ACTIVE' AND rule_code = ANY($1)`,
+      [[...ORACLE_RULES]],
+    );
+    expect(active).toHaveLength(ORACLE_RULES.length);
+    for (const v of active) {
+      const rule = getRuleDefinitionV3(v.rule_code);
+      expect(rule?.conditionSchema.parse(v.condition), v.rule_code).toEqual(rule?.defaultCondition);
+    }
+    const key = (h: { studentId: string; ruleCode: string; severity: string }) =>
+      `${h.studentId}|${h.ruleCode}|${h.severity}`;
+    for (const week of [6, 10, 15, 21]) {
+      const { asOf } = replayWeek(START, week);
+      const expected = oracleHits(tables, asOf);
+      const actual = await ds.query<
+        { studentId: string; ruleCode: string; severity: string; reason: string }[]
+      >(
+        `SELECT t.student_id AS "studentId", t.rule_code AS "ruleCode", t.severity, t.reason
+           FROM rule_triggers t JOIN evaluation_runs r ON r.id = t.evaluation_run_id
+          WHERE r.term_id = $1 AND r.replay_week = $2 AND t.rule_code = ANY($3)`,
+        [TERM, week, [...ORACLE_RULES]],
+      );
+      expect(actual.map(key).sort(), `tuần ${week}`).toEqual(expected.map(key).sort());
+      // Lý do ATT-01 ghi đúng số buổi vắng / tổng số buổi tính độc lập.
+      for (const hit of expected.filter((h) => h.ruleCode === 'ATT-01')) {
+        const row = actual.find((a) => a.studentId === hit.studentId && a.ruleCode === 'ATT-01');
+        expect(row?.reason, `${hit.studentId} tuần ${week}`).toContain(`Vắng ${hit.detail} buổi`);
+      }
+      if (week === 21) {
+        expect(expected.some((h) => h.ruleCode === 'ATT-01' && h.severity === 'CRITICAL')).toBe(
+          true,
+        );
+        expect(expected.some((h) => h.ruleCode === 'LMS-05')).toBe(true);
+      }
+    }
+  }, 60_000);
 
   it('chạy lại tuần cuối: không thêm đợt nhập, lần chạy, cảnh báo, thông báo', async () => {
     const before = await termCounts();

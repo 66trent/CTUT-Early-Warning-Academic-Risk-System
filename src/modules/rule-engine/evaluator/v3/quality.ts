@@ -86,6 +86,11 @@ export function sectionQuality(
     `${uneven} sinh viên có các buổi dài không đều — vắng đếm theo buổi lệch với số giờ.`,
   );
 
+  add(
+    'ACTIVITY_SUSPECT',
+    section.suspectActivities.size,
+    `${section.suspectActivities.size} bài đã đến hạn mà không sinh viên nào nộp (bài chấm giấy / không dùng?) — đã loại khỏi phép đếm.`,
+  );
   const noDue = input.activities.filter(
     (a) => !a.dueAt && (a.addedAt ?? input.termStart) <= asOf,
   ).length;

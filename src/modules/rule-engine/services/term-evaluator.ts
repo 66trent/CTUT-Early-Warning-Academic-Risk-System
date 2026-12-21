@@ -97,7 +97,7 @@ async function prepareV2(em: EntityManager, opts: TermEvaluatorOptions): Promise
 async function prepareV3(em: EntityManager, opts: TermEvaluatorOptions): Promise<TermEvaluator> {
   const ruleSet = withDraft<RiskScoreConfigV3>(await loadActiveRuleSetV3(em), 'V3', opts.draft);
   // Dữ kiện lớp học phần tính 1 lần / lần chạy, dùng chung cho mọi em của lớp.
-  const inputs = await loadSectionInputs(em, opts.term, opts.courseId);
+  const inputs = await loadSectionInputs(em, opts.term, opts.courseId ? [opts.courseId] : null);
   const sections = new Map<string, SectionFacts>();
   const sectionWarnings: EvaluationDataWarning[] = [];
   for (const input of inputs) {

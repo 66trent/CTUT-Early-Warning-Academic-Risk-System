@@ -24,6 +24,7 @@ import {
   type EnrollmentInputV3,
   type SectionFacts,
   type SectionInput,
+  type SectionMemberInput,
   type StudentInputV3,
 } from '../evaluator/v3/types';
 
@@ -75,8 +76,12 @@ const audienceOf = (rows: AudienceRows, id: string, restricted: boolean): Audien
   enrollmentIds: rows.enrollments.get(id) ?? [],
 });
 
-/** Lớp học phần của học kỳ = cặp (học phần, mã lớp học phần) có Enrollment. */
-async function listSections(em: EntityManager, termId: string, courseId: string | null) {
+/** Lớp học phần của học kỳ = cặp (học phần, mã lớp học phần) có Enrollment. NULL = mọi học phần. */
+async function listSections(
+  em: EntityManager,
+  termId: string,
+  courseIds: readonly string[] | null,
+) {
   const qb = em
     .createQueryBuilder(Enrollment, 'e')
     .innerJoin(Course, 'c', 'c.courseId = e.courseId')
@@ -90,7 +95,7 @@ async function listSections(em: EntityManager, termId: string, courseId: string 
     .addGroupBy('c.courseName')
     .orderBy('e.courseId')
     .addOrderBy('e.sectionCode');
-  if (courseId) qb.andWhere('e.courseId = :courseId', { courseId });
+  if (courseIds) qb.andWhere('e.courseId IN (:...courseIds)', { courseIds });
   return qb.getRawMany<{ courseId: string; sectionCode: string; courseName: string }>();
 }
 
@@ -127,6 +132,23 @@ async function loadAttempts(em: EntityManager, termId: string) {
   return byEnrollment;
 }
 
+/** Lần nộp đầu (không có thì lần sửa cuối) của mọi nộp bài trong học kỳ — để nhận ra bài nghi lỗi. */
+async function loadMemberSubmissions(em: EntityManager, termId: string) {
+  const rows = await em
+    .createQueryBuilder(LmsAssignmentSubmission, 's')
+    .innerJoin(Enrollment, 'e', 'e.enrollmentId = s.enrollmentId')
+    .select(['s.enrollmentId', 's.activityId', 's.submittedAt', 's.firstSubmittedAt'])
+    .where('e.termId = :termId', { termId })
+    .andWhere('(s.submittedAt IS NOT NULL OR s.firstSubmittedAt IS NOT NULL)')
+    .getMany();
+  const byEnrollment = new Map<string, SectionMemberInput['submissions'][number][]>();
+  for (const s of rows) {
+    const at = s.firstSubmittedAt ?? s.submittedAt;
+    if (at) push(byEnrollment, s.enrollmentId, { activityId: s.activityId, submittedAt: at });
+  }
+  return byEnrollment;
+}
+
 /** Số liệu chất lượng theo lớp học phần (chỉ để báo, luật không dùng). */
 async function loadQualityCounts(em: EntityManager, termId: string) {
   const count = async (qb: ReturnType<EntityManager['createQueryBuilder']>) =>
@@ -156,7 +178,6 @@ async function loadQualityCounts(em: EntityManager, termId: string) {
         .createQueryBuilder(LmsDueOverride, 'o')
         .innerJoin(LmsActivity, 'act', 'act.id = o.activityId')
         .where('act.termId = :termId', { termId })
-        .andWhere('o.enrollmentId IS NOT NULL')
         .andWhere('o.setAt IS NULL'),
     ),
   };
@@ -252,37 +273,51 @@ async function loadActivities(em: EntityManager, termId: string, audiences: Audi
   }));
 }
 
-/** Dữ liệu cấp lớp học phần của học kỳ (tùy chọn 1 học phần). */
+/**
+ * Dữ liệu cấp lớp học phần của học kỳ — chỉ các học phần `courseIds` (NULL = mọi học phần). Gọi 1
+ * lần cho cả danh sách: mỗi lần gọi đọc bảng của cả học kỳ rồi mới tách theo lớp học phần.
+ */
 export async function loadSectionInputs(
   em: EntityManager,
   term: Term,
-  courseId: string | null,
+  courseIds: readonly string[] | null,
 ): Promise<SectionInput[]> {
   const termId = term.termId;
-  const sections = await listSections(em, termId, courseId);
+  if (courseIds?.length === 0) return [];
+  const sections = await listSections(em, termId, courseIds);
   if (sections.length === 0) return [];
   const audiences = await loadAudiences(em, termId);
   const classLearning = await loadClassLearning(em, termId);
-  const [sessionData, activities, resources, members, memberships, attempts, coverages, quality] =
-    await Promise.all([
-      loadSessionData(em, termId),
-      loadActivities(em, termId, audiences.activity),
-      em.find(LearningResource, { where: { termId }, order: { postedAt: 'ASC' } }),
-      em.find(Enrollment, {
-        select: {
-          enrollmentId: true,
-          courseId: true,
-          sectionCode: true,
-          enrollmentStatus: true,
-          enrolledAt: true,
-        },
-        where: { termId, sectionCode: Not(IsNull()) },
-      }),
-      loadMemberships(em, termId),
-      loadAttempts(em, termId),
-      em.find(SectionSourceCoverage, { where: { termId } }),
-      loadQualityCounts(em, termId),
-    ]);
+  const [
+    sessionData,
+    activities,
+    resources,
+    members,
+    memberships,
+    attempts,
+    submissions,
+    coverages,
+    quality,
+  ] = await Promise.all([
+    loadSessionData(em, termId),
+    loadActivities(em, termId, audiences.activity),
+    em.find(LearningResource, { where: { termId }, order: { postedAt: 'ASC' } }),
+    em.find(Enrollment, {
+      select: {
+        enrollmentId: true,
+        courseId: true,
+        sectionCode: true,
+        enrollmentStatus: true,
+        enrolledAt: true,
+      },
+      where: { termId, sectionCode: Not(IsNull()) },
+    }),
+    loadMemberships(em, termId),
+    loadAttempts(em, termId),
+    loadMemberSubmissions(em, termId),
+    em.find(SectionSourceCoverage, { where: { termId } }),
+    loadQualityCounts(em, termId),
+  ]);
   const { sessions, marks, sectionOfSession } = sessionData;
 
   return sections.map(({ courseId: cid, sectionCode, courseName }) => {
@@ -329,6 +364,7 @@ export async function loadSectionInputs(
           enrolledAt: e.enrolledAt,
           groupIds: memberships.get(e.enrollmentId) ?? [],
           attempts: attempts.get(e.enrollmentId) ?? [],
+          submissions: submissions.get(e.enrollmentId) ?? [],
         })),
       coverage: coverage
         ? { logUntil: coverage.logUntil, plannedActivityCount: coverage.plannedActivityCount }

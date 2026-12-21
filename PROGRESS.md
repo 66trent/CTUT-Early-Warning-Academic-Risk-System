@@ -356,3 +356,10 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - So bản diễn tập tuần 21 (59 em): bộ 2 báo 59/59 (LMS-03 báo nhầm bài theo nhóm); bộ 3 báo 40/59 — Rất cao 21 (vượt ngưỡng cấm thi), Cao 5, TB 11, Thấp 3. ENG-01/02 cao nhất tuần 15 rồi giữ dấu hiệu cũ vì nhật ký chỉ tới 05/01/2026 (dữ liệu chưa cập nhật).
 - Giới hạn: ngày ở dòng thời gian hồ sơ là giờ thật chạy lệnh; "Sinh viên diễn tập NN", học phần "(thử dựng lại)" là dữ liệu diễn tập Phase 15–16 trong DB, không phải chữ của code.
 - Tự kiểm tra: đăng nhập nhanh Admin → Cấu hình luật (2 nhóm) → ENG-01 bộ 3 → tạo nháp, chạy thử trên học kỳ "(chạy lại)"; GV006 → Cảnh báo cần xử lý → chọn học kỳ "(chạy lại)" → mở cảnh báo, bấm tên sinh viên xem hồ sơ (Vắng x/y buổi, Đã nộp a/b bài).
+
+### Vá sau rà soát như hội đồng (2026-12-21, nhánh `phase-17`, trước khi gộp PR #30)
+
+- Người dùng duyệt: bài nghi lỗi (đã đến hạn mà không em nào nộp → bỏ khỏi `D`, `B`, chuỗi LMS-06, điểm ưu tiên; cảnh báo `ACTIVITY_SUSPECT`); email sinh viên bỏ 4 luật thử nghiệm (`EXPERIMENTAL_RULE_CODES` khớp `meta.experimental`); đối chiếu độc lập làm ngay.
+- Agent sửa theo nguyên tắc sẵn có: `ATT-05` + hồ sơ sinh viên lấy ngưỡng cấm thi / cách đếm vắng có phép theo `ATT-01` (bỏ 2 trường riêng của `ATT-05`); `OVERRIDE_TIME_UNKNOWN` đếm cả hạn nhóm; trung vị `LMS-08` bỏ em đã rút; hồ sơ nạp dữ liệu lớp học phần 1 lần thay vì 1 lần / học phần.
+- Test: thêm ca cho LMS-06 (Cao, MISSING), LMS-07 (không báo, lấy lúc thêm bài, nộp trễ loại), ATT-03, LMS-04, ENG-03, ATT-05 theo ATT-01, bài nghi lỗi (4 ca); `tests/helpers/v3-oracle.ts` tính lại ATT-01/04/05, LMS-05/06 thẳng từ bộ dữ liệu → khớp DB của lệnh chạy lại ở tuần 6/10/15/21 (224 dấu hiệu, kể cả số "Vắng V/T buổi").
+- Chạy lại bản diễn tập `CL1_2025` (sao lưu `backups/ewars-20261221-102951.dump`): không có bài nghi lỗi, kết quả giữ 40/59 em. Rules sửa: `06`, `08`, `11`, `implement.md`.

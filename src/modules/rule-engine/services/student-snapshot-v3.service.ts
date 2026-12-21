@@ -4,8 +4,10 @@ import { Enrollment } from '@/db/entities/enrollment.entity';
 import { type Term } from '@/db/entities/term.entity';
 import { AttendanceMark, type DataStatus } from '@/db/enums';
 import { type RiskScoreConfigV3 } from '../evaluator/v3/config';
+import { activeConditions } from '../evaluator/v3/engine';
 import { buildEnrollmentFactsV3 } from '../evaluator/v3/facts';
 import { absences, dueAndMissed } from '../evaluator/v3/measures';
+import { examBanSettings } from '../evaluator/v3/rules/att-01';
 import { buildSectionFacts } from '../evaluator/v3/section';
 import { type EnrollmentFactsV3, type SectionFacts } from '../evaluator/v3/types';
 import { loadSectionInputs, loadStudentInputsV3, sectionKeyOf } from './evaluation-loader-v3';
@@ -19,7 +21,7 @@ export interface CourseSnapshotV3Dto {
     status: DataStatus;
     /** Buổi đã học (đã điểm danh, không nghi lỗi) của em. */
     held: number;
-    /** Buổi vắng (có phép + không phép) trong số đã học. */
+    /** Buổi vắng trong số đã học — đếm như ATT-01 đang áp dụng (có tính vắng có phép hay không). */
     absent: number;
     unexcused: number;
     /** Tổng số buổi của em cả học kỳ — mẫu số của ATT-01. */
@@ -50,7 +52,7 @@ export interface StudentSnapshotV3Dto {
   courses: CourseSnapshotV3Dto[];
 }
 
-function toDto(f: EnrollmentFactsV3): CourseSnapshotV3Dto {
+function toDto(f: EnrollmentFactsV3, countExcused: boolean): CourseSnapshotV3Dto {
   const held = f.attendance.held;
   const { due, missed } = dueAndMissed(f);
   const submitted = due.filter((a) => a.submittedAt !== null);
@@ -60,7 +62,7 @@ function toDto(f: EnrollmentFactsV3): CourseSnapshotV3Dto {
     attendance: {
       status: f.attendance.status,
       held: held.length,
-      absent: absences(held, true),
+      absent: absences(held, countExcused),
       unexcused: held.filter((h) => h.mark === AttendanceMark.A).length,
       total: f.attendance.total,
     },
@@ -90,14 +92,13 @@ async function sectionsOf(
   asOf: Date,
   config: RiskScoreConfigV3,
 ): Promise<Map<string, SectionFacts>> {
+  // 1 lần cho mọi học phần của em (mỗi lần nạp đọc bảng của cả học kỳ).
   const sections = new Map<string, SectionFacts>();
-  for (const courseId of courseIds) {
-    for (const input of await loadSectionInputs(em, term, courseId)) {
-      sections.set(
-        sectionKeyOf(input.courseId, input.sectionCode),
-        buildSectionFacts(input, asOf, config),
-      );
-    }
+  for (const input of await loadSectionInputs(em, term, courseIds)) {
+    sections.set(
+      sectionKeyOf(input.courseId, input.sectionCode),
+      buildSectionFacts(input, asOf, config),
+    );
   }
   return sections;
 }
@@ -114,7 +115,9 @@ export async function getStudentSnapshotV3(
   const asOf = replayAsOf(term);
   if (!asOf || !term.replayWeek) return null;
   const em = (await getDataSource()).manager;
-  const { config } = await loadActiveRuleSetV3(em);
+  const { config, activeRules } = await loadActiveRuleSetV3(em);
+  // Cùng cách đếm vắng với ATT-01 đang áp dụng → số trên hồ sơ khớp lý do cảnh báo.
+  const { countExcused } = examBanSettings(activeConditions(activeRules));
   const enrollments = await em.find(Enrollment, {
     where: { studentId, termId: term.termId },
     select: { courseId: true },
@@ -125,6 +128,8 @@ export async function getStudentSnapshotV3(
   return {
     asOf: asOf.toISOString(),
     week: term.replayWeek,
-    courses: (input?.enrollments ?? []).map((e) => toDto(buildEnrollmentFactsV3(e, asOf, config))),
+    courses: (input?.enrollments ?? []).map((e) =>
+      toDto(buildEnrollmentFactsV3(e, asOf, config), countExcused),
+    ),
   };
 }

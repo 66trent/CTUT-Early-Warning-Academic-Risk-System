@@ -29,6 +29,7 @@ import type { NotificationEnqueuer } from './notification-queue';
 import {
   composeStudentEmail,
   defaultStudentMessage,
+  shownInStudentEmail,
   STUDENT_EMAIL_SIGNAL_LIMIT,
   type StudentEmailSignal,
 } from './student-email-template';
@@ -61,7 +62,10 @@ async function loadEmailContext(em: EntityManager, alert: Alert): Promise<EmailC
   const student = await em.findOne(Student, { where: { studentId: alert.studentId } });
   const user = await em.findOne(User, { where: { userId: alert.studentId } });
   const term = await em.findOne(Term, { where: { termId: alert.termId } });
-  const triggers = (await loadCurrentTriggers(em, [alert])).get(alert.alertId) ?? [];
+  // Luật thử nghiệm không vào email gửi sinh viên (docs/rules/08) — lời nhắn lẫn danh sách dấu hiệu.
+  const triggers = ((await loadCurrentTriggers(em, [alert])).get(alert.alertId) ?? []).filter((t) =>
+    shownInStudentEmail(t.ruleCode),
+  );
   const cls = student
     ? await em.findOne(AdministrativeClass, { where: { classId: student.classId } })
     : null;

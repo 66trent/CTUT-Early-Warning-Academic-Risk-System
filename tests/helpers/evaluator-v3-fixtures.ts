@@ -107,7 +107,15 @@ export function member(
   enrollmentId: string,
   over: Partial<SectionMemberInput> = {},
 ): SectionMemberInput {
-  return { enrollmentId, withdrawn: false, enrolledAt: null, groupIds: [], attempts: [], ...over };
+  return {
+    enrollmentId,
+    withdrawn: false,
+    enrolledAt: null,
+    groupIds: [],
+    attempts: [],
+    submissions: [],
+    ...over,
+  };
 }
 
 export function sectionInput(over: Partial<SectionInput> = {}): SectionInput {
@@ -177,6 +185,21 @@ export interface ScenarioV3 {
   section?: Partial<SectionInput>;
   me?: Partial<EnrollmentInputV3>;
   config?: RiskScoreConfigV3;
+  /**
+   * Bạn cùng lớp nộp mọi bài nộp (mặc định có — để bài em bỏ không bị coi là bài nghi lỗi, cùng lý
+   * do bạn luôn có mặt). `false` = bạn không nộp gì.
+   */
+  peerSubmits?: boolean;
+}
+
+/** Lần nộp của bạn cùng lớp: mọi nộp bài, 1 giờ trước hạn (bài không hạn: đầu học kỳ). */
+function peerSubmissions(activities: readonly ActivityInput[]): SectionMemberInput['submissions'] {
+  return activities
+    .filter((a) => a.activityType === LmsActivityType.ASSIGNMENT)
+    .map((a) => ({
+      activityId: a.activityId,
+      submittedAt: a.dueAt ? new Date(a.dueAt.getTime() - 3600 * 1000) : TERM_START,
+    }));
 }
 
 function buildSection(s: ScenarioV3): SectionFacts {
@@ -187,10 +210,21 @@ function buildSection(s: ScenarioV3): SectionFacts {
     marks: [...marks(ME, sessions, s.myMarks ?? ''), ...marks(PEER, sessions, peer)],
     ...s.section,
   });
-  // Lượt làm trắc nghiệm của em cũng là của 1 thành viên lớp (hạn suy ra, trung vị thời gian làm).
-  const members = base.members.map((m) =>
-    m.enrollmentId === ME ? { ...m, attempts: s.me?.attempts ?? m.attempts } : m,
-  );
+  // Lượt làm trắc nghiệm / lần nộp của em cũng là của 1 thành viên lớp (hạn suy ra, trung vị thời
+  // gian làm, bài nghi lỗi).
+  const mySubmissions = (s.me?.submissions ?? []).flatMap((x) => {
+    const at = x.firstSubmittedAt ?? x.submittedAt;
+    return at ? [{ activityId: x.activityId, submittedAt: at }] : [];
+  });
+  const members = base.members.map((m) => {
+    if (m.enrollmentId === ME) {
+      return { ...m, attempts: s.me?.attempts ?? m.attempts, submissions: mySubmissions };
+    }
+    if (m.enrollmentId === PEER && s.peerSubmits !== false && m.submissions.length === 0) {
+      return { ...m, submissions: peerSubmissions(base.activities) };
+    }
+    return m;
+  });
   return buildSectionFacts({ ...base, members }, s.asOf, s.config ?? CONFIG);
 }
 

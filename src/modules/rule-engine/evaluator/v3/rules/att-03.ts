@@ -20,6 +20,7 @@ export const att03: RuleV3<Att03Condition> = {
     scope: 'PER_COURSE',
     priority: 13,
     signal: null,
+    experimental: true,
     requires: 'ATTENDANCE',
   },
   conditionSchema,

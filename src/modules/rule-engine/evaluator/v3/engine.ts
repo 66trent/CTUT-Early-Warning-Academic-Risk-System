@@ -30,8 +30,16 @@ function dataReady(rule: RuleV3<unknown>, f: EnrollmentFactsV3): boolean {
   }
 }
 
+/** Điều kiện đang áp dụng theo mã luật (luật định nghĩa theo luật khác đọc ở đây). */
+export const activeConditions = (rules: ReadonlyMap<string, ActiveRule>) =>
+  new Map([...rules].map(([code, r]) => [code, r.condition]));
+
 /** Bước 6 cho 1 Enrollment: luật BASE rồi COMB-01 trên kết quả vừa có. */
-function evaluateEnrollment(facts: EnrollmentFactsV3, ctx: EvaluationContextV3): TriggerOutput[] {
+function evaluateEnrollment(
+  facts: EnrollmentFactsV3,
+  ctx: EvaluationContextV3,
+  conditions: ReadonlyMap<string, unknown>,
+): TriggerOutput[] {
   const triggers: TriggerOutput[] = [];
   const priorHits: PriorHitV3[] = [];
   for (const stage of ['BASE', 'COMBINED'] as const) {
@@ -39,7 +47,7 @@ function evaluateEnrollment(facts: EnrollmentFactsV3, ctx: EvaluationContextV3):
       const active = ctx.activeRules.get(rule.meta.ruleCode);
       if (!active || !dataReady(rule, facts)) continue;
       const outcome = rule.evaluate(
-        { facts, asOf: ctx.asOf, config: ctx.config, priorHits },
+        { facts, asOf: ctx.asOf, config: ctx.config, priorHits, conditions },
         active.condition,
       );
       if (!outcome.hit) continue;
@@ -73,7 +81,8 @@ export function evaluateStudentV3(
   const active = facts.filter(
     (f) => !f.input.withdrawn && (!ctx.courseId || f.input.courseId === ctx.courseId),
   );
-  for (const f of active) triggers.push(...evaluateEnrollment(f, ctx));
+  const conditions = activeConditions(ctx.activeRules);
+  for (const f of active) triggers.push(...evaluateEnrollment(f, ctx, conditions));
   // Dữ liệu quá hạn ≠ hết dấu hiệu: giữ dấu hiệu điểm danh / truy cập cũ của học phần đó (docs/rules/08).
   const stale = (pick: (f: EnrollmentFactsV3) => DataStatus) =>
     active.filter((f) => pick(f) === DataStatus.STALE).map((f) => f.input.courseId);

@@ -183,6 +183,38 @@ describe('ENG-03: không xem tài liệu', () => {
     const later = [...docs.slice(0, 2), resource('r-late', addDays(afterSession(2), -1))];
     expect(hitOf(run(0, later), 'ENG-03')).toBeNull();
   });
+
+  it('không có lịch buổi → không chạy dù chưa mở tài liệu nào', () => {
+    const ev = evaluateV3(
+      {
+        asOf: afterSession(2),
+        section: { ...ACTIVE_CLASS, resources: docs },
+        me: { daily: [learningDay('2026-01-13')] },
+      },
+      ENG,
+    );
+    expect(hitOf(ev, 'ENG-03')).toBeNull();
+  });
+
+  it('em vào khóa muộn: tài liệu đăng trước lúc ghi danh không tính', () => {
+    const enrolledAt = vn('2026-01-08');
+    const fresh = Array.from({ length: 3 }, (_, i) => resource(`n${i}`, vn('2026-01-09')));
+    const scenario = (resources: typeof docs) =>
+      evaluateV3(
+        {
+          asOf: afterSession(2),
+          sessions: 4,
+          myMarks: '.P',
+          section: { ...ACTIVE_CLASS, resources },
+          me: { enrolledAt, daily: [learningDay('2026-01-13')] },
+        },
+        ENG,
+      );
+    expect(hitOf(scenario(docs), 'ENG-03')).toBeNull();
+    expect(hitOf(scenario([...docs, ...fresh]), 'ENG-03')?.reason).toBe(
+      'Mới mở 0/3 tài liệu đã học tới.',
+    );
+  });
 });
 
 describe('COMB-01 (bộ 3): nhiều nguồn cùng xấu', () => {
@@ -199,6 +231,7 @@ describe('COMB-01 (bộ 3): nhiều nguồn cùng xấu', () => {
         asOf: afterSession(1),
         config: CONFIG,
         priorHits: hits,
+        conditions: new Map(),
       },
       comb01V3.defaultCondition,
     ).hit;

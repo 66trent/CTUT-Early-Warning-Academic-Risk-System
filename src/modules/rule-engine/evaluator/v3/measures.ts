@@ -47,12 +47,12 @@ export function absenceStreak(
   return { length, latest: length > 0 ? (held.at(-1) ?? null) : null };
 }
 
-/** Bài đến hạn của em và bài bỏ (đến hạn mà chưa nộp tại asOf). */
+/** Bài đến hạn của em (`D`, trừ bài nghi lỗi) và bài bỏ (`B`, đến hạn mà chưa nộp tại asOf). */
 export function dueAndMissed(facts: EnrollmentFactsV3): {
   due: ActivityFact[];
   missed: ActivityFact[];
 } {
-  const due = facts.lms.activities.filter((a) => a.due);
+  const due = facts.lms.activities.filter((a) => a.due && !a.suspect);
   return { due, missed: due.filter((a) => a.submittedAt === null) };
 }
 

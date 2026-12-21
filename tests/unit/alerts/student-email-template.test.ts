@@ -4,7 +4,9 @@ import { RULES_V3 } from '@/modules/rule-engine/evaluator/v3/rules';
 import {
   composeStudentEmail,
   defaultStudentMessage,
+  EXPERIMENTAL_RULE_CODES,
   RULE_ADVICE,
+  shownInStudentEmail,
   STUDENT_EMAIL_SIGNAL_LIMIT,
 } from '@/modules/alerts/services/student-email-template';
 import {
@@ -16,9 +18,20 @@ import {
 const ALERT_ID = '00000000-0000-4000-8000-000000000001';
 
 describe('Phase 12: lời nhắn tự điền theo dấu hiệu', () => {
-  it('mỗi luật của cả 2 bộ có đúng 1 câu gợi ý', () => {
-    const codes = new Set([...RULES, ...RULES_V3].map((r) => r.meta.ruleCode));
+  it('mỗi luật của cả 2 bộ có đúng 1 câu gợi ý, trừ luật thử nghiệm', () => {
+    const codes = new Set(
+      [...RULES, ...RULES_V3].map((r) => r.meta.ruleCode).filter(shownInStudentEmail),
+    );
     expect(Object.keys(RULE_ADVICE).sort()).toEqual([...codes].sort());
+  });
+
+  it('luật thử nghiệm (meta.experimental) không vào email: không câu gợi ý', () => {
+    const experimental = RULES_V3.filter((r) => r.meta.experimental).map((r) => r.meta.ruleCode);
+    expect([...EXPERIMENTAL_RULE_CODES].sort()).toEqual(experimental.sort());
+    expect(experimental.sort()).toEqual(['ATT-03', 'ENG-03', 'LMS-07', 'LMS-08']);
+    const text = defaultStudentMessage('Học kỳ 1', ['LMS-08', 'ENG-03']);
+    expect(text).not.toContain('- ');
+    expect(text).toContain('cùng em theo dõi');
   });
 
   it('ghép câu theo thứ tự cố định, mỗi luật 1 lần dù nhiều học phần cùng dấu hiệu', () => {

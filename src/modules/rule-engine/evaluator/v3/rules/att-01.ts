@@ -24,6 +24,23 @@ function limitPercent(c: Att01V3Condition): number | null {
   return exceed.find((b) => b.severity === top)?.percent ?? null;
 }
 
+/** Ngưỡng cấm thi và cách đếm vắng của ATT-01 — dùng chung cho ATT-05 và hồ sơ sinh viên. */
+export interface ExamBanSettings {
+  /** NULL = ATT-01 không có dải "vượt quá" (không xác định được ngưỡng cấm thi). */
+  limitPercent: number | null;
+  countExcused: boolean;
+}
+
+/**
+ * Cài đặt cấm thi lấy từ phiên bản ATT-01 đang áp dụng (`conditions` theo mã luật) — 1 nguồn duy
+ * nhất, Admin đổi ngưỡng ATT-01 thì ATT-05 và hồ sơ đổi theo. ATT-01 không áp dụng → mặc định.
+ */
+export function examBanSettings(conditions: ReadonlyMap<string, unknown>): ExamBanSettings {
+  const parsed = conditionSchema.safeParse(conditions.get('ATT-01'));
+  const c = parsed.success ? parsed.data : att01V3.defaultCondition;
+  return { limitPercent: limitPercent(c), countExcused: c.countExcused };
+}
+
 /** Câu hành động: còn được vắng mấy buổi trước khi vượt ngưỡng cấm thi. */
 function actionSentence(absent: number, total: number, limit: number | null): string {
   if (limit === null) return '';
