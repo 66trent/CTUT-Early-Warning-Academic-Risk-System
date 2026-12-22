@@ -495,7 +495,7 @@ Người dùng chốt đầu phase: cấu trúc lớp mô phỏng nhưng dùng �
 
 **DoD:** nghiệm thu xanh trên trọn đường đi — đạt.
 
-**Chuyển sang Phase 19:** ngưỡng luật báo rộng (tuần 15: 64% sinh viên có dấu hiệu, nhãn nguy cơ 31,3%) — hỏi GVHD, chỉnh bằng dữ liệu thật.
+**Chuyển sang Phase 19:** ngưỡng luật báo rộng (tuần 15: 64% sinh viên có dấu hiệu, nhãn nguy cơ khoảng 30–35% tùy định nghĩa Đ3) — hỏi GVHD, chỉnh bằng dữ liệu thật.
 
 ### Phase 19 — Công cụ nghiên cứu
 

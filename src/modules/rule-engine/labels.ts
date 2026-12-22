@@ -123,6 +123,7 @@ export function conditionFieldLabel(ruleCode: string, key: string): string {
 export const DATA_WARNING_LABELS: Record<string, string> = {
   SESSION_UNTAKEN: 'Buổi đã học quá hạn mà chưa điểm danh',
   SESSION_SUSPECT: 'Buổi điểm danh nghi lỗi (không em nào có mặt hoặc đi trễ)',
+  ACTIVITY_SUSPECT: 'Bài đã đến hạn mà không em nào nộp (không tính)',
   ATTENDANCE_STALE: 'Điểm danh quá hạn (nhiều buổi bỏ sót hoặc nghi lỗi)',
   FEW_ACTIVITIES: 'Học phần có ít bài hơn mức tối thiểu',
   SCHEDULE_GREW: 'Buổi học được thêm muộn vào lịch',

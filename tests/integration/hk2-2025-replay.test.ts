@@ -11,6 +11,7 @@ import {
   cleanupHk2,
   expectedTriggers,
   HK2_DIR,
+  HK2_SECTIONS,
   setupHk2,
   storedTriggers,
   toTestCodes,
@@ -24,7 +25,6 @@ import { noEnqueue, useMemoryStorage } from '../helpers/import-helpers';
  */
 let ds: DataSource;
 const TERM = 'TSTCL2_25';
-const SECTION = '010100089102';
 const WEEKS = 19;
 let tables: DatasetTables;
 
@@ -32,7 +32,7 @@ beforeAll(async () => {
   ds = await getDataSource();
   useMemoryStorage();
   await setupHk2(ds, { termId: TERM, isReplay: true });
-  const raw = await readDatasetFolders([`${HK2_DIR}/bo-du-lieu/${SECTION}`]);
+  const raw = await readDatasetFolders(HK2_SECTIONS.map((s) => `${HK2_DIR}/bo-du-lieu/${s}`));
   tables = JSON.parse(toTestCodes(JSON.stringify(raw.tables))) as DatasetTables;
 }, 60_000);
 
@@ -42,16 +42,14 @@ afterAll(async () => {
   await closeDataSource();
 }, 60_000);
 
-describe('Chạy lại HK2_2025, lớp học phần Hệ điều hành', () => {
+describe('Chạy lại HK2_2025, đủ 5 lớp học phần', () => {
   it('tuần 1 → 19: mỗi tuần đúng và đủ mọi dấu hiệu', async () => {
     for (let week = 1; week <= WEEKS; week += 1) {
       await runReplayWeek({ termId: TERM, week, tables, notify: noEnqueue });
       const run = await ds
         .getRepository(EvaluationRun)
         .findOneByOrFail({ termId: TERM, replayWeek: week });
-      expect(await storedTriggers(ds, run.id), `tuần ${week}`).toEqual(
-        expectedTriggers(week, { section: SECTION }),
-      );
+      expect(await storedTriggers(ds, run.id), `tuần ${week}`).toEqual(expectedTriggers(week));
     }
-  }, 180_000);
+  }, 400_000);
 });

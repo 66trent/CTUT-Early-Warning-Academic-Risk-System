@@ -74,10 +74,24 @@ describe('ATT-01: vắng gần ngưỡng cấm thi, đếm theo buổi', () => {
     expect(ev.staleScopes).toEqual(['TSTV3']);
   });
 
-  it('buổi nghi lỗi (không em nào có mặt) bị loại khỏi T, H, V', () => {
+  it('buổi nghi lỗi (không em nào có mặt) không vào H, V nhưng vẫn nằm trong T', () => {
     const f = factsOf({ asOf: afterSession(5), sessions: 5, myMarks: 'PPAPP', peerMarks: 'PPAPP' });
-    expect(f.attendance).toMatchObject({ total: 4, suspect: 1 });
+    expect(f.attendance).toMatchObject({ total: 5, suspect: 1 });
     expect(f.attendance.held).toHaveLength(4);
+  });
+
+  it('T = 15 có 1 buổi nghi lỗi: vắng 3 buổi khác vẫn là 3/15 → Cao, KHÔNG báo vượt ngưỡng cấm thi', () => {
+    const peerMarks = 'P'.repeat(6) + 'A' + 'P'.repeat(8);
+    const at = (myMarks: string) =>
+      hitOf(
+        evaluateRules({ asOf: afterSession(15), sessions: 15, myMarks, peerMarks }, ATT),
+        'ATT-01',
+      );
+    const three = at('AAAPPPA' + 'P'.repeat(8));
+    expect(three?.severity).toBe(Severity.HIGH);
+    expect(three?.reason).toBe('Vắng 3/15 buổi (20%) · không còn được vắng thêm buổi nào.');
+    expect(three?.inputSnapshot).toMatchObject({ total: 15, held: 14, suspectSessions: 1 });
+    expect(at('AAAAPPA' + 'P'.repeat(8))?.severity).toBe(Severity.CRITICAL);
   });
 });
 
@@ -159,6 +173,20 @@ describe('ATT-05: nhịp vắng dự báo cấm thi', () => {
   it('H = 10, V = 2 (đúng 20%) → không báo', () => {
     const ev = evaluateRules({ asOf: afterSession(10), sessions: 15, myMarks: 'PPPPPPPPAA' }, ATT);
     expect(hitOf(ev, 'ATT-05')).toBeNull();
+  });
+
+  it('chỉ dự báo trên buổi còn lại: hết buổi thì không báo dù có buổi bỏ sót / nghi lỗi', () => {
+    // 15 buổi: 1 nghi lỗi (cả lớp A), 1 bỏ sót → H = 13, V = 3: 3/13 > 20% nhưng 3/15 = 20%.
+    const course = {
+      sessions: 15,
+      myMarks: 'AAAPPPA.PPPPPPP',
+      peerMarks: 'PPPPPPA.PPPPPPP',
+    };
+    const at = (k: number) =>
+      hitOf(evaluateRules({ asOf: afterSession(k), ...course }, ATT), 'ATT-05');
+    // Còn 5 buổi (H = 8): 3 × (8 + 5) / 8 → khoảng 5/15 buổi.
+    expect(at(10)?.inputSnapshot).toMatchObject({ held: 8, total: 15, projected: 5 });
+    expect(at(15)).toBeNull();
   });
 
   it('H = 4 → chưa xét', () => {

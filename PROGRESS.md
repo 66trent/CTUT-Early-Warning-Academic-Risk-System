@@ -373,4 +373,13 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Lỗi tìm được và sửa: sự kiện Moodle nghẽn ~20 phút sau khi EWARS tắt; hồ sơ sinh viên 2,4 giây ở quy mô 5.000 SV (nay 75 ms); `chay-lai` không nhận thư mục cha.
 - Kiểm tra: 510 test, typecheck, lint, format, migration:check, build, e2e 2/2 xanh; độ phủ rule-engine 92,1%, data-import 84,8%. Thử thật: điểm danh vắng trên Moodle, 1–2 phút sau cảnh báo tăng mức + chuông.
 - Cần bàn với GVHD: ngưỡng báo rộng (tuần 15: 208/326 em có dấu hiệu, nhãn nguy cơ 31,3%). Chưa có: danh sách lớp thật, 4 file thật, phiên bản Moodle trường.
-- Tự kiểm tra: `docs/demo-script.md` (GV001 → KTPM2411901; Admin → Kết nối Moodle; `npm run chay-lai`).
+- Tự kiểm tra: `docs/demo-script.md` (GV001 → KTPM2411911; Admin → Kết nối Moodle; `npm run chay-lai`).
+
+### Sửa ATT-01 / ATT-05 sau rà soát (2026-12-22, nhánh `phase-18`, trước khi gộp PR #31)
+
+- Lỗi: buổi nghi lỗi (quên mở điểm danh) bị trừ khỏi tổng số buổi `T` → em vắng 3/15 (đúng 20%) thành 3/14 = 21,4% và bị ghi "đã vượt ngưỡng cấm thi". Tuần 15 có 7/14 em Rất cao của khóa Hệ điều hành bị như vậy.
+- Sửa (người dùng duyệt): buổi nghi lỗi vẫn nằm trong `T`, không vào `H`, `V`. Kéo theo `ATT-05` phải dự báo trên số buổi còn lại, nếu không cuối kỳ vẫn báo "giữ nhịp này sẽ vượt" khi đã hết buổi.
+- Kết quả HK2_2025: chỉ khóa Hệ điều hành đổi; tuần 15 Rất cao 56 → 49, Cao 58 → 65, tổng 208 em giữ nguyên; `ATT-05` tuần 10: 83 → 90, tuần 15: 20 → 27, tuần 19: 0.
+- Sửa thêm: nhãn tiếng Việt cho cảnh báo chất lượng `ACTIVITY_SUSPECT` (trước đây hiện mã). Ca trình diễn Rất cao đổi sang `KTPM2411911` (4/15).
+- Test chạy lại theo tuần mở rộng từ 1 lên đủ 5 lớp; gỡ bảng AUC (không có script), tỷ lệ nhãn ghi theo từng cách hiểu Đ3 (29,9–34,9%), chờ GVHD chốt.
+- File: `08`, `tinh_ket_qua.py` + kết quả mong đợi, `evaluator/{facts,types,quality}.ts`, `rules/att-05.ts`, `rule-oracle.ts`. 512 test xanh. Máy trình diễn phải build lại image và chạy lại `demo:reset`.

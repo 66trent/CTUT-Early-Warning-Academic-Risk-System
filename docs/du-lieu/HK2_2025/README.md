@@ -48,11 +48,14 @@ Dựng lại xong phải tính lại kết quả mong đợi rồi chạy `npm t
 
 ## Dùng cho học máy
 
-Nhãn "có nguy cơ" lấy từ số liệu cả kỳ, không lấy từ luật: vắng trên 20% số buổi, hoặc điểm trung bình các bài dưới 50% (bài không nộp tính 0), hoặc không có hoạt động học 3 tuần cuối. Tỷ lệ 31,3%. Thử nhanh theo cách bỏ ra từng lớp học phần (học 4 lớp, thử lớp còn lại), đặc trưng chỉ tới hết tuần k:
+Nhãn "có nguy cơ" lấy từ số liệu cả kỳ, không lấy từ cảnh báo của hệ thống: vắng trên 20% số buổi, hoặc điểm trung bình các bài dưới 50% (bài không nộp tính 0), hoặc bỏ ngang 3 tuần cuối. Riêng điều kiện vắng trùng với mức Rất cao của `ATT-01`, nên khi chấm phải tách các em đã vượt 20% tại mốc (`docs/rules/08`, mục "Chấm hiệu quả").
 
-| Tuần | AUC hồi quy logistic | AUC cây quyết định |
-|---:|---:|---:|
-| 6 | 0,765 | 0,700 |
-| 10 | 0,837 | 0,802 |
+Tỷ lệ nhãn tùy cách hiểu "bỏ ngang 3 tuần cuối", **chờ giảng viên hướng dẫn chốt** (335 lượt đăng ký):
 
-Hai số này chỉ cho biết dữ liệu có tín hiệu học được, không quá dễ và không phải nhiễu. Quy trình học máy chính thức làm ở Phase 19.
+| Cách hiểu | Tỷ lệ |
+|---|---:|
+| Không có hoạt động học ở 3 tuần có dạy cuối cùng (tuần 15–17) | 29,9% |
+| Không có sự kiện nào trong nhật ký ở 3 tuần lịch cuối (tuần 17–19, theo `08`) | 30,7% |
+| Không có hoạt động học ở 3 tuần lịch cuối (tuần 17–19) | 34,9% |
+
+Phase 19 cài công cụ tính nhãn, học máy và chỉ số có script chạy lại được.

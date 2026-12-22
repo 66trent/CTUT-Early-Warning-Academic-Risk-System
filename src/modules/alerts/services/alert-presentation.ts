@@ -56,7 +56,7 @@ const EVIDENCE_LABELS: Record<string, string> = {
   projected: 'Dự báo số buổi vắng tới hết học phần',
   limitPercent: 'Ngưỡng cấm thi (%)',
   untakenSessions: 'Buổi chưa điểm danh',
-  suspectSessions: 'Buổi nghi lỗi (không tính)',
+  suspectSessions: 'Buổi nghi lỗi (không tính là vắng)',
   lateSessions: 'Số buổi đi trễ',
   absenceStreak: 'Số buổi vắng liên tiếp',
   recentCount: 'Số bài có điểm gần nhất',

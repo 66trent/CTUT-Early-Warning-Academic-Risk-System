@@ -39,7 +39,7 @@ export function sectionQuality(
   add(
     'SESSION_SUSPECT',
     suspect,
-    `${suspect} buổi đã điểm danh mà không sinh viên nào có mặt — đã loại khỏi phép đếm.`,
+    `${suspect} buổi đã điểm danh mà không sinh viên nào có mặt — không tính là vắng, vẫn nằm trong tổng số buổi.`,
   );
   const pastGrace = held.filter((s) => s.pastGrace);
   const broken = pastGrace.filter((s) => s.state === 'UNTAKEN' || s.state === 'SUSPECT').length;

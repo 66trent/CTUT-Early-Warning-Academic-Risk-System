@@ -15,9 +15,10 @@ const conditionSchema = z.object({
 export type Att05Condition = z.infer<typeof conditionSchema>;
 
 /**
- * ATT-05 — Nhịp vắng (docs/rules/08): giữ nhịp vắng trên các buổi đã học tới cuối kỳ sẽ vượt
- * ngưỡng cấm thi. Ngưỡng cấm thi và cách đếm vắng có phép lấy theo ATT-01 đang áp dụng (1 nguồn —
- * tránh 2 luật hiểu "cấm thi" khác nhau). Không xét khi em đã vượt ngưỡng ở ATT-01.
+ * ATT-05 — Nhịp vắng (docs/rules/08): giữ nhịp vắng `V / H` trên số buổi CÒN LẠI thì cuối kỳ vượt
+ * ngưỡng cấm thi (hết buổi thì không dự báo). Ngưỡng cấm thi và cách đếm vắng có phép lấy theo
+ * ATT-01 đang áp dụng (1 nguồn — tránh 2 luật hiểu "cấm thi" khác nhau). Không xét khi em đã vượt
+ * ngưỡng ở ATT-01.
  */
 export const att05: RuleDefinition<Att05Condition> = {
   stage: 'BASE',
@@ -36,14 +37,16 @@ export const att05: RuleDefinition<Att05Condition> = {
 
   evaluate({ facts, asOf, conditions }, c) {
     const { limitPercent: limit, countExcused } = examBanSettings(conditions);
-    const { total, held } = facts.attendance;
+    const { total, held, remaining } = facts.attendance;
     const h = held.length;
     const absent = absences(held, countExcused);
     if (limit === null || h < c.minSessions || total <= 0 || absent * 100 > limit * total) {
       return { hit: null };
     }
-    if (absent < c.minAbsences || absent * 100 <= limit * h) return { hit: null };
-    const projected = Math.ceil((absent * total) / h);
+    // Vắng cuối kỳ = V + V × R / H; so số nguyên, mẫu số chung H.
+    const paced = absent * (h + remaining);
+    if (absent < c.minAbsences || paced * 100 <= limit * total * h) return { hit: null };
+    const projected = Math.ceil(paced / h);
     return {
       hit: {
         severity: c.severity,

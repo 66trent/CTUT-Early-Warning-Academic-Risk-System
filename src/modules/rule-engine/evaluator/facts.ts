@@ -80,7 +80,7 @@ function attendanceFacts(
   section: SectionFacts | null,
   config: RiskScoreConfig['attendance'],
 ): EnrollmentFacts['attendance'] {
-  const empty = { total: 0, held: [], untaken: 0, suspect: 0, pending: 0 };
+  const empty = { total: 0, held: [], untaken: 0, suspect: 0, remaining: 0 };
   if (!section || section.sessions.length === 0) return { status: DataStatus.MISSING, ...empty };
   if (section.invalidEnrollments.has(input.enrollmentId)) {
     return { status: DataStatus.INVALID, ...empty };
@@ -96,11 +96,13 @@ function attendanceFacts(
     return mark ? [{ session: s.session, mark }] : [];
   });
   const facts = {
-    total: mine.filter((s) => s.state !== 'SUSPECT').length,
+    // Gồm cả buổi bỏ sót, buổi nghi lỗi: thiếu dữ liệu điểm danh không làm học phần ngắn đi, không
+    // được đẩy em qua ngưỡng quy chế (docs/rules/08, sửa 2026-12-22).
+    total: mine.length,
     held: heldMarks,
     untaken: count('UNTAKEN'),
     suspect: count('SUSPECT'),
-    pending: count('PENDING'),
+    remaining: mine.length - held.length + count('PENDING'),
   };
   // Quá hạn: bỏ sót + nghi lỗi (đều đã quá hạn chờ) vượt tỷ lệ của các buổi đã học quá hạn chờ.
   const pastGrace = held.filter((s) => s.pastGrace);

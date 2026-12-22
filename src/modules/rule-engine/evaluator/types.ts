@@ -230,12 +230,13 @@ export interface EnrollmentFacts {
   input: EnrollmentInput;
   attendance: {
     status: DataStatus;
-    /** Tổng số buổi của em cả học kỳ (đã tạo tại asOf, trừ nghi lỗi). */
+    /** Tổng số buổi của em cả học kỳ (đã tạo tại asOf, gồm cả bỏ sót và nghi lỗi). */
     total: number;
     held: readonly HeldMark[];
     untaken: number;
     suspect: number;
-    pending: number;
+    /** Buổi còn lại: chưa học, hoặc vừa học đang chờ điểm danh (ATT-05). */
+    remaining: number;
   };
   lms: {
     status: DataStatus;

@@ -8,8 +8,8 @@ Dữ liệu mô phỏng, xem `README.md`. Mọi con số ở đây tính với 1
 2. `ket-qua-mong-doi.json`: đủ dấu hiệu của từng sinh viên × lớp học phần × tuần. `bang-doi-chieu.csv`: số liệu trung gian của 1/5 sinh viên ở 4 mốc (T tổng buổi, H buổi đã học, V vắng, D bài đến hạn, B bài bỏ, K buổi không học), để người đọc tự kiểm bằng tay.
 3. Test so **đúng và đủ** từng dấu hiệu, thừa hay thiếu đều là lỗi:
    - `tests/integration/hk2-2025-acceptance.test.ts`: nhập đủ 5 lớp rồi đánh giá ở các mốc tuần.
-   - `tests/integration/hk2-2025-replay.test.ts`: chạy lại từng tuần 1 → 19 như lệnh `npm run chay-lai`.
-   - `tests/integration/moodle-sync-acceptance.test.ts`: đồng bộ thẳng từ Moodle cho cùng kết quả với đường 4 file.
+   - `tests/integration/hk2-2025-replay.test.ts`: chạy lại từng tuần 1 → 19 với đủ 5 lớp như lệnh `npm run chay-lai`.
+   - `tests/integration/moodle-sync-acceptance.test.ts`: đồng bộ từ phản hồi Moodle đã ghi của 2 khóa (14 sinh viên / khóa), ở tuần 10 và 15.
 
 Luật đổi: sửa `08` và `tinh_ket_qua.py` trước, tính lại, rồi mới sửa mã.
 
@@ -27,17 +27,17 @@ Mức của sinh viên = mức cao nhất trong các dấu hiệu tại đúng m
 | 6 | 15/02 | 81 | 0 | 59 | 15 | 7 | 180 |
 | 7 | 22/02 | 81 | 0 | 59 | 15 | 7 | 180 |
 | 8 | 01/03 | 124 | 3 | 85 | 28 | 8 | 312 |
-| 9 | 08/03 | 138 | 13 | 81 | 35 | 9 | 341 |
-| 10 | 15/03 | 147 | 21 | 87 | 28 | 11 | 368 |
-| 11 | 22/03 | 160 | 24 | 90 | 34 | 12 | 391 |
-| 12 | 29/03 | 182 | 36 | 58 | 74 | 14 | 406 |
-| 13 | 05/04 | 191 | 45 | 48 | 84 | 14 | 441 |
-| 14 | 12/04 | 199 | 51 | 53 | 77 | 18 | 467 |
-| 15 | 19/04 | 208 | 56 | 58 | 77 | 17 | 498 |
-| 16 | 26/04 | 216 | 65 | 56 | 78 | 17 | 529 |
-| 17 | 03/05 | 230 | 68 | 62 | 80 | 20 | 558 |
-| 18 | 10/05 | 230 | 68 | 63 | 79 | 20 | 562 |
-| 19 | 17/05 | 230 | 68 | 63 | 79 | 20 | 562 |
+| 9 | 08/03 | 138 | 9 | 85 | 35 | 9 | 345 |
+| 10 | 15/03 | 147 | 14 | 94 | 28 | 11 | 375 |
+| 11 | 22/03 | 160 | 18 | 96 | 34 | 12 | 397 |
+| 12 | 29/03 | 182 | 30 | 64 | 74 | 14 | 412 |
+| 13 | 05/04 | 191 | 37 | 56 | 84 | 14 | 449 |
+| 14 | 12/04 | 199 | 43 | 61 | 77 | 18 | 475 |
+| 15 | 19/04 | 208 | 49 | 65 | 77 | 17 | 505 |
+| 16 | 26/04 | 216 | 57 | 64 | 78 | 17 | 537 |
+| 17 | 03/05 | 230 | 58 | 72 | 80 | 20 | 558 |
+| 18 | 10/05 | 230 | 58 | 73 | 79 | 20 | 562 |
+| 19 | 17/05 | 230 | 58 | 73 | 79 | 20 | 562 |
 
 Tuần 6, 7 là nghỉ Tết: không có buổi học nên không phát sinh dấu hiệu mới. Tuần 18, 19 không còn buổi học và bài.
 
@@ -48,7 +48,7 @@ Tuần 6, 7 là nghỉ Tết: không có buổi học nên không phát sinh d�
 | `ATT-01` | 47 | 104 | 160 | 180 |
 | `ATT-03` | 4 | 17 | 36 | 46 |
 | `ATT-04` | 8 | 14 | 16 | 25 |
-| `ATT-05` | 59 | 83 | 20 | 0 |
+| `ATT-05` | 59 | 90 | 27 | 0 |
 | `LMS-02` | 3 | 9 | 5 | 12 |
 | `LMS-04` | 0 | 1 | 5 | 8 |
 | `LMS-05` | 13 | 42 | 70 | 87 |
@@ -72,5 +72,6 @@ Tuần 6, 7 là nghỉ Tết: không có buổi học nên không phát sinh d�
 
 ## Nhận xét cần nêu khi báo cáo
 
-- **Luật báo rộng.** Hết tuần 15 có 208/326 sinh viên (64%) có dấu hiệu, trong khi chỉ khoảng 31% được gán nhãn có nguy cơ cuối kỳ. `ATT-01` bắt đầu báo mức Trung bình từ 2 buổi vắng trên 15 nên chiếm phần lớn. Không chỉnh dữ liệu hay ngưỡng cho đẹp số; đây là câu hỏi cho phần so sánh luật với học máy (Phase 19) và cần hỏi giảng viên hướng dẫn.
-- **`ATT-05` về 0 ở cuối kỳ** là đúng: luật chỉ dự báo khi còn buổi học.
+- **Luật báo rộng.** Hết tuần 15 có 208/326 sinh viên (64%) có dấu hiệu, trong khi chỉ khoảng 30–35% được gán nhãn có nguy cơ cuối kỳ (tùy định nghĩa, xem `README.md`). `ATT-01` bắt đầu báo mức Trung bình từ 2 buổi vắng trên 15 nên chiếm phần lớn. Không chỉnh dữ liệu hay ngưỡng cho đẹp số; đây là câu hỏi cho phần so sánh luật với học máy (Phase 19) và cần hỏi giảng viên hướng dẫn.
+- **`ATT-05` về 0 ở cuối kỳ** là đúng: luật chỉ dự báo trên số buổi còn lại.
+- **Khóa Hệ điều hành có 1 buổi quên mở điểm danh**: buổi đó không tính là vắng nhưng vẫn nằm trong tổng 15 buổi (sửa 2026-12-22). Em vắng 3 buổi là 3/15 = đúng 20% → Cao, chưa vượt ngưỡng cấm thi.

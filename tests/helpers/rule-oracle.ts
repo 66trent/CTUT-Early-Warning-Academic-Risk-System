@@ -90,7 +90,7 @@ function attendanceHits(t: DatasetTables, asOf: Date, all: Student[]): OracleHit
     );
     const broken = past.filter((x) => x.state === 'UNTAKEN' || x.state === 'SUSPECT').length;
     if (past.length > 0 && broken * 100 > 30 * past.length) continue; // STALE
-    const total = mine.filter((x) => x.state !== 'SUSPECT').length;
+    const total = mine.length; // gồm cả buổi bỏ sót, buổi nghi lỗi
     const held = mine
       .filter((x) => x.state === 'TAKEN' && marks.get(s.id)?.has(x.key))
       .map((x) => marks.get(s.id)?.get(x.key) ?? '');
@@ -123,7 +123,9 @@ function attendanceHits(t: DatasetTables, asOf: Date, all: Student[]): OracleHit
       });
     }
     const h = held.length;
-    if (h >= 5 && absent * 100 <= 20 * total && absent >= 2 && absent * 100 > 20 * h) {
+    const left = mine.filter((x) => x.state === 'UPCOMING' || x.state === 'PENDING').length;
+    const paceExceeds = absent * (h + left) * 100 > 20 * total * h;
+    if (h >= 5 && absent * 100 <= 20 * total && absent >= 2 && paceExceeds) {
       hits.push({
         studentId: s.id,
         ruleCode: 'ATT-05',

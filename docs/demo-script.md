@@ -28,11 +28,11 @@ npm run demo:reset -- --yes --evaluate=3
 | 3 | Admin → **Nhập dữ liệu** → tab Lịch sử | Mở 1 đợt "Dữ liệu lớp học phần" | 14 file / lớp, số dòng từng file, 0 lỗi |
 | 4 | Admin → **Tổng quan** | Xu hướng theo 3 lần đánh giá, bộ lọc Ngành | Cảnh báo tăng dần theo tuần; Admin chỉ giám sát |
 | 5 | Admin → **Cấu hình luật** → ATT-01 | Xem ngưỡng, tạo bản nháp, **Chạy thử luật**, **Bỏ bản nháp** | 14 luật cấu hình được; sửa ngưỡng = phiên bản mới, bắt buộc chạy thử |
-| 6 | GV001 → **Ma trận lớp** → `KTPM2411901` | Mở cảnh báo Rất cao | Vắng 3/14 buổi = 21,4%, vượt ngưỡng 20% của quy chế; bỏ 4/11 bài; mỗi lý do kèm việc nên làm |
+| 6 | GV001 → **Ma trận lớp** → `KTPM2411911` | Mở cảnh báo Rất cao | Vắng 4/15 buổi = 26,7%, vượt ngưỡng 20% của quy chế; bỏ 3/11 bài; mỗi lý do kèm việc nên làm |
 | 7 | GV001 → `KTPM2411903` | **Xác nhận đã xem** (gửi email bật sẵn) → MailHog → **Ghi can thiệp** | Thư chỉ gửi khi Cố vấn bấm, không có điểm ưu tiên hay mức cảnh báo |
 | 8 | Sinh viên KTPM2411903 | Tải lại trang | Chỉ thấy cảnh báo sau khi Cố vấn xác nhận |
 | 9 | Admin → **Kết nối Moodle** → Học kỳ 2, 2025–2026 | Bật đồng bộ khóa Hệ điều hành → **Đồng bộ ngay** → **Xác nhận nhập** → **Bật Tự động** | Khoảng 6.900 dòng, 0 lỗi; đọc thẳng Moodle ra đúng dữ liệu như 4 file |
-| 10 ★ | Moodle hoặc terminal | Điểm danh vắng `KTPM2411905` ở buổi gần nhất (lệnh bên dưới) | 1–2 phút sau: chuông ở Admin và GV001; 905 từ 2 lên 3 buổi vắng, mức Rất cao |
+| 10 ★ | Moodle hoặc terminal | Điểm danh vắng `KTPM2411905` ở buổi gần nhất (lệnh bên dưới) | 1–2 phút sau: chuông ở Admin và GV001; 905 từ 2 lên 3/15 buổi vắng, mức Trung bình lên Cao (đúng 20%, chưa vượt ngưỡng cấm thi) |
 | 11 | Admin → **Nhật ký hệ thống** | Lọc "Đồng bộ Moodle tự động" | Mọi thao tác ghi lại, không sửa / xóa |
 
 Bước 9–10 làm cuối: lần đánh giá tự động dùng dữ liệu cả học kỳ nên số cảnh báo sẽ khác mốc tuần 15.
@@ -63,10 +63,10 @@ Lệnh in số em mới bị báo mỗi tuần; số dấu hiệu từng tuần 
 |---|---|
 | Dữ liệu có thật không? | Không, mô phỏng trên Moodle của nhóm. Dữ liệu thật thu ở HK2 2026–2027 |
 | Vậy kết quả có chứng minh luật đúng không? | Không. Chỉ chứng minh hệ thống tính đúng theo luật và quy trình chạy trọn. Độ đúng của luật chờ dữ liệu thật |
-| Sao nhiều em bị báo vậy? | Tuần 15 có 208/326 em (64%) mang dấu hiệu, nhãn "có nguy cơ" là 31,3%. Ngưỡng mặc định báo rộng; chỉnh ngưỡng ở Phase 19 bằng dữ liệu thật |
+| Sao nhiều em bị báo vậy? | Tuần 15 có 208/326 em (64%) mang dấu hiệu, nhãn "có nguy cơ" khoảng 30–35% tùy định nghĩa (chờ giảng viên hướng dẫn chốt). Ngưỡng mặc định báo rộng; chỉnh ngưỡng ở Phase 19 bằng dữ liệu thật |
 | Ai kiểm tra kết quả đúng? | `tinh_ket_qua.py` viết riêng từ lời đặc tả, không dùng code hệ thống; test so từng dấu hiệu, khớp 100%. `bang-doi-chieu.csv` có số trung gian để tự kiểm tay |
 | Luật có biết trước tương lai không? | Mỗi mốc chỉ dùng dữ liệu tới hết mốc đó; test thêm dữ liệu tương lai, kết quả không đổi |
-| Cả lớp nghỉ, giảng viên quên điểm danh? | Khóa Hệ điều hành có 1 buổi quên mở và 1 buổi quên điểm danh: hệ thống loại buổi đó, báo ở mục chất lượng dữ liệu |
+| Cả lớp nghỉ, giảng viên quên điểm danh? | Khóa Hệ điều hành có 1 buổi quên mở và 1 buổi quên điểm danh: không tính là vắng cho em nào, nhưng vẫn nằm trong tổng 15 buổi nên không đẩy ai qua ngưỡng cấm thi (VD `KTPM2411901` vắng 3/15 = đúng 20%: mức Cao, không phải Rất cao); báo ở mục chất lượng dữ liệu |
 | Bài theo nhóm? | Khóa Mạng máy tính chia 2 nhóm: em nhóm này không bị tính bài và buổi của nhóm kia |
 | Moodle chết hay EWARS chết? | Lịch 10 phút và lịch mỗi đêm kéo bù; lỗi 1 khóa không chặn khóa khác |
 | Hiệu năng, sao lưu, bảo mật? | `docs/bao-cao/02-hieu-nang.md`, `03-sao-luu-khoi-phuc.md`, `01-ra-soat-bao-mat.md` |

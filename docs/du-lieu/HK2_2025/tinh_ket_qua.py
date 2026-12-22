@@ -159,7 +159,7 @@ def attendance_rules(sec, student, enrolled, as_of, states, marks, out, info):
     ]
     overdue = [s for s in mine if states[s["key"]] != "UPCOMING" and s["start"] + 48 * HOUR <= as_of]
     broken = sum(states[s["key"]] in ("UNTAKEN", "SUSPECT") for s in overdue)
-    total = sum(states[s["key"]] != "SUSPECT" for s in mine)
+    total = len(mine)  # gồm cả buổi bỏ sót và buổi nghi lỗi: thiếu dữ liệu không làm học phần ngắn đi
     held = [marks[s["key"]] for s in mine if states[s["key"]] == "TAKEN" and s["key"] in marks]
     absent = sum(m in "AE" for m in held)
     info.update(T=total, H=len(held), V=absent)
@@ -180,7 +180,9 @@ def attendance_rules(sec, student, enrolled, as_of, states, marks, out, info):
         streak += 1
     if streak >= 2:
         out["ATT-04"] = "HIGH" if streak >= 3 else "MEDIUM"
-    if len(held) >= 5 and absent * 100 <= 20 * total and absent >= 2 and absent * 100 > 20 * len(held):
+    # Dự báo chỉ trên số buổi còn lại (chưa học hoặc đang chờ điểm danh).
+    left = sum(states[s["key"]] in ("UPCOMING", "PENDING") for s in mine)
+    if len(held) >= 5 and absent * 100 <= 20 * total and absent >= 2 and absent * (len(held) + left) * 100 > 20 * total * len(held):
         out["ATT-05"] = "HIGH"
     return mine
 
