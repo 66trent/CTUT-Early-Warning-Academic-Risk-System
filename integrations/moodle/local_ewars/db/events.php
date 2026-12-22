@@ -40,6 +40,15 @@ $ewarsevents = [
     '\core\event\user_enrolment_created',
     '\core\event\user_enrolment_updated',
     '\core\event\user_enrolment_deleted',
+    // Hạn riêng theo nhóm và thành viên nhóm.
+    '\mod_quiz\event\group_override_created',
+    '\mod_quiz\event\group_override_updated',
+    '\mod_quiz\event\group_override_deleted',
+    '\mod_assign\event\group_override_created',
+    '\mod_assign\event\group_override_updated',
+    '\mod_assign\event\group_override_deleted',
+    '\core\event\group_member_added',
+    '\core\event\group_member_removed',
 ];
 
 $observers = array_map(fn(string $name) => [

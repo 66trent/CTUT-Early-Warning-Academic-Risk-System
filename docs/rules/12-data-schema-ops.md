@@ -1,15 +1,14 @@
 # 12 — Data Schema Reference: Import & Operational Exceptions
 
-Xem `00-project-context.md` trước. File này đặc tả các bảng vận hành của module `data-import` (`ImportBatch`, `ImportErrorRow`) và checklist chức năng nhập file. Có 5 loại nhập: danh sách sinh viên + 4 nguồn dữ liệu học tập (điểm danh, bài trắc nghiệm, bài thực hành, kết quả học phần — Phase 8a, chốt 2026-10-18). Nhận file **CSV** và **Excel `.xlsx`** (đọc sheet đầu tiên).
+Xem `00-project-context.md` trước. File này đặc tả các bảng vận hành của module `data-import` (`ImportBatch`, `ImportErrorRow`) và checklist chức năng nhập file. Có **2 loại nhập** (Phase 18): danh sách sinh viên (`STUDENT`) và **Dữ liệu lớp học phần** (`COURSE_DATASET`, 14 file / lớp học phần). 4 loại cũ (`ATTENDANCE_SUMMARY`, `LMS_QUIZ`, `LMS_ASSIGNMENT`, `COURSE_RESULT`) đã xóa cùng file mẫu; lô cũ còn trong DB chỉ xem được. Nhận file **CSV** và **Excel `.xlsx`** (đọc sheet đầu tiên).
 
-> **Bản 2 — đang chạy:** mọi mục từ "ImportBatch" tới "Đồng bộ Moodle" mô tả code hiện tại. **Bản 3 — thiết kế, CHƯA cài:** mục cuối "Thiết kế bản 3" — bộ dữ liệu chuẩn (Phase 14), lệnh ghép 4 file (Phase 15 — đã cài), lệnh chạy lại theo tuần (Phase 16). Khung nạp 2 bước, kiểm dòng, lô nhiều file, chống nạp trùng giữ nguyên cho bản 3.
 
 ## ImportBatch
 
 | Field | Kiểu | Null? | Khóa | Ghi chú |
 |---|---|---|---|---|
 | id | String (uuid) | NOT NULL | PK | |
-| dataType | String(40) | NOT NULL | | Kiểu TS `ImportDataType` (union + Zod, KHÔNG dùng enum Postgres — xem `01`): `STUDENT`/`ATTENDANCE_SUMMARY`/`LMS_QUIZ`/`LMS_ASSIGNMENT`/`COURSE_RESULT` |
+| dataType | String(40) | NOT NULL | | Kiểu TS `ImportDataType` (union + Zod, KHÔNG dùng enum Postgres — xem `01`): `STUDENT`/`COURSE_DATASET` |
 | courseId | String(20) | NULL | FK → Course | Học phần Admin chọn trên form (tùy chọn, mặc định "tự nhận diện từ file") — có thì dòng thuộc học phần khác → `COURSE_MISMATCH` |
 | termId | String(10) | NULL | FK → Term | Bắt buộc với mọi loại trừ `STUDENT`. Chọn trên form nhập, mặc định học kỳ `isCurrent` |
 | source | ImportSource (enum) | NOT NULL | | `FILE` (người dùng tải lên) / `MOODLE` (file CSV do bộ đồng bộ Moodle sinh — Phase 10b, xem "Đồng bộ Moodle" cuối file). Tên enum `ImportSource` để tránh trùng class `DataSource` của TypeORM |
@@ -20,7 +19,7 @@ Xem `00-project-context.md` trước. File này đặc tả các bảng vận h�
 | totalRows | Int | NOT NULL | | |
 | successRows | Int | NOT NULL | | |
 | errorRows | Int | NOT NULL | | |
-| warnings | Json | NULL | | Cảnh báo không chặn nạp (VD `diem_chu` lệch `diem_tong_ket`): `[{ row, code, message }]`, tối đa 500 mục — validate Zod |
+| warnings | Json | NULL | | Cảnh báo không chặn nạp (VD hạn nộp đổi so với lần trước): `[{ row, code, message }]`, tối đa 500 mục — validate Zod |
 | summary | Json | NULL | | `columns` (header gốc theo thứ tự file — jsonb không giữ thứ tự khóa), `preview` (5 dòng đầu), `errorRate`, `confirmedAt/By`, `inserted/updated/unchanged`, `createdKeys` (khóa bản ghi lô tạo mới — dùng hoàn tác), `retried` — validate Zod |
 | stagedAt | DateTime | NULL | | Lúc kiểm tra xong — tự hủy lô chờ quá 7 ngày |
 | loadedAt | DateTime | NULL | | Lúc ghi xong — điều kiện hoàn tác lô |
@@ -35,15 +34,15 @@ Quy trình 2 bước (người dùng chọn) — trạng thái:
 - `VALIDATING`: job `import-batch-process` đọc file theo stream, kiểm tra từng dòng, ghi `ImportErrorRow`. KHÔNG ghi dữ liệu nghiệp vụ.
 - `STAGED`: kiểm tra xong, chờ Admin xem trước ("X dòng hợp lệ, Y dòng lỗi") rồi bấm **Xác nhận nạp** hoặc **Hủy** (`DISCARDED`).
 - `LOADED`: đã ghi các dòng hợp lệ (đọc lại file gốc từ MinIO, không dùng bảng tạm), theo lô ≤ 500 dòng/transaction; mọi thao tác là upsert theo khóa nghiệp vụ → chạy lại an toàn khi job lỗi giữa chừng.
-- `RECONCILED`: đã cập nhật xong dữ liệu dẫn xuất (`Course.credits`, `attemptOutcome`, `enrollmentStatus`, tính lại `attemptNumber`) → từ Phase 4 kích hoạt `EvaluationRun` `AUTO_AFTER_IMPORT`.
+- `RECONCILED`: mọi file của lô đã ghi xong, dữ liệu dẫn xuất (`Course`, `Enrollment`) cập nhật trong cùng transaction → kích hoạt `EvaluationRun` `AUTO_AFTER_IMPORT`.
 - `REJECTED`: lỗi cả file — không đọc được, thiếu cột bắt buộc, không có dòng hợp lệ nào, học kỳ đã chốt. Ghi `errorMessage`.
 - `ROLLED_BACK`: lô đã nạp bị hoàn tác (xem "Hoàn tác lô").
 
 RÀNG BUỘC:
 - Chỉ hủy được (`DISCARDED`) khi `status = STAGED` hoặc `UPLOADING` (chưa ghi dữ liệu nghiệp vụ nào). Lô `STAGED` quá 7 ngày không xác nhận → tự `DISCARDED` (job hằng ngày).
 - **Kiểm tra lại khi xác nhận**: bước `LOADED` MUST kiểm tra lại mọi dòng với dữ liệu nền tại thời điểm nạp (sinh viên, lớp, học kỳ có thể đã đổi từ lúc xem trước); dòng mới thành lỗi được thêm vào `ImportErrorRow`, `successRows`/`errorRows` cập nhật lại.
-- **Màn xem trước**: hiện số dòng hợp lệ/lỗi, vài dòng mẫu; tỷ lệ lỗi > 10% → cảnh báo nổi bật (với `LMS_QUIZ`, thiếu dòng làm lệch tỷ lệ "phần lớn lớp đã làm" của `LMS-01`).
-- **Thẻ nhận diện** (chốt 2026-10-18): màn xem trước hiện 1 thẻ cho mỗi học phần trong file — tên, mã lớp học phần, mã học phần (ghi "tự suy" nếu suy từ mã lớp học phần), số tiết / danh sách bài + hạn nộp / ngày chốt (kèm ngày chốt lần nạp trước), số sinh viên chia theo lớp sinh hoạt và khoa, nhãn "Khớp học kỳ" / "Học phần mới, sẽ tạo", số dòng lỗi và cảnh báo của học phần đó. Lưu ở `summary.courses` (validate Zod). Nút xác nhận ghi rõ số dòng sẽ nạp. KHÔNG chọn khoa/lớp sinh hoạt khi nạp (1 lớp học phần có sinh viên nhiều lớp, nhiều khoa). Lịch sử nạp có cột Học phần (khi lô chỉ có 1 học phần) và lọc theo học phần.
+- **Màn xem trước**: hiện số dòng hợp lệ/lỗi, vài dòng mẫu; tỷ lệ lỗi > 10% → cảnh báo nổi bật.
+- **Thẻ nhận diện** (chốt 2026-10-18): màn xem trước hiện 1 thẻ cho mỗi học phần trong file — tên, mã lớp học phần, mã học phần (ghi "tự suy" nếu suy từ mã lớp học phần), số buổi / danh sách bài + hạn nộp / khoảng ngày dữ liệu, số sinh viên chia theo lớp sinh hoạt và khoa, nhãn "Khớp học kỳ" / "Học phần mới, sẽ tạo", số dòng lỗi và cảnh báo của học phần đó. Lưu ở `summary.courses` (validate Zod). Nút xác nhận ghi rõ số dòng sẽ nạp. KHÔNG chọn khoa/lớp sinh hoạt khi nạp (1 lớp học phần có sinh viên nhiều lớp, nhiều khoa). Lịch sử nạp có cột Học phần (khi lô chỉ có 1 học phần) và lọc theo học phần.
 - **Nạp đồng thời**: bước nạp giữ khóa theo `(dataType, termId)` (PostgreSQL advisory lock) — lô thứ hai cùng loại, cùng học kỳ chờ lô đầu xong.
 - **Giới hạn file**: ≤ 20MB mỗi file, ≤ 50 file mỗi lô, ≤ 50.000 dòng dữ liệu TỔNG cả lô (CSV và XLSX); XLSX: dung lượng sau giải nén ≤ 100MB (chống zip bomb), chỉ đọc giá trị ô (bỏ công thức, macro, sheet khác). Vượt → `REJECTED`. Giới hạn tần suất: 30 lô / giờ / Admin (đếm theo lô, không theo file).
 - **Nạp nhiều file 1 lần** (chốt 2026-10-20, Phase 8f — trường xuất 1 file / lớp học phần / lần): 1 lô nhận 1–50 file CÙNG loại, CÙNG học kỳ (được trộn `.csv` và `.xlsx`; mỗi file có dòng tiêu đề và thứ tự cột riêng). Cả lô chung 1 lần xem trước, 1 lần xác nhận, 1 lần chạy đánh giá sau nạp, hoàn tác cả lô. 1 file lỗi cả file (không đọc được, thiếu cột) → `REJECTED` cả lô, `errorMessage` ghi tên file. Kiểm tra trùng khóa chạy xuyên các file: dòng trùng dòng của file trước → `DUPLICATE` "Trùng với dòng N của file X". Chống nạp trùng theo TỪNG file: file đã nằm trong 1 lô còn hiệu lực khác (cùng loại, học kỳ) hoặc chọn 2 lần trong cùng lô → từ chối khi tải lên. Màn xem trước có bảng từng file (số dòng, hợp lệ, lỗi, học phần nhận diện) + thẻ học phần gộp cả lô. Lịch sử nạp lọc theo học phần (học phần chọn trên form hoặc nhận diện trong `summary.courses`) và theo khoa (khoa của lớp sinh hoạt trong thẻ học phần).
@@ -51,7 +50,7 @@ RÀNG BUỘC:
 **Hoàn tác lô** (người dùng chọn "có điều kiện") — Admin bấm "Hoàn tác" trên lô `LOADED`/`RECONCILED`, xác nhận lần 2 (AlertDialog), chỉ khi ĐỦ cả 2 điều kiện (người dùng bỏ điều kiện "chưa có `EvaluationRun`" vì mỗi lô nạp xong đều tự chạy đánh giá, điều kiện đó khiến lô học tập không bao giờ hoàn tác được):
 1. Lô chỉ THÊM dòng mới, không cập nhật dòng có sẵn (`summary.updated = 0`), và job nạp không phải chạy lại sau sự cố (`summary.retried` khác true).
 2. Không dòng nào của lô đã bị lô khác cập nhật sau đó (`importBatchId` của mọi dòng vẫn là lô này).
-Hoàn tác = trong 1 transaction: xóa các dòng nguồn lô đã tạo; xóa `Enrollment` có `firstSeenBatchId` = lô và không còn dữ liệu nguồn nào; với lô `STUDENT`: xóa `Student`/`User` lô đã tạo nếu chưa đăng nhập lần nào (`authUserId` NULL) và chưa có dữ liệu học tập; tính lại dữ liệu dẫn xuất (`attemptOutcome`, `attemptNumber`); `status = ROLLED_BACK`; ghi Audit Log `IMPORT_ROLLED_BACK`; với lô dữ liệu học tập: tạo `EvaluationRun` (`AUTO_AFTER_IMPORT`, `importBatchId` = lô) để đánh giá lại — `RuleTrigger` cũ giữ làm lịch sử; từ Phase 5, `Alert` không còn trigger mới nào ở lần chạy lại được hệ thống chuyển `INVALIDATED` (`changedBy` NULL, lý do "dữ liệu nguồn đã được hoàn tác"). Không đủ điều kiện → nút bị vô hiệu kèm lý do; cách sửa là nạp file đúng (ghi đè) và Cố vấn học tập đánh dấu cảnh báo sai là "không còn hiệu lực" (`INVALIDATED`).
+Hoàn tác = trong 1 transaction: xóa các dòng nguồn lô đã tạo; xóa `Enrollment` có `firstSeenBatchId` = lô và không còn dữ liệu nguồn nào; với lô `STUDENT`: xóa `Student`/`User` lô đã tạo nếu chưa đăng nhập lần nào (`authUserId` NULL) và chưa có dữ liệu học tập; `status = ROLLED_BACK`; ghi Audit Log `IMPORT_ROLLED_BACK`; với lô dữ liệu học tập: tạo `EvaluationRun` (`AUTO_AFTER_IMPORT`, `importBatchId` = lô) để đánh giá lại — `RuleTrigger` cũ giữ làm lịch sử; từ Phase 5, `Alert` không còn trigger mới nào ở lần chạy lại được hệ thống chuyển `INVALIDATED` (`changedBy` NULL, lý do "dữ liệu nguồn đã được hoàn tác"). Không đủ điều kiện → nút bị vô hiệu kèm lý do; cách sửa là nạp file đúng (ghi đè) và Cố vấn học tập đánh dấu cảnh báo sai là "không còn hiệu lực" (`INVALIDATED`).
 - Chống nạp trùng: partial unique index `(sourceChecksum, dataType, COALESCE(termId, ''))` `WHERE status NOT IN ('REJECTED', 'DISCARDED', 'ROLLED_BACK')` — file đã bị từ chối/hủy/hoàn tác được nạp lại.
 - BullMQ `jobId` = `ImportBatch.id` (mỗi lô 1 mã; trùng file đã chặn ở DB). Job xác nhận nạp dùng `${id}-load` (BullMQ không cho dấu `:` trong jobId). Queue nhập chạy 1 job/lần (`05`).
 - Partial unique index chống trùng loại trừ cả `ROLLED_BACK` (file đã hoàn tác được nạp lại).
@@ -93,7 +92,7 @@ Hoàn tác = trong 1 transaction: xóa các dòng nguồn lô đã tạo; xóa `
 
 ## Định dạng file và cột — header tiếng Việt không dấu
 
-**File mẫu** (`public/templates/`): mỗi loại có `.xlsx` (khuyên dùng — Excel giữ đúng tiếng Việt và ô ngày) và `.csv` UTF-8 CÓ BOM (Excel Windows mới nhận đúng tiếng Việt). `.xlsx` sinh từ `.csv` bằng `npm run templates:build` — sửa file `.csv` rồi chạy lại lệnh. File demo `docs/demo-data/*.csv` cũng có BOM. Tên (họ tên, tên học phần, tên bài) chứa `?` hoặc ký tự U+FFFD → `INVALID_FORMAT` kèm hướng dẫn: dấu hiệu Excel đã lưu CSV sai bảng mã ("CSV (Comma delimited)" thay vì "CSV UTF-8").
+**File mẫu** (`public/templates/`): mỗi loại có `.xlsx` (khuyên dùng — Excel giữ đúng tiếng Việt và ô ngày) và `.csv` UTF-8 CÓ BOM (Excel Windows mới nhận đúng tiếng Việt). `.xlsx` sinh từ `.csv` bằng `npm run templates:build` — sửa file `.csv` rồi chạy lại lệnh. Tên (họ tên, tên học phần, tên bài) chứa `?` hoặc ký tự U+FFFD → `INVALID_FORMAT` kèm hướng dẫn: dấu hiệu Excel đã lưu CSV sai bảng mã ("CSV (Comma delimited)" thay vì "CSV UTF-8").
 
 **Kiểm tra file trước khi đọc** (`06`): đuôi `.csv`/`.xlsx` + nội dung thật (CSV: văn bản, không có byte NUL; XLSX: chữ ký ZIP) + ≤ 20MB. KHÔNG dựa vào MIME trình duyệt gửi (Windows gửi CSV dạng `application/vnd.ms-excel`).
 
@@ -104,38 +103,30 @@ Hoàn tác = trong 1 transaction: xóa các dòng nguồn lô đã tạo; xóa `
 Học kỳ chọn trên form nhập (mặc định học kỳ hiện tại); cột `hoc_ky` là tùy chọn, nếu có MUST khớp. Ngày: `YYYY-MM-DD` hoặc `DD/MM/YYYY` với ngày và tháng đủ 2 chữ số (VD `05/10/2026`); ngày giờ: `YYYY-MM-DD HH:mm`, `DD/MM/YYYY HH:mm`, `HH:mm DD/MM/YYYY`. Dạng không đủ 2 chữ số mà ngày, tháng đều ≤ 12 và khác nhau (VD `10/2/2026` — Excel máy cài kiểu Mỹ tự đổi) hoặc tháng > 12 (VD `9/14/2026`) MUST báo `INVALID_FORMAT` với hướng dẫn dùng `YYYY-MM-DD` — KHÔNG đoán. Ô ngày trong XLSX đọc theo giá trị ngày của Excel. Số dòng báo lỗi = số dòng thật trong file (header = dòng 1). Parser MUST chấp nhận thêm dạng xuất phổ biến của LMS Việt Nam: `HH:mm DD/MM/YYYY`, điểm `8/10`, thời lượng `12 phút`, trạng thái tiếng Việt/Anh của Moodle (`Đã nộp`, `Nộp trễ`, `Chưa nộp`, `Chưa làm`, `Submitted for grading`, `No submission`, `Finished`, `Never submitted`) — chuẩn hóa về kiểu ở `10` trước khi validate. Cột thừa (VD: `lop`, `ngay_sinh`) được bỏ qua, không báo lỗi.
 
 - `STUDENT`: `mssv,ho_ten,email,ma_lop_sinh_hoat,trang_thai_hoc_vu`. Lớp sinh hoạt MUST tồn tại (sai → `CLASS_NOT_FOUND`). Email MUST đuôi `@student.ctuet.edu.vn` (sai → `INVALID_FORMAT`). `trang_thai_hoc_vu` ∈ `OfficialAcademicStatus` (chấp nhận nhãn tiếng Việt: Đang học/Bảo lưu/Đình chỉ/Tốt nghiệp/Buộc thôi học). Tạo/cập nhật `Student` + `User` (`role = STUDENT`, `accountStatus = ACTIVE`, `authUserId = NULL`); sinh viên không có trong file KHÔNG bị xóa. Đây là đường DUY NHẤT ghi `Student.officialAcademicStatus`.
-**Cột chung 4 loại học tập** (chốt 2026-10-18): `mssv`, `ma_lop_hoc_phan` (bắt buộc), tùy chọn `ma_hoc_phan` (trống → `ma_lop_hoc_phan` bỏ 2 ký tự cuối, VD `010100240802` → `0101002408` — giả định chưa xác nhận chính thức, màn xem trước ghi "tự suy"), `ho_dem` + `ten` (đối chiếu với `Student.fullName` sau khi bỏ dấu, chữ thường, gộp khoảng trắng — lệch → cảnh báo `NAME_MISMATCH` "có thể sai MSSV", không chặn), `hoc_ky` (khớp học kỳ đã chọn). Dòng hợp lệ đầu tiên của `(mssv, mã học phần)` trong học kỳ MUST upsert `Course` và tạo `Enrollment` nếu chưa có (`09`), cập nhật `Enrollment.sectionCode`, trong cùng transaction với việc nạp dòng.
-
-**4 loại học tập bản 2 — NGỪNG tự tải lên** (người dùng chốt 2026-12-20): `ATTENDANCE_SUMMARY`, `LMS_QUIZ`, `LMS_ASSIGNMENT`, `COURSE_RESULT` ẩn khỏi form nhập, menu file mẫu, trang Bắt đầu; Server Action tải lên từ chối; lô cũ không còn nút "Nhập lại file đã sửa" (`?parent=` lô loại này mở form nhập mới). Vẫn giữ: định nghĩa loại (đồng bộ Moodle bản 2 + `demo:load` + test ghi qua đó), lô cũ xem / hoàn tác / lọc được ở tab Lịch sử, file mẫu trong repo. Từ nay Admin chỉ tự nhập `STUDENT` và `COURSE_DATASET` (dự phòng khi đồng bộ Moodle lỗi; dữ liệu NCKH = lệnh ghép 4 file → `COURSE_DATASET`). **Xóa hẳn** 4 loại + luật bản 2 + bộ demo v4 sau Phase 18 (khi luật bản 3 và đồng bộ Moodle bản 3 đã chạy; bản cũ lấy lại qua tag `v1-do-an-3`). Danh sách ngừng ở `RETIRED_TYPES` (`data-import/types/registry.ts`).
-
-- `ATTENDANCE_SUMMARY`: chung + `ten_hoc_phan, ngay_chot, tong_so_tiet, vang_co_phep, vang_khong_phep` + tùy chọn `ty_le_vang` (đối chiếu). Đơn vị TIẾT. → `AttendanceSummary`.
-- `LMS_QUIZ`: chung + `ma_bai, ten_bai, trang_thai` + tùy chọn `ten_hoc_phan, han_nop, lan_lam, thoi_diem_bat_dau, thoi_diem_nop, thoi_gian_lam_phut, diem, diem_toi_da, so_cau_dung, tong_so_cau`. `trang_thai`: `SUBMITTED`/`IN_PROGRESS`/`ABANDONED`/`NOT_STARTED` (chấp nhận `Đã nộp`/`Đang làm`/`Bỏ dở`/`Chưa làm`, Moodle `Finished`/`In progress`/`Never submitted`). Khác `NOT_STARTED` thì `thoi_diem_bat_dau` bắt buộc. Học phần mới chưa có tên → tạm lấy tên = mã. → `LmsActivity` (QUIZ) + `LmsQuizAttempt`.
-- `LMS_ASSIGNMENT`: chung + `ma_bai, ten_bai, han_nop, trang_thai_nop` + tùy chọn `ten_hoc_phan, thoi_diem_nop`. `trang_thai_nop`: `ON_TIME`/`LATE`/`NOT_SUBMITTED` (chấp nhận `Đã nộp`/`Nộp trễ`/`Chưa nộp`, Moodle `Submitted for grading`/`No submission`). `thoi_diem_nop` bắt buộc khi đã nộp. → `LmsActivity` (ASSIGNMENT) + `LmsAssignmentSubmission`.
-- `COURSE_RESULT`: chung + `ten_hoc_phan, so_tin_chi, diem_chu` + tùy chọn `diem_thuong_xuyen, duoc_du_thi, diem_cuoi_ky, vang_thi, thang_diem_4, ngay_cong_bo`. `so_tin_chi` 1–30 (bắt buộc — file trường không có, Admin điền theo chương trình đào tạo). `duoc_du_thi`/`vang_thi`: `Có`/`Không` (chấp nhận `x`, `1`/`0`, `TRUE`/`FALSE`). Chỉ nạp khi học phần đã khóa điểm. → `CourseResult`, cập nhật `Course.credits`. Cảnh báo: `GRADE_POINT_MISMATCH` (`thang_diem_4` lệch quy đổi của `diem_chu`).
-
-Ánh xạ cột → field (`10`): `ngay_chot`→`snapshotDate`, `tong_so_tiet`→`totalPeriods`, `vang_co_phep`→`excusedAbsence`, `vang_khong_phep`→`unexcusedAbsence`, `ma_lop_hoc_phan`→`sectionCode`; `ma_bai`→`activityKey`, `ten_bai`→`activityName`, `han_nop`→`dueAt`, `lan_lam`→`attemptNumber`, `thoi_diem_bat_dau`→`startedAt`, `thoi_diem_nop`→`submittedAt`, `thoi_gian_lam_phut`→`durationMinutes`, `diem`→`score`, `diem_toi_da`→`maxScore`, `so_cau_dung`→`correctCount`, `tong_so_cau`→`totalQuestions`, `trang_thai`→`status`, `trang_thai_nop`→`LmsAssignmentSubmission.status`; `diem_thuong_xuyen`→`processScore`, `diem_cuoi_ky`→`examScore`, `diem_chu`→`letterGrade`, `duoc_du_thi`→`eligibleForExam`, `vang_thi`→`absentFromExam`, `ngay_cong_bo`→`publishedAt`, `so_tin_chi`→`Course.credits`.
+- `COURSE_DATASET`: 14 file theo tên chuẩn — bảng cột ở mục "Bộ dữ liệu lớp học phần". Mã học phần trống → mã lớp học phần bỏ 2 ký tự cuối (VD `010100240802` → `0101002408`, giả định chưa xác nhận chính thức, màn xem trước ghi "tự suy"). Dòng hợp lệ đầu tiên của `(mssv, mã học phần)` trong học kỳ MUST upsert `Course` và tạo `Enrollment` nếu chưa có (`09`), cập nhật `Enrollment.sectionCode`, trong cùng transaction với việc nạp dòng.
 
 ## Quan hệ tóm tắt
 
-`ImportBatch 1—n ImportErrorRow` · `ImportBatch 1—n` (AttendanceSummary, LmsActivity, LmsQuizAttempt, LmsAssignmentSubmission, CourseResult — xem `10`) · `ImportBatch 0..1—n ImportBatch` (qua `parentBatchId`) · `ImportBatch n—0..1 Term`.
+`ImportBatch 1—n ImportErrorRow` · `ImportBatch 1—n` (mọi bảng nguồn — xem `10`) · `ImportBatch 0..1—n ImportBatch` (qua `parentBatchId`) · `ImportBatch n—0..1 Term`.
 
 ## Chức năng module data-import — checklist bắt buộc
 
 1. Nhập danh sách sinh viên.
-2. Nhập điểm danh tổng hợp theo ngày chốt. (Ngừng tự tải lên 2026-12-20 — chỉ đồng bộ Moodle bản 2 ghi.)
-3. Nhập kết quả bài trắc nghiệm LMS. (Như mục 2.)
-4. Nhập trạng thái nộp bài thực hành LMS. (Như mục 2.)
-5. Nhập kết quả học phần đã khóa điểm. (Ngừng 2026-12-20 — bản 3 không dùng học lực.)
+2. Nhập dữ liệu lớp học phần (1 hoặc nhiều lớp, 2 bước, kiểm dòng, file dòng lỗi).
+3. Xác nhận ghép ký hiệu điểm danh theo từng khóa trước khi nạp điểm danh.
+4. Lệnh ghép 4 file → bộ dữ liệu + báo cáo kiểm tra chéo.
+5. Lệnh chạy lại theo tuần + làm lại từ đầu, chỉ trên học kỳ `isReplay`.
 6. Xem lịch sử các lần nhập (danh sách `ImportBatch`) và số dòng thành công/lỗi.
 7. Tải file dòng lỗi kèm lý do diễn giải tiếng Việt.
 8. Nhập lại các dòng đã sửa, liên kết batch gốc (`parentBatchId`).
 9. Chống nhập trùng file bằng `sourceChecksum`.
 10. Hủy batch `STAGED` chưa được dùng để tính RiskScore.
 11. Dữ liệu lỗi hoặc chưa đối soát MUST NOT vào Rule Engine (chỉ đọc dữ liệu từ batch `LOADED`/`RECONCILED`).
+12. Không nạp họ tên / IP; mọi tệp xuất cho nghiên cứu chỉ mã giả (Phase 19).
 
-## Đồng bộ Moodle (Phase 10b–10c, chốt 2026-11-07/08 — `docs/tich-hop-moodle.md` mục 9, 9b, 9c)
+## Đồng bộ Moodle (Phase 10b–10c, viết lại Phase 18 — `docs/tich-hop-moodle.md`)
 
-Bộ đồng bộ CHỈ ĐỌC Moodle (web service REST, token `MOODLE_WS_TOKEN`) → mapper thuần sinh file CSV ĐÚNG cột mẫu (1 file / khóa / loại) → đi qua ĐÚNG đường nạp nhiều file ở trên (kiểm tra dòng, tạo `Course`/`Enrollment`, thẻ học phần, lịch sử). Kết quả học phần KHÔNG đồng bộ (vẫn nạp file).
+Bộ đồng bộ CHỈ ĐỌC Moodle (token `MOODLE_WS_TOKEN`, 3 hàm đọc của plugin `local_ewars`: danh sách khóa · ảnh chụp cấu trúc + điểm danh + điểm · nhật ký theo trang) → hàm thuần `moodle/dataset.ts` đưa về đúng cấu trúc của sao lưu khóa → dùng CHUNG bộ ghép với lệnh ghép 4 file → 14 file CSV của khóa → đi ĐÚNG đường nhập `COURSE_DATASET`. Nhờ vậy đồng bộ thẳng và 4 file giảng viên cho cùng 1 bộ dữ liệu (test đối chiếu). Moodle lõi không có web service đọc nhật ký khóa nên cần plugin (Phase 18).
 
 ### MoodleCourseLink — `moodle_course_links`
 
@@ -149,7 +140,6 @@ Bộ đồng bộ CHỈ ĐỌC Moodle (web service REST, token `MOODLE_WS_TOKEN`
 | courseName | String(150) | NOT NULL | Mặc định từ tên khóa Moodle (bỏ phần "(nhóm …) — …") |
 | moodleShortname / moodleFullname | String(255) | NOT NULL | Hiển thị |
 | enabled | Boolean | NOT NULL | Mặc định `false` — Admin bật từng khóa |
-| totalPeriodsOverride | Int | NULL | Ghi đè tổng số tiết (NULL = tổng thời lượng các buổi ÷ `MOODLE_PERIOD_MINUTES`) |
 | lastSyncAt / lastError | DateTime / text | NULL | Lần đọc gần nhất; lỗi đọc khóa này (không chứa token) |
 | unknownStudents | Json | NOT NULL | Sinh viên Moodle chưa có trong EWARS ở lần gần nhất `[{ moodleUserId, idnumber, email }]` ≤ 500 |
 | updatedBy | String(20) | NOT NULL | Người sửa gần nhất (Audit Log `MOODLE_LINK_UPDATED`) |
@@ -161,30 +151,31 @@ Bộ đồng bộ CHỈ ĐỌC Moodle (web service REST, token `MOODLE_WS_TOKEN`
 
 ### MoodleSyncRun — `moodle_sync_runs`
 
-1 lần đồng bộ của 1 học kỳ, 1 chế độ: `trigger` (`MANUAL` / `EVENT` / `SCHEDULED` / `NIGHTLY` / `DUE_DATE`), `mode` (`MANUAL`/`AUTO` — chỉ đọc khóa cùng chế độ), `linkIds` (NULL = mọi khóa cùng chế độ), `requestedBy` (tự động = tài khoản hệ thống `SYSTEM_MOODLE`), `status` `QUEUED` → `RUNNING` → `STAGED` (đã tạo lô) / `NO_CHANGE` / `FAILED`, `batchIds` (`{ ATTENDANCE_SUMMARY?, LMS_QUIZ?, LMS_ASSIGNMENT? }`), `stats` (theo khóa: số dòng sinh, số SV chưa có, ghi chú, lỗi; số file không đổi theo loại), `errorMessage`, `createdAt`, `finishedAt`. Queue `moodle-sync`, `jobId` = id, chạy 1 job/lần.
+1 lần đồng bộ của 1 học kỳ, 1 chế độ: `trigger` (`MANUAL` / `EVENT` / `SCHEDULED` / `NIGHTLY` / `DUE_DATE`), `mode` (`MANUAL`/`AUTO` — chỉ đọc khóa cùng chế độ), `linkIds` (NULL = mọi khóa cùng chế độ), `requestedBy` (tự động = tài khoản hệ thống `SYSTEM_MOODLE`), `status` `QUEUED` → `RUNNING` → `STAGED` (đã tạo lô) / `NO_CHANGE` / `FAILED`, `batchIds` (1 lô / khóa có thay đổi, khóa = mã lớp học phần — 14 file / khóa nên nhiều khóa sẽ vượt trần 50 file / lô), `stats` (theo khóa: số dòng sinh, số SV chưa có, ghi chú, lỗi; số file không đổi theo loại), `errorMessage`, `createdAt`, `finishedAt`. Queue `moodle-sync`, `jobId` = id, chạy 1 job/lần.
 
 ### Quy tắc
 
 - Chỉ khóa `enabled` của học kỳ (chưa chốt). Chạy tay: chặn đồng bộ mới khi đang có lần Chạy tay `QUEUED`/`RUNNING` hoặc lần trước còn lô chưa xác nhận/hủy. "Đồng bộ ngay" tạo tối đa 2 lần: khóa Chạy tay + khóa Tự động.
 - Khớp sinh viên: `user.idnumber` = MSSV (không phân biệt hoa thường); trống/không khớp → email đã lưu của sinh viên. KHÔNG suy MSSV từ email. Chỉ người có vai `student` trong khóa.
 - **Ngoại lệ của `00` (từ chối + ghi `ImportErrorRow`)**: sinh viên Moodle chưa có trong EWARS bị BỎ QUA và đếm riêng (`MoodleCourseLink.unknownStudents`, `stats`) — 1 khóa Moodle có thể có sinh viên khoa khác chưa nhập; ghi dòng lỗi sẽ lặp lại mỗi lần đồng bộ và đẩy tỷ lệ lỗi > 10%.
-- File sinh ra: tên `moodle-<mã lớp học phần>-<diem-danh|trac-nghiem|thuc-hanh>.csv`, UTF-8 có BOM. File trùng checksum với file MỚI NHẤT cùng tên (lô còn hiệu lực cùng loại, học kỳ) → BỎ QUA; cả 3 loại không đổi → `NO_CHANGE`, không tạo lô. Phase 10c: KHÔNG so với mọi lô cũ (sửa điểm danh A → P rồi lại → A sinh file giống 1 lô cũ mà vẫn phải nạp) → lô `MOODLE` không bị chặn "file đã nạp", checksum lô gắn id lô (chỉ số UNIQUE không chặn).
-- Chạy tay: lô `STAGED` → "Xác nhận nạp cả 3" (`MOODLE_SYNC_CONFIRMED`, mỗi lô vẫn ghi `IMPORT_CONFIRMED`) hoặc "Hủy" (`MOODLE_SYNC_DISCARDED`). Đánh giá sau nạp như nạp file (DEMO_MODE: Admin bấm chạy).
+- File sinh ra: `<mã lớp học phần>_<tên chuẩn>.csv`, UTF-8 có BOM. Bộ file giống hệt lô MỚI NHẤT còn hiệu lực của khóa → bỏ qua; mọi khóa không đổi → `NO_CHANGE`, không tạo lô. `sao_luu_luc`, `nhat_ky_toi` làm tròn về đầu ngày giờ Việt Nam — nếu ghi giờ thật thì lần nào cũng khác và lịch 10 phút sẽ sinh lô rác. KHÔNG so với mọi lô cũ (sửa điểm danh A → P rồi lại → A sinh file giống 1 lô cũ mà vẫn phải nạp) → lô `MOODLE` không bị chặn "file đã nạp", checksum lô gắn id lô.
+- Chạy tay: lô `STAGED` → "Xác nhận nhập" (`MOODLE_SYNC_CONFIRMED`, mỗi lô vẫn ghi `IMPORT_CONFIRMED`) hoặc "Hủy" (`MOODLE_SYNC_DISCARDED`). Đánh giá sau nạp như nạp file (DEMO_MODE: Admin bấm chạy).
 - **Lô nguồn `MOODLE` không hoàn tác** — Moodle là nguồn gốc: sửa trên Moodle rồi đồng bộ lại.
 - Lỗi 1 khóa (mạng, quyền, Moodle) không chặn khóa khác; client thử lại lỗi tạm thời (mạng, quá giờ, HTTP 5xx, Moodle "Unable to acquire a lock") 2 lần; gọi Moodle TUẦN TỰ (gọi song song làm Moodle tranh khóa cache — gặp khi kiểm tay Phase 10b).
-- Quy đổi điểm danh: 1 ngày chốt cho MỖI NGÀY có buổi đã điểm danh (cộng dồn đến hết ngày); số tiết buổi = thời lượng ÷ `MOODLE_PERIOD_MINUTES` (mặc định 50, làm tròn, ≥ 1); ký hiệu `MOODLE_EXCUSED_ACRONYMS` (mặc định `E`) có phép, `MOODLE_UNEXCUSED_ACRONYMS` (mặc định `A`) không phép, còn lại có mặt; sinh viên không có trạng thái ở buổi đã điểm danh → không tính vắng; buổi theo nhóm tính cho cả lớp (giới hạn).
-- **Tự động (Phase 10c)**: Admin bật theo khóa sau khi đã xác nhận nạp ≥ 1 lần và không còn lô chờ. Nguồn kích hoạt: sự kiện plugin `local_ewars` (gom 30 giây / học kỳ, chỉ kéo khóa có sự kiện), lịch `MOODLE_SYNC_INTERVAL_MINUTES` (mặc định 10) chỉ DÒ dấu vân tay (phần rẻ + sổ điểm, không gọi lượt làm từng sinh viên) rồi kéo khóa đổi, mỗi đêm `MOODLE_NIGHTLY_SCHEDULE` kéo đủ + đánh giá, job hạn nộp `hạn + 5 phút` (cả hạn gia hạn riêng; hạn đã đổi → job bỏ qua) kéo khóa + đánh giá (không có gì mới vẫn đánh giá). Lô tự xác nhận (tài khoản `SYSTEM_MOODLE`) khi tỷ lệ lỗi ≤ 10% (`HIGH_ERROR_RATE`); > 10% → chờ Admin ("Cần Admin xem"). Nạp xong tự đánh giá kể cả `DEMO_MODE=true`. Chạy cả khi `DEMO_MODE=true`. Audit `MOODLE_SYNC_AUTO` khi lần tự động tạo lô. Bền vững: sự kiện chờ > 2 phút (job gom mất khi Redis khởi động lại) → lịch dò coi là có thay đổi; lần đồng bộ treo `QUEUED`/`RUNNING` > 15 phút (worker dừng giữa chừng) → lịch dò đánh dấu `FAILED` (dấu vân tay chưa đổi nên lần dò tự kéo lại).
+- Ký hiệu điểm danh: Admin xác nhận ghép ở lần đầu (`AttendanceStatusMap`). Chế độ Tự động gặp ký hiệu chưa ghép (giảng viên thêm trạng thái mới) → KHÔNG tự đoán, lô chờ Admin ("Cần Admin xem").
+- Khóa nối nhầm học kỳ: buổi và hạn nộp ngoài học kỳ bị loại `TERM_MISMATCH` — vượt 10% dòng nên chế độ Tự động không bao giờ tự nạp.
+- **Tự động (Phase 10c)**: Admin bật theo khóa sau khi đã xác nhận nạp ≥ 1 lần và không còn lô chờ. Nguồn kích hoạt: sự kiện plugin `local_ewars` (gom 30 giây / học kỳ, chỉ kéo khóa có sự kiện), lịch `MOODLE_SYNC_INTERVAL_MINUTES` (mặc định 10) chỉ DÒ dấu vân tay (1 lần gọi ảnh chụp / khóa) rồi kéo khóa đổi, mỗi đêm `MOODLE_NIGHTLY_SCHEDULE` kéo đủ + đánh giá, job hạn nộp `hạn + 5 phút` (cả hạn gia hạn riêng; hạn đã đổi → job bỏ qua) kéo khóa + đánh giá (không có gì mới vẫn đánh giá). Lô tự xác nhận (tài khoản `SYSTEM_MOODLE`) khi tỷ lệ lỗi ≤ 10% (`HIGH_ERROR_RATE`); > 10% → chờ Admin ("Cần Admin xem"). Nạp xong tự đánh giá kể cả `DEMO_MODE=true`. Chạy cả khi `DEMO_MODE=true`. Audit `MOODLE_SYNC_AUTO` khi lần tự động tạo lô. Bền vững: sự kiện chờ > 2 phút (job gom mất khi Redis khởi động lại) → lịch dò coi là có thay đổi; lần đồng bộ treo `QUEUED`/`RUNNING` > 15 phút (worker dừng giữa chừng) → lịch dò đánh dấu `FAILED` (dấu vân tay chưa đổi nên lần dò tự kéo lại).
 - **Chặn xác nhận dữ liệu cũ**: lần đồng bộ chờ xác nhận mà đã có lần mới hơn, chung khóa, có lô đã xác nhận/nạp → `SYNC_STALE`.
 - **Dữ liệu xóa trên Moodle** (người dùng chốt 2026-11-08): sinh viên rời khóa / bài bị xóa KHÔNG tự xóa ở EWARS — liệt kê ở trang Kết nối (`leftStudents`, `removedActivities`) để Admin đánh dấu Rút học phần.
-- File thực hành có cột tùy chọn **`han_rieng`** (hạn nộp riêng / gia hạn — Moodle *Grant extension*), nhận như `han_nop` (chỉ ngày → 23:59). Nạp file tay cũng dùng được.
+- Plugin bỏ sự kiện cũ hơn 30 phút (`06`).
 
-## Thiết kế bản 3 — nạp bộ dữ liệu chuẩn ĐÃ cài (Phase 14), lệnh ghép ĐÃ cài (Phase 15, 2026-12-20), chạy lại ĐANG cài (Phase 16)
+## Dữ liệu lớp học phần, lệnh ghép, lệnh chạy lại (Phase 14–16)
 
-Theo `08` bản 3 (duyệt 2026-12-19) và `10` mục "Thiết kế bản 3". Không có quyền quản trị Moodle trường → nguồn thật là 4 file / giảng viên (chốt 2026-12-19).
+Không có quyền quản trị Moodle trường → nguồn thật là 4 file / giảng viên (chốt 2026-12-19).
 
-### Bộ dữ liệu chuẩn (Phase 14 — ĐÃ cài)
+### Bộ dữ liệu lớp học phần (Phase 14; trong code và thư mục mẫu gọi là "bộ dữ liệu chuẩn")
 
-Định dạng chung cho MỌI nguồn bản 3: lệnh ghép 4 file (Phase 15), bộ demo v5 và mapper đồng bộ Moodle bản 3 (Phase 18). 14 file CSV UTF-8 có BOM / lớp học phần; thời gian ISO 8601 BẮT BUỘC có múi giờ (`2027-02-15T07:30:00+07:00`) — không đoán múi giờ; ngày `YYYY-MM-DD`; cờ `1`/`0`. KHÔNG có họ tên, tên đăng nhập, email, IP — chỉ MSSV. Báo cáo kiểm tra chéo của lệnh ghép là file riêng, không nạp. Mẫu: `public/templates/bo-du-lieu-chuan/*.csv` + gói `bo-du-lieu-chuan.zip` (`npm run templates:build`; không có `.xlsx` — file do lệnh ghép sinh, không gõ tay).
+Định dạng chung cho MỌI nguồn: lệnh ghép 4 file (Phase 15) và đồng bộ Moodle (Phase 18). 14 file CSV UTF-8 có BOM / lớp học phần; thời gian ISO 8601 BẮT BUỘC có múi giờ (`2027-02-15T07:30:00+07:00`) — không đoán múi giờ; ngày `YYYY-MM-DD`; cờ `1`/`0`. KHÔNG có họ tên, tên đăng nhập, email, IP — chỉ MSSV. Báo cáo kiểm tra chéo của lệnh ghép là file riêng, không nạp. Mẫu: `public/templates/bo-du-lieu-chuan/*.csv` + gói `bo-du-lieu-chuan.zip` (`npm run templates:build`; không có `.xlsx` — file do lệnh ghép sinh, không gõ tay).
 
 **Tên file + cột chung (agent chốt khi cài, 2026-12-20):** tên file = tên chuẩn (bảng dưới), được thêm tiền tố mã lớp học phần (`010100240802_buoi-hoc.csv`) — BẮT BUỘC khi 1 lô có nhiều lớp học phần (tên file trong 1 lô không được trùng). Nhận diện theo tên chuẩn dài nhất có trong tên file (`nop-bai` thắng `bai`); tên không nhận ra → từ chối ngay lúc tải lên. MỌI file có cột `ma_lop_hoc_phan` (1 file có thể chứa nhiều lớp học phần). `bo-du-lieu.json` của thiết kế cũ đổi thành `lop-hoc-phan.csv` (khung nhập chỉ đọc bảng CSV/xlsx). Thêm `ghi-danh.csv` (câu #8).
 
@@ -211,7 +202,7 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 
 **Loại nhập** (người dùng chốt 2026-12-20): 1 loại `COURSE_DATASET` — 1 lô = các file của bộ dữ liệu chuẩn của 1 hoặc nhiều lớp học phần, đọc theo thứ tự bảng trên, chung 1 ngữ cảnh kiểm tra; vẫn 2 bước (xem trước → xác nhận), kiểm dòng, file dòng lỗi, lịch sử nạp, khóa theo `(dataType, termId)`, ≤ 50 file / lô. Màn xem trước có bảng số dòng hợp lệ theo file × lớp học phần + mục "Ký hiệu điểm danh". `ImportErrorReason` thêm `UNMAPPED_STATUS`, `NOT_IN_AUDIENCE`. Học kỳ `isReplay` chỉ nhận lô do lệnh chạy lại tạo (`09`, Phase 16).
 
-### Lệnh ghép 4 file (Phase 15 — ĐÃ cài 2026-12-20)
+### Lệnh ghép 4 file (Phase 15)
 
 **Cách chạy:** `npm run ghep -- <thư mục 4 file> [--ra <thư mục>] [--ma-lop-hoc-phan <mã>] [--hoc-ky <mã>] [--cot-mssv "<nhãn>"] [--khong-doan-nhom] [--sao-luu f] [--diem-danh f] [--so-diem f] [--nhat-ky f]`. Viết TypeScript (người dùng chốt đầu Phase 15): `scripts/merge-teacher-files.ts` (vỏ terminal) + `src/modules/data-import/teacher-files/` (hàm thuần: `archive` đọc `.mbz` tar.gz / zip, `backup` XML, `sheet` xlsx / ods / csv, `logs`, `attendance`, `gradebook`, `roster`, `structure`, `student-rows`, `merge`, `report`). Nhận diện 4 file trong thư mục theo NỘI DUNG (tên file tùy giảng viên). Ra: `<mã lớp học phần>_<tên chuẩn>.csv` × 14 + `bao-cao-kiem-tra.md`; có mục LỖI → chỉ ghi báo cáo, mã thoát 1. Mặc định ghi vào `<thư mục vào>/bo-du-lieu-chuan/`.
 
@@ -265,18 +256,6 @@ Lệnh terminal trên học kỳ `isReplay` (`09`): `tuần k` · `tuần kế t
 - Bảng cắt, thêm 1 điều (agent chốt): `nhom` bỏ dòng của em có `ghi_danh_luc > asOf` (em chưa vào khóa thì chưa có `Enrollment`); `lop-hoc-phan`: `sao_luu_luc`, `xuat_*_luc`, `nhat_ky_toi` cắt về `≤ asOf`, nhật ký chưa bắt đầu (`nhat_ky_tu > asOf`) → để trống cả 2.
 
 Kiểm thử bắt buộc (Phase 16 DoD): sau lệnh tuần k, DB của học kỳ chạy lại KHÔNG có dòng phát sinh sau `asOf` tuần k; chạy lại cùng tuần không tạo cảnh báo / thông báo trùng.
-
-### Đồng bộ Moodle bản 3 (chuyển sang Phase 18 — người dùng chốt 2026-12-20; chỉ cho demo)
-
-Mapper web service ghi theo buổi + nhóm + giới hạn truy cập + điểm, sinh bộ dữ liệu chuẩn rồi đi đường nạp ở trên (1 đường duy nhất cho mọi nguồn). Bỏ quy đổi phút → tiết (`MOODLE_PERIOD_MINUTES`, `totalPeriodsOverride`) ở đường mới — giữ cho nguồn cũ. Chế độ Tự động / plugin `local_ewars` giữ nguyên, NCKH không dùng (HK2 chỉ thu dữ liệu). Truy cập theo ngày cần thêm hàm đọc nhật ký (chỉ cài trên Moodle demo của nhóm).
-
-### Checklist data-import bản 3 (thêm vào checklist trên)
-
-12. Nạp bộ dữ liệu chuẩn của 1 hoặc nhiều lớp học phần (2 bước, kiểm dòng, file dòng lỗi).
-13. Xác nhận ghép ký hiệu điểm danh theo từng khóa trước khi nạp điểm danh.
-14. Lệnh ghép 4 file → bộ dữ liệu chuẩn + báo cáo kiểm tra chéo.
-15. Lệnh chạy lại theo tuần + làm lại từ đầu, chỉ trên học kỳ `isReplay`.
-16. Không nạp họ tên / IP; mọi tệp xuất cho nghiên cứu chỉ mã giả (Phase 19).
 
 ### Câu hỏi mở
 

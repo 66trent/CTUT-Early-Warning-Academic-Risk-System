@@ -8,7 +8,6 @@ import { AppError } from '@/lib/errors';
 import { RISK_SCORE_RULE_CODE } from '../evaluator/config';
 import { type StudentEvaluation } from '../evaluator/engine';
 import { maxSeverity } from '../evaluator/helpers';
-import { ruleSetForTerm } from '../evaluator/rule-sets';
 import { listTermStudents } from './evaluation-loader';
 import { EVALUATION_CHUNK_SIZE } from './evaluation-run.service';
 import { prepareTermEvaluator, replayAsOf } from './term-evaluator';
@@ -139,15 +138,6 @@ export async function dryRunRuleVersion(
   }
   const term = await em.findOneBy(Term, { termId });
   if (!term) throw new AppError('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.');
-  // Học kỳ chạy lại chạy bộ luật 3, học kỳ thường chạy bộ luật 2 — chạy thử phải đúng bộ.
-  if (ruleSetForTerm(term) !== version.ruleSet) {
-    throw new AppError(
-      'RULE_SET_MISMATCH',
-      version.ruleSet === 'V3'
-        ? 'Bản nháp thuộc bộ luật 3, chỉ chạy thử được trên học kỳ chạy lại.'
-        : 'Bản nháp thuộc bộ luật 2, không chạy thử được trên học kỳ chạy lại.',
-    );
-  }
   const at = dryRunAsOf(term, asOf);
 
   const options = { term, asOf: at, courseId: null };

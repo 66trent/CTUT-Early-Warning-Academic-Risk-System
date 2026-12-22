@@ -14,7 +14,7 @@ import { ImportBatch } from './import-batch.entity';
 import { LmsActivity } from './lms-activity.entity';
 
 /**
- * Điểm 1 bài của 1 sinh viên (bản 3 — docs/rules/10). Ô trống / "-" trong sổ điểm = chưa có
+ * Điểm 1 bài của 1 sinh viên (docs/rules/10). Ô trống / "-" trong sổ điểm = chưa có
  * điểm → KHÔNG có dòng. Chỉ dùng khi biết lúc có điểm `gradedAt ≤ asOf` (docs/rules/08).
  */
 @Entity('lms_grades')

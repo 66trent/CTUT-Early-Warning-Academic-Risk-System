@@ -14,7 +14,7 @@ import { LmsActivity } from './lms-activity.entity';
 import { SectionGroup } from './section-group.entity';
 
 /**
- * Hạn riêng theo nhóm / gia hạn cá nhân của 1 bài (bản 3 — docs/rules/10). Thứ tự áp dụng:
+ * Hạn riêng theo nhóm / gia hạn cá nhân của 1 bài (docs/rules/10). Thứ tự áp dụng:
  * cá nhân > nhóm của em > hạn chung. Chỉ dùng khi `setAt ≤ asOf` (NULL = coi như đặt trước hạn chung).
  */
 @Entity('lms_due_overrides')

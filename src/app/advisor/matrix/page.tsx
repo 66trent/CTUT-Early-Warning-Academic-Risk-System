@@ -14,7 +14,7 @@ import { type RawSearchParams, withParams } from '@/lib/list-params';
 import { cn } from '@/lib/utils';
 import { getAdvisorClasses } from '@/modules/alerts/services/advisor-dashboard.service';
 import { listTermOptions, pickTerm } from '@/modules/alerts/services/alert-terms';
-import { getClassMatrix, TERM_COLUMN } from '@/modules/alerts/services/class-matrix.service';
+import { getClassMatrix } from '@/modules/alerts/services/class-matrix.service';
 
 export const metadata: Metadata = { title: 'Ma trận lớp' };
 
@@ -99,12 +99,12 @@ export default async function MatrixPage({
   const classId = classes.find((c) => c.classId === requested)?.classId ?? classes[0]?.classId;
   const matrix = classId ? await getClassMatrix(user.userId, classId, term.termId) : null;
   if (!matrix) notFound();
-  // "Cả học kỳ" lên đầu: cột quan trọng nhất luôn trong màn hình, kể cả trên điện thoại. Học kỳ
-  // chạy lại (bộ luật 3) không có luật cả học kỳ — mọi dấu hiệu theo học phần — nên bỏ cột này.
-  const columns = [
-    ...(term.isReplay ? [] : [{ key: TERM_COLUMN, title: 'Cả học kỳ', sub: 'Học lực, kết hợp' }]),
-    ...matrix.courses.map((c) => ({ key: c.courseId, title: c.courseName, sub: c.courseId })),
-  ];
+  // Mọi luật xét theo học phần (docs/rules/08) nên mỗi cột là 1 học phần.
+  const columns = matrix.courses.map((c) => ({
+    key: c.courseId,
+    title: c.courseName,
+    sub: c.courseId,
+  }));
   const withSignals = matrix.rows.filter((r) => r.worst).length;
 
   return (
@@ -192,7 +192,7 @@ export default async function MatrixPage({
                         <td key={c.key} className="p-1">
                           <Cell
                             severity={r.cells[c.key]}
-                            enrolled={c.key === TERM_COLUMN || r.enrolled.includes(c.key)}
+                            enrolled={r.enrolled.includes(c.key)}
                             href={r.alertId ? `/advisor/alerts?alert=${r.alertId}` : null}
                             label={`${r.fullName}, ${c.title}`}
                           />

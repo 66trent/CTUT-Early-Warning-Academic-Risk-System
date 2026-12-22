@@ -1,7 +1,7 @@
 # CTUT-EWARS — Hệ thống cảnh báo sớm rủi ro học tập dựa trên luật nghiệp vụ
 
 Đồ án tốt nghiệp. Next.js 16 fullstack · PostgreSQL · TypeORM · Better Auth · BullMQ + Redis · MinIO · Tailwind 4 + shadcn/ui · Docker.
-3 role: `STUDENT`, `ADVISOR` (cố vấn học tập), `ADMIN`. Dữ liệu vào bằng file CSV hoặc Excel (.xlsx): danh sách sinh viên + 4 nguồn (điểm danh theo tiết, bài trắc nghiệm LMS, bài thực hành LMS, kết quả học phần đã khóa điểm). 12 luật cảnh báo (Phase 8a).
+3 role: `STUDENT`, `ADVISOR` (cố vấn học tập), `ADMIN`. Dữ liệu vào: danh sách sinh viên (CSV / .xlsx) + dữ liệu lớp học phần từ Moodle (điểm danh từng buổi, bài, truy cập) qua 4 file giảng viên hoặc đồng bộ. 14 luật cảnh báo (1 bộ duy nhất từ Phase 18).
 
 ## Luôn đọc trước khi code
 
@@ -18,7 +18,7 @@
 - Nhập CSV → `12`, `10`, và mẫu trong `public/templates/`
 - Giao diện → `03-ui-design.md`, `07-ux-design.md`
 - Dữ liệu cá nhân, ẩn danh hóa → `04-legal-compliance.md`; hiệu năng → `05-performance.md`
-- Kiểm thử nghiệm thu, demo → `docs/demo-data/KET_QUA_MONG_DOI.md`
+- Kiểm thử nghiệm thu, dữ liệu mô phỏng → `docs/du-lieu/HK2_2025/{README,KET_QUA_MONG_DOI}.md` (nói với người khác luôn ghi rõ là mô phỏng)
 - Vì sao một quy tắc tồn tại, code cũ nên tham khảo → `docs/bai-hoc-du-an-cu.md`
 
 ## Cách làm việc

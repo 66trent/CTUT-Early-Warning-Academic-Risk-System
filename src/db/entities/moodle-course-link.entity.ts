@@ -19,7 +19,7 @@ export interface MoodleUnknownStudent {
   email: string | null;
 }
 
-/** 1 bài trắc nghiệm / thực hành trên Moodle (`id` = quiz.id / assign.id = `ma_bai`). */
+/** 1 bài trắc nghiệm / thực hành trên Moodle (`id` = quiz.id / assign.id). */
 export interface MoodleSeenActivity {
   kind: 'QUIZ' | 'ASSIGNMENT';
   id: number;
@@ -77,10 +77,6 @@ export class MoodleCourseLink {
 
   @Column({ type: 'boolean', default: false })
   enabled!: boolean;
-
-  /** Ghi đè tổng số tiết (NULL = tổng thời lượng các buổi đã tạo ÷ số phút 1 tiết). */
-  @Column({ type: 'int', nullable: true })
-  totalPeriodsOverride!: number | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   lastSyncAt!: Date | null;

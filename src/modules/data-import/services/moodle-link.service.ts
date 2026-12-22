@@ -13,7 +13,7 @@ import { AppError } from '@/lib/errors';
 import { createMoodleClient, type MoodleClient, MoodleError } from '../moodle/client';
 import { listMoodleCourses } from '../moodle/fetch-course';
 import { type MoodleCourse, siteInfoSchema } from '../moodle/schemas';
-import { deriveCourseCode } from '../types/academic-row';
+import { deriveCourseCode } from '../types/section-row';
 
 export const SECTION_CODE_PATTERN = /^\d{12}$/;
 
@@ -35,7 +35,7 @@ export function describeMoodleError(error: unknown): string {
   if (error instanceof MoodleError) {
     if (error.code === 'invalidtoken') return 'Token web service không hợp lệ hoặc đã bị thu hồi.';
     if (error.code === 'accessexception')
-      return 'Tài khoản dịch vụ thiếu quyền hoặc hàm chưa được cấp.';
+      return 'Tài khoản dịch vụ thiếu quyền hoặc hàm chưa được cấp (plugin local_ewars bản cũ? — chạy lại npm run moodle:setup).';
     return error.message;
   }
   return error instanceof Error ? error.message : 'Lỗi không xác định khi gọi Moodle.';
@@ -97,7 +97,6 @@ export interface MoodleCourseRowDto {
     sectionCode: string;
     courseId: string;
     courseName: string;
-    totalPeriodsOverride: number | null;
     lastSyncAt: string | null;
     lastError: string | null;
     unknownStudents: { idnumber: string | null; email: string | null }[];
@@ -117,7 +116,6 @@ function toLinkDto(link: MoodleCourseLink): NonNullable<MoodleCourseRowDto['link
     sectionCode: link.sectionCode,
     courseId: link.courseId,
     courseName: link.courseName,
-    totalPeriodsOverride: link.totalPeriodsOverride,
     lastSyncAt: link.lastSyncAt?.toISOString() ?? null,
     lastError: link.lastError,
     unknownStudents: link.unknownStudents.map((u) => ({ idnumber: u.idnumber, email: u.email })),
@@ -251,7 +249,6 @@ export interface SetMoodleLinkInput {
   enabled: boolean;
   courseId?: string;
   courseName?: string;
-  totalPeriodsOverride?: number | null;
 }
 
 async function findMoodleCourse(
@@ -311,7 +308,6 @@ export async function setMoodleLink(
       moodleShortname: course.shortname.slice(0, 255),
       moodleFullname: course.fullname.slice(0, 255),
       enabled: false,
-      totalPeriodsOverride: null,
       unknownStudents: [],
       updatedBy: actorId,
     });
@@ -320,13 +316,10 @@ export async function setMoodleLink(
     enabled: link.enabled,
     courseId: link.courseId,
     courseName: link.courseName,
-    totalPeriodsOverride: link.totalPeriodsOverride,
   };
   link.enabled = input.enabled;
   if (input.courseId !== undefined) link.courseId = input.courseId;
   if (input.courseName !== undefined) link.courseName = input.courseName;
-  if (input.totalPeriodsOverride !== undefined)
-    link.totalPeriodsOverride = input.totalPeriodsOverride;
   link.updatedBy = actorId;
   await dataSource.transaction(async (em) => {
     const saved = await em.save(link);
@@ -344,7 +337,6 @@ export async function setMoodleLink(
             enabled: saved.enabled,
             courseId: saved.courseId,
             courseName: saved.courseName,
-            totalPeriodsOverride: saved.totalPeriodsOverride,
           },
         },
       },

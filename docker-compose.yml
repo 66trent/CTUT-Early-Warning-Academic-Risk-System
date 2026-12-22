@@ -145,7 +145,7 @@ services:
       MOODLE_DB_USER: moodle
       MOODLE_DB_PASSWORD: ${MOODLE_DB_PASSWORD:-}
       MOODLE_ADMIN_PASSWORD: ${MOODLE_ADMIN_PASSWORD:-}
-      # Mật khẩu chung tài khoản giảng viên / sinh viên demo (script ewars_seed_demo.php).
+      # Mật khẩu chung tài khoản giảng viên / sinh viên mô phỏng (script ewars_hoc_ky.php).
       MOODLE_DEMO_PASSWORD: ${MOODLE_DEMO_PASSWORD:-}
       MOODLE_WWWROOT: http://localhost:8080
     ports:
@@ -155,7 +155,6 @@ services:
       - ./integrations/moodle/cli:/var/www/html/ewars-cli:ro
       # Plugin local_ewars (Phase 10c) — container khởi động chạy upgrade → tự cài / nâng cấp plugin.
       - ./integrations/moodle/local_ewars:/var/www/html/public/local/ewars:ro
-      - ./docs/demo-data/moodle:/var/www/html/ewars-demo:ro
     depends_on:
       moodle-db:
         condition: service_healthy

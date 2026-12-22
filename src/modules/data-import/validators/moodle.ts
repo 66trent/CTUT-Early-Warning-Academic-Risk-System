@@ -13,7 +13,6 @@ export const moodleLinkSchema = z.object({
     .regex(/^[0-9A-Za-z]{3,20}$/, 'Mã học phần 3–20 ký tự chữ/số.')
     .optional(),
   courseName: z.string().trim().min(1, 'Nhập tên học phần.').max(150).optional(),
-  totalPeriodsOverride: z.number().int().min(1).max(500).nullable().optional(),
 });
 
 export const moodleSyncRequestSchema = z.object({ termId });

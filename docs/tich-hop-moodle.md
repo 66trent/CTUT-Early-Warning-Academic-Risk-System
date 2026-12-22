@@ -1,7 +1,7 @@
 # Tích hợp Moodle — nghiên cứu khả thi và đề xuất (2026-11-07)
 
 > Yêu cầu của giảng viên: lấy dữ liệu **điểm danh, bài trắc nghiệm, bài thực hành** từ Moodle (mã nguồn mở, trường đang dùng) và kết nối gần thời gian thực với CTUT-EWARS.
-> Trạng thái: **ĐÃ CHỐT (mục 9, 9b, 9c); 10a–10c ĐÃ LÀM** (Chạy tay + Tự động), 10d (trình diễn + báo cáo) chưa — kế hoạch ở `docs/implement.md`. Đây là **mở rộng phạm vi** (trước đây `implement.md` ghi "Ngoài phạm vi: API đồng bộ SIS/LMS").
+> Trạng thái: 10a–10c đã làm (2026-11), **viết lại phần đọc dữ liệu ở Phase 18 (2026-12-22) — mục 0b là cách đang chạy**. Mục 0, 2, 3 và các chỗ nhắc "12 luật / quy đổi tiết / 3 lô / 11 hàm" bên dưới là thiết kế Phase 10, giữ để tra lý do.
 > Căn cứ: đọc trực tiếp mã nguồn `moodle/moodle` (nhánh `main` = 6.0dev, bản ổn định mới nhất `MOODLE_503_STABLE` = Moodle 5.3 LTS, phát hành 05/10/2026) và plugin điểm danh `danmarsden/moodle-mod_attendance` (nhánh `MOODLE_503_STABLE`, bản 2026090300, "Requires 5.3").
 
 ## 0. Trả lời ngắn
@@ -14,6 +14,25 @@
 - Kết quả học phần (bảng điểm đã khóa) **vẫn nạp file** từ hệ thống đào tạo — sổ điểm Moodle không phải điểm chính thức.
 
 Lưu ý: `moodle.org` là trang cộng đồng, **không có dữ liệu của trường** để lấy. "Dùng moodle.org" = dùng **mã nguồn Moodle** để tự dựng 1 Moodle 5.3 (Docker) giống của trường, tạo khóa học/sinh viên/bài demo, rồi cho EWARS kết nối vào.
+
+## 0b. Cách đang chạy từ Phase 18
+
+- **Vì sao đổi:** bộ luật mới cần điểm danh từng buổi, nhóm, hạn riêng, lần nộp đầu và truy cập theo ngày. Moodle lõi **không có web service đọc nhật ký khóa**, 11 hàm cũ không trả đủ.
+- **3 hàm đọc trong plugin `local_ewars`** (loại `read`; token chỉ gọi được 3 hàm này + `core_webservice_get_site_info`):
+
+| Hàm | Trả về |
+|---|---|
+| `local_ewars_get_courses` | danh sách khóa (mã, tên, ngày) |
+| `local_ewars_get_course_snapshot` | cấu trúc khóa, nhóm, giới hạn truy cập, hạn riêng, sổ điểm, buổi học + điểm danh, danh sách sinh viên (MSSV, email — không họ tên, không IP) |
+| `local_ewars_get_course_logs` | nhật ký theo trang 5.000 dòng (`afterid`), không có IP |
+
+- **1 bộ ghép chung:** `data-import/moodle/dataset.ts` đưa ảnh chụp về đúng cấu trúc của file sao lưu khóa rồi gọi bộ ghép của lệnh `npm run ghep`. Đồng bộ thẳng và 4 file giảng viên ra cùng dữ liệu; `moodle-sync-acceptance.test.ts` so từng dòng.
+- **1 lô / khóa** (14 file; gộp nhiều khóa sẽ vượt trần 50 file / lô).
+- **Lịch 10 phút** gọi 1 hàm / khóa để tính dấu vân tay, chỉ đọc nhật ký khi khóa đổi.
+- **Quyền tài khoản dịch vụ** hẹp hơn: không còn cần quyền ghi điểm danh, chấm bài, sửa khóa như bản cũ.
+- **Ký hiệu điểm danh lạ** ở chế độ Tự động → lô chờ Admin, không đoán.
+- **Lỗi đã sửa:** sự kiện gửi hỏng lúc EWARS tắt dồn trong hàng đợi Moodle, sự kiện mới phải chờ khoảng 20 phút. Nay plugin bỏ sự kiện quá 30 phút; lịch dò và lịch đêm bù phần bị bỏ.
+- **Khi xin trường:** phải xin cài plugin, không chỉ xin token. Không được thì vẫn dùng đường 4 file.
 
 ## 1. Moodle cho lấy dữ liệu bằng những cách nào
 
@@ -104,11 +123,12 @@ Chọn chế độ ở trang **Kết nối Moodle**, theo từng khóa học li�
 | Giảng viên tạo / sửa / xóa bài trắc nghiệm hoặc thực hành (kể cả đổi hạn nộp) | `\core\event\course_module_created/updated/deleted` | Kéo danh sách bài + hạn nộp → **hẹn giờ** đánh giá lại đúng lúc hết hạn (4c) |
 | Sinh viên nộp / bỏ dở bài trắc nghiệm, giảng viên chấm lại | `\mod_quiz\event\attempt_submitted`, `attempt_abandoned`, `attempt_regraded`, `attempt_deleted`, `user_override_*` | Kéo lượt làm của sinh viên đó → đánh giá |
 | Sinh viên nộp / gỡ bài thực hành, giảng viên gia hạn | `\mod_assign\event\assessable_submitted`, `submission_status_updated`, `submission_removed`, `extension_granted`, `user_override_*` | Kéo trạng thái nộp → đánh giá |
-| Thêm / rút sinh viên khỏi khóa | `\core\event\user_enrolment_created/deleted` | Kéo danh sách sinh viên của khóa |
+| Thêm / rút sinh viên khỏi khóa | `\core\event\user_enrolment_created/updated/deleted` | Kéo danh sách sinh viên của khóa |
+| Đổi hạn riêng theo nhóm, đổi thành viên nhóm (Phase 18) | `\mod_quiz\event\group_override_*`, `\mod_assign\event\group_override_*`, `\core\event\group_member_added/removed` | Kéo lại khóa: đổi nhóm là đổi buổi và bài áp dụng cho em |
 
 ### 4c. Cảnh báo "không nộp bài" đến từ thời gian trôi, không từ sự kiện
 
-`LMS-01` (bỏ bài trắc nghiệm) và `LMS-03` (không nộp bài thực hành) đúng khi **hạn nộp đã qua** mà sinh viên chưa nộp — lúc đó Moodle **không phát sự kiện nào**. Vì vậy mỗi khi biết hạn nộp của 1 bài, EWARS đặt 1 job hẹn giờ (BullMQ delayed job, `jobId` = bài + hạn nộp; đổi hạn → hủy job cũ, đặt job mới) chạy **hạn nộp + 5 phút**: kéo trạng thái bài đó → đánh giá khóa đó. Lịch đêm là lưới an toàn nếu job hẹn giờ bị lỡ.
+Các luật bỏ bài (`LMS-05`, `LMS-06`; trước Phase 18 là `LMS-01`, `LMS-03`) đúng khi **hạn nộp đã qua** mà sinh viên chưa nộp — lúc đó Moodle **không phát sự kiện nào**. Vì vậy mỗi khi biết hạn nộp của 1 bài, EWARS đặt 1 job hẹn giờ (BullMQ delayed job, `jobId` = bài + hạn nộp; đổi hạn → hủy job cũ, đặt job mới) chạy **hạn nộp + 5 phút**: kéo trạng thái bài đó → đánh giá khóa đó. Lịch đêm là lưới an toàn nếu job hẹn giờ bị lỡ.
 
 ## 5. Thay đổi dự kiến trong hệ thống
 

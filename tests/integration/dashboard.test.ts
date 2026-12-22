@@ -32,7 +32,7 @@ import { cleanupDemo, DEMO, endOf, evaluate, setupDemo } from '../helpers/demo-s
 import { useMemoryStorage } from '../helpers/import-helpers';
 
 /**
- * Phase 8d — số liệu 2 trang tổng quan khớp danh sách cùng bộ lọc (bộ demo v2), phạm vi Cố vấn
+ * Phase 8d — số liệu 2 trang tổng quan khớp danh sách cùng bộ lọc, phạm vi Cố vấn
  * học tập (CVHT A không thấy số liệu lớp CVHT B), DTO thuần.
  */
 let ds: DataSource;
@@ -102,7 +102,7 @@ describe('Tổng quan Admin — khớp danh sách cảnh báo', () => {
 
   it('nguồn dấu hiệu, độ mới dữ liệu, dải cần chú ý', async () => {
     const o = await getAdminOverview(DEMO.hk1, 'K.CNTT');
-    expect(o.sources.map((s) => s.source)).toEqual(['ATTENDANCE', 'LMS', 'ACADEMIC', 'COMBINED']);
+    expect(o.sources.map((s) => s.source)).toEqual(['ATTENDANCE', 'LMS', 'ENGAGEMENT', 'COMBINED']);
     expect(o.sources.some((s) => s.students > 0)).toBe(true);
     const att = o.freshness.sources.find((f) => f.source === 'ATTENDANCE');
     expect(att?.latest).not.toBeNull();

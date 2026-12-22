@@ -2,7 +2,7 @@ import { In } from 'typeorm';
 import { ClassSession } from '@/db/entities/class-session.entity';
 import { SectionGroup } from '@/db/entities/section-group.entity';
 import { formatVnDateTime } from '@/lib/dates';
-import { isWithinTerm } from '../../academic-row';
+import { isWithinTerm } from '../../section-row';
 import {
   checkDatasetRows,
   emptyLoad,

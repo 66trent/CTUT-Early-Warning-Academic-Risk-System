@@ -35,14 +35,16 @@ export interface BackupModule {
   visible: boolean;
   sectionId: number;
   availability: string;
-  /** assign: hạn nộp; quiz: giờ đóng. 0 = không có. */
+  /** assign: hạn nộp; quiz: hạn nộp (Moodle ≥ 5.1) hoặc giờ đóng. 0 = không có. */
   due: number;
   /** assign: cho nộp từ; quiz: giờ mở. 0 = không có. */
   opens: number;
   /** Điểm tối đa trong cài đặt hoạt động (0 = không chấm điểm). */
   maxGrade: number;
   /** Hạn riêng theo nhóm (sao lưu không kèm sinh viên chỉ có hạn riêng theo nhóm). */
-  groupOverrides: { groupId: number; due: number }[];
+  groupOverrides: { groupId: number; due: number; setAt?: number }[];
+  /** Hạn riêng / gia hạn cá nhân — chỉ web service có (sao lưu không kèm sinh viên thì không). */
+  userOverrides?: { userId: number; due: number; setAt?: number }[];
 }
 
 export interface BackupSession {
@@ -164,7 +166,8 @@ function readModule(entries: Map<string, string>, type: string, cmid: number): B
     base.opens = intOf(act, 'allowsubmissionsfromdate');
     base.groupOverrides = overridesOf(act, 'duedate');
   } else if (type === 'quiz') {
-    base.due = intOf(act, 'timeclose');
+    // Moodle ≥ 5.1 tách "hạn nộp" khỏi "giờ đóng"; bản cũ chỉ có giờ đóng.
+    base.due = intOf(act, 'duedate') || intOf(act, 'timeclose');
     base.opens = intOf(act, 'timeopen');
     base.groupOverrides = overridesOf(act, 'timeclose');
   }

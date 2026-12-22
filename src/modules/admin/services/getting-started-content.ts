@@ -59,7 +59,7 @@ export const STEP_GUIDES: Record<string, StepGuide> = {
   },
   rules: {
     what: [
-      'Xem 12 luật cảnh báo và ngưỡng đang áp dụng.',
+      'Xem 14 luật cảnh báo và ngưỡng đang áp dụng.',
       'Muốn đổi ngưỡng: tạo phiên bản mới → chạy thử so sánh → kích hoạt.',
     ],
     why: 'Ngưỡng quyết định lúc nào sinh viên được báo. Mỗi lần sửa tạo phiên bản mới, không ghi đè, nên luôn truy lại được cảnh báo cũ dùng ngưỡng nào.',
@@ -67,15 +67,14 @@ export const STEP_GUIDES: Record<string, StepGuide> = {
   attendance: {
     what: [
       'Nối khóa Moodle của từng lớp học phần ở trang Kết nối Moodle; hệ thống tự kéo điểm danh về.',
-      'Khi Moodle lỗi: nhập "Bộ dữ liệu chuẩn (theo buổi)" của lớp học phần ở trang Nhập dữ liệu.',
+      'Khi Moodle lỗi: nhập "Dữ liệu lớp học phần" ở trang Nhập dữ liệu.',
     ],
     why: 'Vắng học là dấu hiệu sớm nhất, phát hiện từ giữa học kỳ, trước khi có điểm.',
     templates: ['COURSE_DATASET'],
-    tip: 'Nhập file điểm danh theo tiết đã ngừng; đợt nhập cũ vẫn xem được ở tab Lịch sử.',
   },
   lms: {
     what: [
-      'Bài trắc nghiệm và bài nộp đi cùng đồng bộ Moodle (hoặc cùng Bộ dữ liệu chuẩn khi Moodle lỗi).',
+      'Bài trắc nghiệm và bài nộp đi cùng đồng bộ Moodle (hoặc cùng Dữ liệu lớp học phần khi Moodle lỗi).',
     ],
     why: 'Bỏ bài, điểm thấp, nộp trễ là dấu hiệu học tập sa sút trước kỳ thi.',
   },

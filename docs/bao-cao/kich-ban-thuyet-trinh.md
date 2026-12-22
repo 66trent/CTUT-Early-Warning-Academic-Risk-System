@@ -1,5 +1,7 @@
 # Kịch bản thuyết trình bảo vệ đồ án — CTUT-EWARS (bản Moodle trọng tâm)
 
+> **Kịch bản của Đồ án 3** (12 luật, điểm danh theo tiết, học lực): chạy trên tag `v1-do-an-3`. Hệ thống từ Phase 18 dùng `docs/demo-script.md`; lời nói bảo vệ mới viết khi có kết quả NCKH.
+
 > Tài liệu này để **đọc thành tiếng và tập nói**. Đoạn in nghiêng là lời nói nguyên văn; chữ trong ngoặc vuông `[ ]` là việc làm (chuyển slide, bấm, chờ), không đọc ra.
 > Tổng thời lượng: **thuyết trình ~13 phút + demo ~14 phút + hỏi đáp**. Trọng tâm: **dữ liệu từ Moodle về EWARS gần thời gian thực → tự đánh giá → chuông báo cố vấn**.
 > Số liệu Moodle khớp `docs/demo-data/moodle/KET_QUA_MONG_DOI.md`; số liệu nhập file khớp `docs/demo-data/KET_QUA_MONG_DOI.md` (đều có test tự động). Đừng tự đổi số.

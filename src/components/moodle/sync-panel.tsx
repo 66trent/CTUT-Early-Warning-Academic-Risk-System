@@ -18,12 +18,6 @@ import {
 } from '@/modules/data-import/actions/moodle.actions';
 import type { MoodleSyncRunDto } from '@/modules/data-import/services/moodle-sync.service';
 
-const TYPE_LABELS: Record<MoodleSyncRunDto['batches'][number]['dataType'], string> = {
-  ATTENDANCE_SUMMARY: 'Điểm danh',
-  LMS_QUIZ: 'Bài trắc nghiệm',
-  LMS_ASSIGNMENT: 'Bài thực hành',
-};
-
 const TRIGGER_LABELS: Record<MoodleSyncRunDto['trigger'], string> = {
   MANUAL: 'Admin bấm Đồng bộ ngay',
   EVENT: 'Sự kiện từ Moodle',
@@ -34,7 +28,7 @@ const TRIGGER_LABELS: Record<MoodleSyncRunDto['trigger'], string> = {
 
 /** Nhãn lần đồng bộ — suy từ trạng thái các lô (đã xác nhận / đã hủy / còn chờ). */
 function runLabel(run: MoodleSyncRunDto): string {
-  if (run.needsReview) return 'Cần Admin xem (lỗi > 10%)';
+  if (run.needsReview) return 'Cần Admin xem';
   if (run.status === 'QUEUED') return 'Đang chờ';
   if (run.status === 'RUNNING') return 'Đang đọc Moodle';
   if (run.status === 'NO_CHANGE') return 'Không có thay đổi';
@@ -73,7 +67,7 @@ function LatestRun({ run }: { run: MoodleSyncRunDto }) {
   // Chỉ nguồn đang chờ xác nhận mới được nhập; nguồn bị từ chối không tính vào nút.
   const confirmable = run.batches.filter((b) => b.status === ImportBatchStatus.STAGED);
   const total = confirmable.reduce((sum, b) => sum + b.successRows, 0);
-  const unchanged = Object.values(run.unchangedFiles).reduce((sum, n) => sum + (n ?? 0), 0);
+  const needsStatusMap = confirmable.filter((b) => b.needsStatusMap);
   return (
     <div className="flex flex-col gap-4 rounded-lg border p-4">
       <AutoRefresh active={run.busy} />
@@ -87,10 +81,24 @@ function LatestRun({ run }: { run: MoodleSyncRunDto }) {
           {run.mode === 'AUTO' ? 'Tự động' : 'Thủ công'} · {TRIGGER_LABELS[run.trigger]}
         </span>
       </div>
-      {run.needsReview && (
+      {run.needsReview && needsStatusMap.length === 0 && (
         <p className="text-sm text-amber-700 dark:text-amber-400">
           Đợt nhập có hơn 10% dòng lỗi nên hệ thống không tự nhập. Xem dòng lỗi ở từng đợt nhập rồi
           Xác nhận (nhập dòng hợp lệ) hoặc Hủy.
+        </p>
+      )}
+      {needsStatusMap.length > 0 && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          Có ký hiệu điểm danh chưa xác nhận ở{' '}
+          {needsStatusMap.map((b, i) => (
+            <span key={b.batchId}>
+              {i > 0 && ', '}
+              <Link href={`/admin/imports/${b.batchId}`} className="font-mono underline">
+                {b.sectionCode}
+              </Link>
+            </span>
+          ))}
+          . Mở đợt nhập, xác nhận ký hiệu rồi quay lại trang này.
         </p>
       )}
       {run.errorMessage && (
@@ -103,31 +111,30 @@ function LatestRun({ run }: { run: MoodleSyncRunDto }) {
         <ul className="grid gap-2 sm:grid-cols-3">
           {run.batches.map((b) => (
             <li key={b.batchId} className="flex flex-col gap-1 rounded-md bg-muted p-3">
-              <Link href={`/admin/imports/${b.batchId}`} className="font-medium hover:underline">
-                {TYPE_LABELS[b.dataType]}
+              <Link
+                href={`/admin/imports/${b.batchId}`}
+                className="font-mono font-medium hover:underline"
+              >
+                {b.sectionCode}
               </Link>
               <BatchStatusBadge status={b.status} />
               <span className="text-sm text-muted-foreground">
-                {b.fileCount} file · {b.successRows} dòng hợp lệ
+                {b.successRows} dòng hợp lệ
                 {b.errorRows > 0 ? ` · ${b.errorRows} dòng lỗi` : ''}
               </span>
             </li>
           ))}
         </ul>
       )}
-      {unchanged > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {unchanged} file không đổi so với lần nhập trước, bỏ qua.
-        </p>
-      )}
-      {run.courses.some((c) => c.error || c.notes.length > 0 || c.unknownStudents > 0) && (
+      {run.courses.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm">
           {run.courses.map((c) => (
             <li key={c.linkId} className={c.error ? 'text-destructive' : 'text-muted-foreground'}>
               <span className="font-mono">{c.sectionCode}</span>:{' '}
               {c.error ??
                 [
-                  `${c.rows.attendance} dòng điểm danh, ${c.rows.quiz} trắc nghiệm, ${c.rows.assignment} thực hành`,
+                  `${c.students} sinh viên, ${c.sessions} buổi, ${c.activities} bài, ${c.rows} dòng dữ liệu`,
+                  c.unchanged ? 'không đổi so với lần nhập trước, bỏ qua' : '',
                   c.unknownStudents > 0
                     ? `${c.unknownStudents} sinh viên chưa có trong EWARS (bỏ qua)`
                     : '',
@@ -141,9 +148,9 @@ function LatestRun({ run }: { run: MoodleSyncRunDto }) {
       )}
       {(run.canConfirm || run.canDiscard) && (
         <div className="flex flex-wrap gap-2">
-          {run.canConfirm && (
+          {run.canConfirm && needsStatusMap.length === 0 && (
             <ConfirmActionButton
-              trigger={`Xác nhận nhập ${confirmable.length} nguồn (${total} dòng)`}
+              trigger={`Xác nhận nhập ${confirmable.length} khóa học (${total} dòng)`}
               triggerVariant="default"
               title={`Nhập ${total} dòng từ Moodle?`}
               description="Hệ thống kiểm tra lại toàn bộ rồi ghi dữ liệu. Dòng lỗi (nếu có) không được nhập, xem chi tiết ở từng đợt nhập."
@@ -205,7 +212,7 @@ export function SyncPanel({
               <li key={run.id}>
                 {formatVnDateTime(run.createdAt)} — {runLabel(run)} · {TRIGGER_LABELS[run.trigger]}
                 {run.batches.length > 0
-                  ? ` (${run.batches.map((b) => `${TYPE_LABELS[b.dataType]} ${b.successRows}`).join(', ')})`
+                  ? ` (${run.batches.map((b) => `${b.sectionCode}: ${b.successRows} dòng`).join(', ')})`
                   : ''}
               </li>
             ))}

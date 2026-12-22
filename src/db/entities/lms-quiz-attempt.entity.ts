@@ -14,7 +14,7 @@ import { LmsActivity } from './lms-activity.entity';
 
 /**
  * 1 lượt làm bài trắc nghiệm trên LMS (docs/rules/10). Chỉ lưu lượt có thật —
- * bài bị bỏ được rule-engine suy ra (LMS-01). Nạp lại cùng lượt = cập nhật.
+ * bài bị bỏ được rule-engine suy ra (LMS-05). Nạp lại cùng lượt = cập nhật.
  */
 @Entity('lms_quiz_attempts')
 @Index(['enrollmentId', 'activityId', 'attemptNumber'], { unique: true })

@@ -6,7 +6,7 @@
 
 | Vấn đề ở dự án cũ | Hậu quả | Cách dự án mới tránh |
 |---|---|---|
-| Thiết kế dữ liệu nguồn chi tiết (lịch từng buổi, danh sách bài tập, nhật ký LMS) trước khi biết trường xuất được gì | Phải đập 8 bảng và 6 luật khi chuyển sang 3 nguồn tổng hợp | Chốt 3 nguồn + mẫu CSV + bộ dữ liệu demo TRƯỚC khi code (đã có trong `docs/demo-data/`) |
+| Thiết kế dữ liệu nguồn chi tiết (lịch từng buổi, danh sách bài tập, nhật ký LMS) trước khi biết trường xuất được gì | Phải đập 8 bảng và 6 luật khi chuyển sang 3 nguồn tổng hợp | Chốt 3 nguồn + mẫu CSV + bộ dữ liệu demo TRƯỚC khi code (nay ở `docs/du-lieu/HK2_2025/`) |
 | CVHT gán theo từng sinh viên | Migration dữ liệu lớn khi chuyển sang lớp sinh hoạt | CVHT gán theo lớp sinh hoạt ngay từ Phase 1 |
 | Tự tạo hồ sơ sinh viên khi đăng nhập Google, lấy mã từ phần đầu email (`tmthuanktpm2311019`) | Lỗ hổng bảo mật + dữ liệu rác | Cấm auto-provisioning (`01`, `06`, `09`); test từ Phase 1 |
 | Nút đăng nhập nhanh và mật khẩu Admin `123123123` ghi cứng | Cửa hậu nếu đưa lên máy thật | `DEMO_MODE` kiểm tra ở server; mật khẩu từ biến môi trường |
@@ -38,7 +38,7 @@
 
 ## 4. Bài học quy trình
 
-1. **Dữ liệu trước, code sau.** Mọi thay đổi lớn ở dự án cũ đều do dữ liệu đầu vào chưa chốt. Dự án mới có sẵn mẫu CSV và bộ dữ liệu demo; nếu nguồn thật khác mẫu, sửa `10`, `12` và `docs/demo-data/` trước.
+1. **Dữ liệu trước, code sau.** Mọi thay đổi lớn ở dự án cũ đều do dữ liệu đầu vào chưa chốt. Dự án mới có sẵn mẫu CSV và bộ dữ liệu demo; nếu nguồn thật khác mẫu, sửa `10`, `12` và `docs/du-lieu/HK2_2025/` trước.
 2. **Một phase một lần, kiểm tra tay rồi mới commit.** Bước nào cũng mở giao diện thử như người dùng thật.
 3. **Test xanh ≠ đúng nghiệp vụ.** Test nghiệm thu so với `KET_QUA_MONG_DOI.md` (do người tính độc lập) mới chứng minh luật chạy đúng.
 4. **Backup trước migration đổi bảng có dữ liệu** (`backups/`, đã gitignore).

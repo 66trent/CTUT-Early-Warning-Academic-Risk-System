@@ -26,7 +26,6 @@ import {
 } from '@/modules/rule-engine/services/evaluation-query.service';
 import {
   failEvaluationRun,
-  listTermMissingResults,
   processEvaluationRun,
   requestAutoEvaluation,
   requestEvaluation,
@@ -37,92 +36,45 @@ import {
   loadActiveRuleSet,
   seedRules,
 } from '@/modules/rule-engine/services/rule-config.service';
-import { cleanupDemo, DEMO, endOf, evaluate, setupDemo, vn } from '../helpers/demo-setup';
 import {
-  confirmAndLoad,
+  cleanupDemo,
+  DEMO,
+  endOf,
+  evaluate,
+  EXPECTED_1010,
+  filesOf,
+  LOG,
+  NNLT,
+  SECTIONS,
+  setupDemo,
+  sv,
+  vn,
+} from '../helpers/demo-setup';
+import {
+  confirmGuessedMarks,
   IMPORT_ACTOR,
+  loadDataset,
   noEnqueue,
-  uploadAndValidate,
+  stageDataset,
   useMemoryStorage,
 } from '../helpers/import-helpers';
 
 /**
- * Test nghiệm thu (docs/rules/02): nạp bộ demo v2 (bản sao mã TST) theo thứ tự trong
- * KET_QUA_MONG_DOI.md, chạy 3 mốc (10/10, 20/11, chốt học kỳ 31/12), so khớp ĐÚNG và ĐỦ trigger.
+ * Đánh giá trên học kỳ thử 3 học phần × 20 sinh viên (tests/helpers/demo-setup.ts, kết quả tính tay):
+ * so khớp ĐÚNG và ĐỦ dấu hiệu, chống rò rỉ thời gian, chặn trùng, phiên bản luật, chốt học kỳ.
+ * Nghiệm thu trọn học kỳ HK2_2025 (5 học phần, 326 sinh viên): `hk2-2025-acceptance.test.ts`.
  */
 let ds: DataSource;
 const HK1 = DEMO.hk1;
 const CLOSED = 'TSTHK3_27';
 
-// Mã demo → mã thử: KTPM2411xxx → TSTK2411xxx; học phần tự suy từ mã lớp học phần TST010…
-const LOG = 'TST0102408';
-const NNLT = 'TST0102394';
-const CSDL = 'TST0102410';
-const sv = (n: number) => `TSTK2411${n}`;
-const key = (n: number, scope: string | null, rule: string, severity: Severity) =>
-  `${sv(n)}|${scope ?? sv(n)}|${rule}|${severity}`;
-const { LOW, MEDIUM, HIGH, CRITICAL } = Severity;
-
-const EXPECTED_RUN1 = [
-  key(902, LOG, 'ATT-01', MEDIUM),
-  key(903, NNLT, 'ATT-01', CRITICAL),
-  key(903, NNLT, 'ATT-02', HIGH),
-  key(904, NNLT, 'ATT-01', HIGH),
-  key(905, LOG, 'LMS-01', HIGH),
-  key(906, LOG, 'LMS-02', MEDIUM),
-  key(908, NNLT, 'LMS-03', HIGH),
-  key(909, NNLT, 'LMS-04', LOW),
-  key(910, CSDL, 'ATT-01', MEDIUM),
-  key(910, CSDL, 'COMB-01', CRITICAL),
-  key(910, CSDL, 'LMS-03', MEDIUM),
-  key(911, CSDL, 'ATT-01', MEDIUM),
-  key(911, CSDL, 'LMS-04', LOW),
-  key(913, LOG, 'ATT-01', CRITICAL),
-  key(913, LOG, 'ATT-02', HIGH),
-].sort();
-
-const EXPECTED_RUN2 = [
-  key(908, NNLT, 'LMS-03', HIGH),
-  key(909, NNLT, 'LMS-04', LOW),
-  key(910, CSDL, 'LMS-03', MEDIUM),
-  key(911, CSDL, 'LMS-04', LOW),
-  key(912, NNLT, 'LMS-03', MEDIUM),
-  key(913, LOG, 'ACA-01', HIGH),
-  key(914, LOG, 'ACA-01', HIGH),
-  key(919, LOG, 'ACA-01', HIGH),
-].sort();
-
-const EXPECTED_RUN3 = [
-  key(903, NNLT, 'ACA-01', HIGH),
-  key(903, null, 'ACA-02', HIGH),
-  key(903, null, 'ACA-03', HIGH),
-  key(908, null, 'ACA-03', HIGH),
-  key(913, LOG, 'ACA-01', HIGH),
-  key(913, null, 'ACA-02', HIGH),
-  key(914, LOG, 'ACA-01', HIGH),
-  key(914, null, 'ACA-02', HIGH),
-  key(915, NNLT, 'ACA-01', HIGH),
-  key(915, CSDL, 'ACA-01', HIGH),
-  key(915, null, 'ACA-02', CRITICAL),
-  key(915, null, 'ACA-03', CRITICAL),
-  key(917, null, 'ACA-03', HIGH),
-  key(918, CSDL, 'ACA-01', HIGH),
-  key(918, null, 'ACA-02', HIGH),
-  key(918, null, 'ACA-03', HIGH),
-  key(919, LOG, 'ACA-01', HIGH),
-  key(919, null, 'ACA-02', HIGH),
-  key(919, null, 'ACA-03', HIGH),
-].sort();
+const EXPECTED_RUN1 = EXPECTED_1010.map(
+  ([n, scope, rule, severity]) => `${sv(n)}|${scope}|${rule}|${severity}`,
+).sort();
 
 async function triggerKeys(runId: string): Promise<string[]> {
   const triggers = await ds.getRepository(RuleTrigger).findBy({ evaluationRunId: runId });
   return triggers.map((t) => `${t.studentId}|${t.scopeId}|${t.ruleCode}|${t.severity}`).sort();
-}
-
-async function loadExtra(name: string, csv: string[], dataType: string) {
-  const staged = await uploadAndValidate(ds, `tst-${name}`, csv.join('\n'), dataType, HK1);
-  expect(staged.errorRows, name).toBe(0);
-  return confirmAndLoad(ds, staged.id);
 }
 
 beforeAll(async () => {
@@ -145,10 +97,10 @@ afterAll(async () => {
   await closeDataSource();
 });
 
-describe('Nghiệm thu: chạy 1 (10/10) và chạy 2 (20/11) — KET_QUA_MONG_DOI.md', () => {
+describe('Mốc 10/10 và 16/10', () => {
   let run1: string;
 
-  it('chạy 1, asOf 2025-10-10 → đúng và đủ 15 trigger', async () => {
+  it('chạy 1, asOf 2025-10-10 → đúng và đủ dấu hiệu tính tay', async () => {
     run1 = await evaluate(HK1, endOf('2025-10-10'));
     expect(await triggerKeys(run1)).toEqual(EXPECTED_RUN1);
   });
@@ -167,34 +119,39 @@ describe('Nghiệm thu: chạy 1 (10/10) và chạy 2 (20/11) — KET_QUA_MONG_D
     const triggers = await ds.getRepository(RuleTrigger).findBy({ evaluationRunId: run1 });
     const reason = (n: number, rule: string) =>
       triggers.find((t) => t.studentId === sv(n) && t.ruleCode === rule)?.reason ?? '';
-    expect(reason(903, 'ATT-01')).toContain('Vắng 10/45 tiết');
+    expect(reason(903, 'ATT-01')).toContain('Vắng 4/15 buổi');
     expect(reason(903, 'ATT-01')).toContain('vượt ngưỡng cấm thi');
-    expect(reason(905, 'LMS-01')).toContain('Bỏ 2/2');
-    expect(reason(908, 'LMS-03')).toContain('Không nộp 2/2');
+    expect(reason(902, 'ATT-01')).toContain('còn được vắng 1 buổi');
+    expect(reason(905, 'LMS-05')).toContain('3/4');
+    expect(reason(914, 'ENG-01')).toContain('2 buổi');
   });
 
   it('chạy lại cùng mốc → cùng kết quả, mỗi lần chạy giữ trigger riêng; retry tính lại đúng', async () => {
     expect(await triggerKeys(await evaluate(HK1, endOf('2025-10-10')))).toEqual(EXPECTED_RUN1);
-    expect(await ds.getRepository(RuleTrigger).countBy({ evaluationRunId: run1 })).toBe(15);
+    expect(await ds.getRepository(RuleTrigger).countBy({ evaluationRunId: run1 })).toBe(
+      EXPECTED_RUN1.length,
+    );
     await ds.getRepository(EvaluationRun).update(run1, { status: EvaluationRunStatus.RUNNING });
     await processEvaluationRun(run1, noEnqueue);
     expect(await triggerKeys(run1)).toEqual(EXPECTED_RUN1);
   });
 
-  it('chống rò rỉ thời gian: dữ liệu SAU 10/10 (điểm danh 23/10, kết quả đã nạp) không đổi kết quả mốc 10/10', async () => {
-    await loadExtra(
-      'future-att.csv',
-      [
-        'mssv,ma_lop_hoc_phan,ten_hoc_phan,ngay_chot,tong_so_tiet,vang_co_phep,vang_khong_phep',
-        'TSTK2411901,TST010240802,Logic học,2025-10-23,30,0,10',
-      ],
-      'ATTENDANCE_SUMMARY',
-    );
+  it('chống rò rỉ thời gian: nạp thêm buổi 9 (15–17/10, em 901 vắng) không đổi kết quả mốc 10/10', async () => {
+    const later = {
+      ...SECTIONS.log,
+      taken: 10,
+      students: { ...SECTIONS.log.students, [sv(901)]: { marks: 'PPPPPPPPAA' } },
+    };
+    await loadDataset(ds, HK1, filesOf(later));
     expect(await triggerKeys(await evaluate(HK1, endOf('2025-10-10')))).toEqual(EXPECTED_RUN1);
   });
 
-  it('chạy 2, asOf 2025-11-20 → đúng và đủ 8 trigger (Logic học đã khóa điểm, điểm danh quá hạn)', async () => {
-    expect(await triggerKeys(await evaluate(HK1, endOf('2025-11-20')))).toEqual(EXPECTED_RUN2);
+  it('mốc 16/10: bài 5 đến hạn 14/10, em 912 bỏ 2/5 bài → thêm LMS-05', async () => {
+    const run2 = await evaluate(HK1, endOf('2025-10-16'));
+    const keys = await triggerKeys(run2);
+    expect(keys).toContain(`${sv(912)}|${NNLT}|LMS-05|${Severity.MEDIUM}`);
+    // 1 trong 2 buổi vừa nạp đã học: em 901 vắng 1/10.
+    expect(keys).toContain(`${sv(901)}|${LOG}|ATT-01|${Severity.MEDIUM}`);
   });
 
   it('engine không ghi trạng thái học vụ chính thức của sinh viên', async () => {
@@ -212,7 +169,7 @@ describe('Lần chạy đánh giá — chặn trùng, học kỳ đã chốt, t�
       termId: HK1,
       courseId: null,
       trigger: EvaluationTrigger.MANUAL,
-      asOf: endOf('2025-11-20'),
+      asOf: endOf('2025-10-16'),
       actorId: IMPORT_ACTOR,
       importBatchId: null,
     };
@@ -242,11 +199,8 @@ describe('Lần chạy đánh giá — chặn trùng, học kỳ đã chốt, t�
   });
 
   it('nạp lô dữ liệu học tập xong → tự tạo EvaluationRun AUTO_AFTER_IMPORT gắn lô', async () => {
-    const csv = [
-      'mssv,ma_lop_hoc_phan,ten_hoc_phan,ngay_chot,tong_so_tiet,vang_co_phep,vang_khong_phep',
-      'TSTK2411902,TST010240802,Logic học,2025-10-16,30,1,2',
-    ].join('\n');
-    const staged = await uploadAndValidate(ds, 'tst-auto-run.csv', csv, 'ATTENDANCE_SUMMARY', HK1);
+    const staged = await stageDataset(ds, HK1, filesOf({ ...SECTIONS.nnlt, taken: 9 }));
+    await confirmGuessedMarks(staged);
     const { confirmImportBatch } =
       await import('@/modules/data-import/services/import-batch.service');
     const { loadImportBatch } =
@@ -272,7 +226,7 @@ describe('Lần chạy đánh giá — chặn trùng, học kỳ đã chốt, t�
         termId: HK1,
         courseId: null,
         trigger: EvaluationTrigger.MANUAL,
-        asOf: endOf('2025-11-20'),
+        asOf: endOf('2025-10-16'),
         actorId: IMPORT_ACTOR,
         importBatchId: null,
       },
@@ -303,7 +257,7 @@ describe('Cấu hình luật — phiên bản mới, chạy thử chỉ đọc, 
         });
         const triggersBefore = await em.count(RuleTrigger);
         const dry = await dryRunRuleVersion(em, draft.id, HK1, IMPORT_ACTOR, endOf('2025-10-10'));
-        // Hiện tại 6 sinh viên (902, 903, 904, 910, 911, 913); ngưỡng 3% thêm 907, 920.
+        // Hiện tại 6 sinh viên (902, 903, 904, 910, 911, 913); ngưỡng 3% thêm 907, 920 (vắng 1/15).
         expect(dry.current.students).toBe(6);
         expect(dry.proposed.students).toBe(8);
         expect(await em.count(RuleTrigger)).toBe(triggersBefore); // chỉ đọc
@@ -312,9 +266,7 @@ describe('Cấu hình luật — phiên bản mới, chạy thử chỉ đọc, 
           ruleCode: 'ATT-01',
           status: RuleStatus.ACTIVE,
         });
-        // Kích hoạt bản bộ 2 chỉ thay bản ACTIVE của bộ 2; bản ACTIVE bộ 3 (học kỳ chạy lại) giữ nguyên.
-        expect(active.filter((v) => v.ruleSet === 'V2').map((v) => v.id)).toEqual([draft.id]);
-        expect(active.filter((v) => v.ruleSet === 'V3')).toHaveLength(1);
+        expect(active.map((v) => v.id)).toEqual([draft.id]);
         throw new Error('ROLLBACK');
       })
       .catch((error: unknown) => {
@@ -323,8 +275,7 @@ describe('Cấu hình luật — phiên bản mới, chạy thử chỉ đọc, 
     const active = await ds
       .getRepository(RuleVersion)
       .findBy({ ruleCode: 'ATT-01', status: RuleStatus.ACTIVE });
-    // Mỗi bộ luật đúng 1 bản ACTIVE (bộ 2 học kỳ thường, bộ 3 học kỳ chạy lại).
-    expect(active.map((v) => v.ruleSet).sort()).toEqual(['V2', 'V3']);
+    expect(active).toHaveLength(1);
   });
 
   it('cấu hình sai cấu trúc → từ chối, không tạo phiên bản', async () => {
@@ -333,13 +284,12 @@ describe('Cấu hình luật — phiên bản mới, chạy thử chỉ đọc, 
     ).rejects.toMatchObject({ code: 'INVALID_CONDITION' });
   });
 
-  it('seed lại không tạo trùng; bộ luật ACTIVE đủ 12 luật + RISK-SCORE (A = 3,8)', async () => {
+  it('seed lại không tạo trùng; bộ luật ACTIVE đủ 14 luật + RISK-SCORE', async () => {
     await ds.transaction(async (em) => {
       expect(await seedRules(em, IMPORT_ACTOR)).toBe(0);
       const set = await loadActiveRuleSet(em);
-      expect([...set.activeRules.keys()].sort()).toHaveLength(12);
-      expect(set.config.weights).toEqual({ attendance: 0.4, lms: 0.3, academic: 0.3 });
-      expect(set.config.academic.gradeScale.A).toBe(3.8);
+      expect([...set.activeRules.keys()].sort()).toHaveLength(14);
+      expect(set.config.weights).toEqual({ attendance: 0.4, lms: 0.4, engagement: 0.2 });
     });
   });
 });
@@ -369,20 +319,20 @@ describe('Giao diện Admin — dữ liệu trả ra là object thuần, đúng 
     );
     const s908 = withSignals.items.find((r) => r.studentId === sv(908));
     expect(s908).toMatchObject({ classId: 'TSTK2411' });
-    expect(s908?.signals.find((t) => t.ruleCode === 'LMS-03')).toMatchObject({
-      ruleName: 'Không nộp bài thực hành',
+    expect(s908?.signals.find((t) => t.ruleCode === 'LMS-05')).toMatchObject({
+      ruleName: 'Bỏ bài',
     });
 
     const all = await listRunStudents(runId, { all: true }, firstPage({ size: 100 }));
     expect(all.total).toBe(20);
     expect(all.items.every((r) => r.level !== undefined)).toBe(true);
-    const lms03 = await listRunStudents(runId, { all: false, ruleCode: 'LMS-03' });
-    expect(lms03.items.map((r) => r.studentId)).toContain(sv(908));
+    const lms05 = await listRunStudents(runId, { all: false, ruleCode: 'LMS-05' });
+    expect(lms05.items.map((r) => r.studentId)).toContain(sv(908));
     const page2 = await listRunStudents(runId, { all: true }, firstPage({ size: 20, page: 2 }));
     expect(page2).toMatchObject({ items: [], total: 20 });
     const options = await listRunFilterOptions(runId);
     expect(options.classes).toEqual(['TSTK2411']);
-    expect(options.rules.map((r) => r.ruleCode)).toContain('LMS-03');
+    expect(options.rules.map((r) => r.ruleCode)).toContain('LMS-05');
     expect(await getEvaluationRunDetail('00000000-0000-0000-0000-000000000000')).toBeNull();
   });
 
@@ -397,29 +347,13 @@ describe('Giao diện Admin — dữ liệu trả ra là object thuần, đúng 
   });
 });
 
-describe('Nghiệm thu: chạy 3 — chốt học kỳ (TERM_CLOSING, asOf 31/12)', () => {
-  it('trước khi chốt: liệt kê đúng sinh viên còn học phần chưa có kết quả', async () => {
-    const missing = await listTermMissingResults(HK1);
-    expect(missing).toEqual([
-      {
-        studentId: sv(919),
-        fullName: 'Tạ Văn Uy',
-        classId: 'TSTK2411',
-        courses: [{ courseId: CSDL, courseName: 'Cơ sở dữ liệu' }],
-      },
-    ]);
-    expect(Object.getPrototypeOf(missing[0])).toBe(Object.prototype);
-  });
-
-  it('lần chạy cuối → đúng và đủ 19 trigger (ACA-02/03 tính trên học phần đã có); học kỳ được chốt', async () => {
-    const runId = await evaluate(HK1, endOf('2025-12-31'), [], EvaluationTrigger.TERM_CLOSING);
-    expect(await triggerKeys(runId)).toEqual(EXPECTED_RUN3);
-    const reason919 = (
-      await ds
-        .getRepository(RuleTrigger)
-        .findOneByOrFail({ evaluationRunId: runId, studentId: sv(919), ruleCode: 'ACA-02' })
-    ).reason;
-    expect(reason919).toContain('Còn 1 học phần chưa có kết quả');
+describe('Chốt học kỳ (TERM_CLOSING)', () => {
+  it('lần chạy cuối tính như mọi lần chạy rồi chốt; học kỳ đã chốt không chạy thêm', async () => {
+    const runId = await evaluate(HK1, endOf('2025-12-28'), [], EvaluationTrigger.TERM_CLOSING);
+    // Bài vẫn xét tới cuối kỳ; điểm danh bỏ sót quá 30% buổi nên không xét luật điểm danh.
+    const rules = (await triggerKeys(runId)).filter((k) => k.includes(NNLT));
+    expect(rules).toContain(`${sv(908)}|${NNLT}|LMS-05|${Severity.HIGH}`);
+    expect(rules.some((k) => k.includes('ATT-'))).toBe(false);
     expect((await ds.getRepository(Term).findOneByOrFail({ termId: HK1 })).closedAt).not.toBeNull();
     await expect(
       requestEvaluation(
@@ -427,7 +361,7 @@ describe('Nghiệm thu: chạy 3 — chốt học kỳ (TERM_CLOSING, asOf 31/12
           termId: HK1,
           courseId: null,
           trigger: EvaluationTrigger.MANUAL,
-          asOf: endOf('2025-12-31'),
+          asOf: endOf('2025-12-28'),
           actorId: IMPORT_ACTOR,
           importBatchId: null,
         },

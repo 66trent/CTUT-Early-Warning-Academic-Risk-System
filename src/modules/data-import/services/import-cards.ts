@@ -1,7 +1,7 @@
 import { In } from 'typeorm';
 import { type EntityManager } from 'typeorm';
 import { Course } from '@/db/entities/course.entity';
-import { type ImportBatch, type ImportCourseCard } from '@/db/entities/import-batch.entity';
+import { type ImportCourseCard } from '@/db/entities/import-batch.entity';
 import { type CardInput } from '../types/definition';
 
 /** Số liệu cộng dồn của 1 học phần trong file, trước khi tra dữ liệu nền. */
@@ -13,11 +13,6 @@ interface CardAccumulator {
   errorRows: number;
   warningRows: number;
   students: Set<string>;
-  totalPeriods: number | null;
-  snapshotDates: Set<string>;
-  activities: Map<string, { key: string; name: string; dueAt: string | null }>;
-  credits: number | null;
-  publishedDates: Set<string>;
 }
 
 export type CardAccumulators = Map<string, CardAccumulator>;
@@ -41,11 +36,6 @@ export function addToCard(
       errorRows: 0,
       warningRows: 0,
       students: new Set(),
-      totalPeriods: null,
-      snapshotDates: new Set(),
-      activities: new Map(),
-      credits: null,
-      publishedDates: new Set(),
     };
     cards.set(input.courseId, card);
   }
@@ -59,11 +49,6 @@ export function addToCard(
   card.validRows += 1;
   if (outcome.warned) card.warningRows += 1;
   if (input.studentId) card.students.add(input.studentId);
-  if (input.totalPeriods !== undefined) card.totalPeriods = input.totalPeriods;
-  if (input.snapshotDate) card.snapshotDates.add(input.snapshotDate);
-  if (input.activity) card.activities.set(input.activity.key, input.activity);
-  if (input.credits !== undefined) card.credits = input.credits;
-  if (input.publishedDate) card.publishedDates.add(input.publishedDate);
 }
 
 /** Lớp sinh hoạt + khoa của từng sinh viên. */
@@ -83,27 +68,9 @@ async function classesOf(
   );
 }
 
-/** Ngày chốt điểm danh gần nhất đã có của học phần trong học kỳ (trước lô này). */
-async function previousSnapshot(
-  em: EntityManager,
-  batch: ImportBatch,
-  courseId: string,
-): Promise<string | null> {
-  const [row]: { latest: Date | null }[] = await em.query(
-    `SELECT MAX(a.snapshot_date) AS latest
-       FROM attendance_summaries a JOIN enrollments e ON e.enrollment_id = a.enrollment_id
-      WHERE e.course_id = $1 AND e.term_id = $2 AND a.import_batch_id <> $3`,
-    [courseId, batch.termId, batch.id],
-  );
-  return row?.latest
-    ? new Date(row.latest.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10)
-    : null;
-}
-
-/** Hoàn thiện thẻ nhận diện: học phần mới hay đã có, phân bổ lớp/khoa, ngày chốt trước đó. */
+/** Hoàn thiện thẻ nhận diện: học phần mới hay đã có, phân bổ lớp/khoa. */
 export async function buildCourseCards(
   em: EntityManager,
-  batch: ImportBatch,
   cards: CardAccumulators,
 ): Promise<ImportCourseCard[]> {
   if (cards.size === 0) return [];
@@ -133,19 +100,6 @@ export async function buildCourseCards(
       warningRows: card.warningRows,
       studentCount: card.students.size,
       classes: [...counts.values()].sort((a, b) => b.count - a.count),
-      ...(card.snapshotDates.size > 0
-        ? {
-            totalPeriods: card.totalPeriods,
-            snapshotDates: [...card.snapshotDates].sort().slice(0, 50),
-            previousSnapshotDate: await previousSnapshot(em, batch, courseId),
-          }
-        : {}),
-      ...(card.activities.size > 0
-        ? { activities: [...card.activities.values()].slice(0, 200) }
-        : {}),
-      ...(card.publishedDates.size > 0 || card.credits !== null
-        ? { credits: card.credits, publishedDates: [...card.publishedDates].sort().slice(0, 50) }
-        : {}),
     });
   }
   return result.sort((a, b) => a.courseName.localeCompare(b.courseName, 'vi'));

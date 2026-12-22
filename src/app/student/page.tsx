@@ -9,11 +9,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { UserRole } from '@/db/enums';
 import { requireUser } from '@/lib/auth-server';
 import { assertScope } from '@/lib/authz';
+import { formatVnDate } from '@/lib/dates';
 import { STUDENT_GUIDE } from '@/modules/alerts/guide-content';
 import { SOURCE_LABELS } from '@/modules/alerts/services/alert-presentation';
 import { listTermOptions, pickTerm } from '@/modules/alerts/services/alert-terms';
 import { getStudentOverview } from '@/modules/alerts/services/student-profile.service';
-import { getAttendanceThreshold } from '@/modules/rule-engine/services/student-academic.service';
+import type { CourseSnapshotDto } from '@/modules/rule-engine/services/student-snapshot.service';
 
 export const metadata: Metadata = { title: 'Tình hình học tập của bạn' };
 
@@ -25,19 +26,10 @@ export default async function StudentHomePage() {
   const user = await requireUser([UserRole.STUDENT]);
   await assertScope(user, { studentId: user.userId, resourceType: 'Student' });
   const term = pickTerm(await listTermOptions());
-  const [overview, threshold] = await Promise.all([
-    term ? getStudentOverview(user.userId, term.termId) : null,
-    getAttendanceThreshold(),
-  ]);
+  const overview = term ? await getStudentOverview(user.userId, term.termId) : null;
   const courses = overview?.profile.courses ?? [];
-  const work = courses.reduce(
-    (sum, c) => ({
-      done: sum.done + c.quizzes.submitted + c.assignments.submitted,
-      total: sum.total + c.quizzes.total + c.assignments.total,
-    }),
-    { done: 0, total: 0 },
-  );
-  const graded = courses.filter((c) => c.result).length;
+  const sum = (pick: (s: CourseSnapshotDto) => number) =>
+    courses.reduce((n, c) => n + (c.snapshot ? pick(c.snapshot) : 0), 0);
   const focus = overview?.focus ?? [];
 
   return (
@@ -52,8 +44,16 @@ export default async function StudentHomePage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Học phần trong học kỳ" value={courses.length} tone="hero" />
-        <StatCard label="Bài đã hoàn thành" value={work.done} suffix={`/ ${work.total}`} />
-        <StatCard label="Học phần đã có kết quả" value={graded} suffix={`/ ${courses.length}`} />
+        <StatCard
+          label="Bài đến hạn đã nộp"
+          value={sum((s) => s.lms.submitted)}
+          suffix={`/ ${sum((s) => s.lms.due)}`}
+        />
+        <StatCard
+          label="Tài liệu đã mở"
+          value={sum((s) => s.engagement.viewed)}
+          suffix={`/ ${sum((s) => s.engagement.resources)}`}
+        />
       </div>
 
       {focus.length > 0 && (
@@ -94,11 +94,13 @@ export default async function StudentHomePage() {
         <CardHeader>
           <CardTitle>Các học phần trong học kỳ</CardTitle>
           <CardDescription>
-            Số liệu lấy theo lần nhập dữ liệu gần nhất của nhà trường.
+            {overview?.profile.data
+              ? `Số liệu tính đến ngày ${formatVnDate(overview.profile.data.asOf)}.`
+              : 'Số liệu cập nhật khi nhà trường có dữ liệu mới.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <StudentCourseCards courses={courses} threshold={threshold} />
+          <StudentCourseCards courses={courses} threshold={overview?.profile.threshold ?? null} />
         </CardContent>
       </Card>
 

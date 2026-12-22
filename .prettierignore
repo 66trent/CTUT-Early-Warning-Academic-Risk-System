@@ -10,3 +10,5 @@ backups
 *.md
 .claude
 tests/fixtures/ghep-4-file/
+tests/fixtures/moodle/
+integrations/moodle/cli/HK2_2025/

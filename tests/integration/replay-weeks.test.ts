@@ -30,7 +30,7 @@ import {
   requestAutoEvaluation,
   requestEvaluation,
 } from '@/modules/rule-engine/services/evaluation-run.service';
-import { getRuleDefinitionV3 } from '@/modules/rule-engine/evaluator/v3/rules';
+import { getRuleDefinition } from '@/modules/rule-engine/evaluator/rules';
 import { cleanupDemo, vn } from '../helpers/demo-setup';
 import {
   confirmAndLoad,
@@ -39,7 +39,7 @@ import {
   uploadAndValidate,
   useMemoryStorage,
 } from '../helpers/import-helpers';
-import { ORACLE_RULES, oracleHits } from '../helpers/v3-oracle';
+import { ORACLE_RULES, oracleHits } from '../helpers/rule-oracle';
 
 /**
  * Phase 16 — lệnh chạy lại theo tuần trên bộ dữ liệu ghép từ khóa diễn tập (`tests/fixtures/ghep-4-file`,
@@ -130,25 +130,15 @@ async function termCounts() {
 const run = (week: number) => runReplayWeek({ termId: TERM, week, tables, notify });
 
 /**
- * Phase 17: học kỳ chạy lại đánh giá bằng bộ luật 3 — chỉ phiên bản `V3`, điểm ưu tiên 3 nhóm
- * (điểm danh · bài · truy cập), kiểm tra chất lượng theo lớp học phần. Bài theo nhóm không còn bị
- * tính "không nộp" cho cả lớp (bộ 2 báo `LMS-03` cho mọi em).
+ * Bài theo nhóm không bị tính "không nộp" cho cả lớp; điểm ưu tiên đủ 3 nhóm (điểm danh · bài · truy
+ * cập); cảnh báo chất lượng ghi đúng lớp học phần.
  */
-async function expectRuleSetV3(last: EvaluationRun | undefined) {
-  const sets = await ds.query<{ rule_set: string; rule_code: string }[]>(
-    `SELECT DISTINCT v.rule_set, t.rule_code FROM rule_triggers t
-       JOIN rule_versions v ON v.id = t.rule_version_id WHERE t.term_id = $1`,
+async function expectReplayEvaluation(last: EvaluationRun | undefined) {
+  const rules = await ds.query<{ rule_code: string }[]>(
+    `SELECT DISTINCT rule_code FROM rule_triggers WHERE term_id = $1`,
     [TERM],
   );
-  expect(new Set(sets.map((r) => r.rule_set))).toEqual(new Set(['V3']));
-  expect(sets.map((r) => r.rule_code)).toContain('ATT-01');
-  expect(sets.map((r) => r.rule_code)).not.toContain('LMS-03');
-  const config = await ds.query<{ rule_set: string; rule_code: string }[]>(
-    `SELECT DISTINCT v.rule_set, v.rule_code FROM risk_score_logs r
-       JOIN rule_versions v ON v.id = r.rule_version_id WHERE r.evaluation_run_id = $1`,
-    [last?.id],
-  );
-  expect(config).toEqual([{ rule_set: 'V3', rule_code: 'RISK-SCORE' }]);
+  expect(rules.map((r) => r.rule_code)).toContain('ATT-01');
   const groups = await ds.query<{ grp: string }[]>(
     `SELECT DISTINCT c->>'group' AS grp FROM risk_score_logs r,
        jsonb_array_elements(r.components_used) c WHERE r.evaluation_run_id = $1 ORDER BY 1`,
@@ -169,11 +159,11 @@ async function expectProfileMatchesAtt01() {
     [TERM],
   );
   const profile = await getStudentProfile(hit.student_id, TERM);
-  expect(profile?.replay?.week).toBe(WEEKS);
-  const course = profile?.courses.find((c) => c.v3);
-  const a = course?.v3?.attendance;
+  expect(profile?.data?.week).toBe(WEEKS);
+  const course = profile?.courses.find((c) => c.snapshot);
+  const a = course?.snapshot?.attendance;
   expect(hit.reason).toContain(`Vắng ${a?.absent}/${a?.total} buổi`);
-  expect(course?.v3?.lms.due).toBeGreaterThan(0);
+  expect(course?.snapshot?.lms.due).toBeGreaterThan(0);
 }
 
 beforeAll(async () => {
@@ -267,19 +257,19 @@ describe('Lệnh chạy lại theo tuần (Phase 16)', () => {
     const counts = await termCounts();
     expect(counts.alerts).toBeGreaterThan(0);
     expect(counts.notifications).toBeGreaterThan(0);
-    await expectRuleSetV3(runs.at(-1));
+    await expectReplayEvaluation(runs.at(-1));
   }, 300_000);
 
-  it('đối chiếu độc lập (Phase 17): ATT-01/04/05, LMS-05/06 tính thẳng từ bộ dữ liệu khớp DB', async () => {
+  it('đối chiếu độc lập: ATT-01/04/05, LMS-05/06 tính thẳng từ bộ dữ liệu khớp DB', async () => {
     // Phép tính độc lập giả định ngưỡng mặc định — DB phải đang áp dụng đúng ngưỡng đó.
     const active = await ds.query<{ rule_code: string; condition: unknown }[]>(
       `SELECT rule_code, condition FROM rule_versions
-        WHERE rule_set = 'V3' AND status = 'ACTIVE' AND rule_code = ANY($1)`,
+        WHERE status = 'ACTIVE' AND rule_code = ANY($1)`,
       [[...ORACLE_RULES]],
     );
     expect(active).toHaveLength(ORACLE_RULES.length);
     for (const v of active) {
-      const rule = getRuleDefinitionV3(v.rule_code);
+      const rule = getRuleDefinition(v.rule_code);
       expect(rule?.conditionSchema.parse(v.condition), v.rule_code).toEqual(rule?.defaultCondition);
     }
     const key = (h: { studentId: string; ruleCode: string; severity: string }) =>

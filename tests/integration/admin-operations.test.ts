@@ -36,7 +36,7 @@ import {
   discardRuleVersion,
 } from '@/modules/rule-engine/services/rule-config.service';
 import { getRuleDetail, listRules } from '@/modules/rule-engine/services/rule-query.service';
-import { cleanupDemo, DEMO, endOf, evaluate, loadCsv, setupDemo } from '../helpers/demo-setup';
+import { cleanupDemo, DEMO, endOf, evaluate, setupDemo } from '../helpers/demo-setup';
 import { IMPORT_ACTOR, noEnqueue, useMemoryStorage } from '../helpers/import-helpers';
 
 /**
@@ -72,8 +72,7 @@ async function enrollmentOf(studentId: string, courseId: string, termId: string)
 beforeAll(async () => {
   ds = await getDataSource();
   useMemoryStorage();
-  // Không nạp kết quả học phần: học phần còn "đang học" để đánh dấu rút được.
-  await setupDemo(ds, { withResults: false });
+  await setupDemo(ds);
 });
 
 afterAll(async () => {
@@ -82,11 +81,11 @@ afterAll(async () => {
 });
 
 describe('Cấu hình luật — danh sách, chi tiết, chạy thử so sánh, bỏ nháp', () => {
-  it('danh sách 12 luật + RISK-SCORE kèm phiên bản đang áp dụng; chi tiết có cấu trúc form', async () => {
+  it('danh sách 14 luật + RISK-SCORE kèm phiên bản đang áp dụng; chi tiết có cấu trúc form', async () => {
     const rules = await listRules();
     expectPlain(rules);
     expect(rules.map((r) => r.ruleCode)).toEqual(
-      expect.arrayContaining(['ATT-01', 'LMS-02', 'COMB-02', RISK_SCORE_RULE_CODE]),
+      expect.arrayContaining(['ATT-01', 'LMS-02', 'COMB-01', RISK_SCORE_RULE_CODE]),
     );
     expect(rules.every((r) => r.activeVersion !== null)).toBe(true);
 
@@ -134,7 +133,7 @@ describe('Cấu hình luật — danh sách, chi tiết, chạy thử so sánh, 
       const draft = await createRuleVersion(
         em,
         RISK_SCORE_RULE_CODE,
-        { ...DEFAULT_RISK_SCORE_CONFIG, weights: { attendance: 1, lms: 0, academic: 0 } },
+        { ...DEFAULT_RISK_SCORE_CONFIG, weights: { attendance: 1, lms: 0, engagement: 0 } },
         IMPORT_ACTOR,
       );
       const dry = await dryRunRuleVersion(
@@ -194,7 +193,7 @@ describe('Rút học phần — Admin đánh dấu / bỏ đánh dấu, có Audi
     const triggers = await ds
       .getRepository(RuleTrigger)
       .findBy({ evaluationRunId: runId, studentId: 'TSTK2411903' });
-    expect(triggers).toHaveLength(0); // ATT-01, ATT-02 đều ở Ngôn ngữ lập trình 1 — đã rút
+    expect(triggers).toHaveLength(0); // ATT-01, ATT-04 đều ở Ngôn ngữ lập trình 1 — đã rút
 
     await ds.transaction((em) =>
       setEnrollmentWithdrawn(em, { ...input, withdrawn: false }, IMPORT_ACTOR),
@@ -210,7 +209,7 @@ describe('Rút học phần — Admin đánh dấu / bỏ đánh dấu, có Audi
     expect(logs[0]?.detail).toMatchObject({ studentId: 'TSTK2411903', courseId: 'TST0102394' });
   });
 
-  it('từ chối: sai sinh viên, học phần đã có điểm cuối kỳ, học kỳ đã chốt', async () => {
+  it('từ chối: sai sinh viên, học phần đã hoàn thành, học kỳ đã chốt', async () => {
     const e = await enrollmentOf('TSTK2411903', 'TST0102394', DEMO.hk1);
     await expect(
       ds.transaction((em) =>
@@ -222,20 +221,13 @@ describe('Rút học phần — Admin đánh dấu / bỏ đánh dấu, có Audi
       ),
     ).rejects.toMatchObject({ code: 'ENROLLMENT_NOT_FOUND' });
 
-    await loadCsv(
-      ds,
-      'tst-p6-ket-qua.csv',
-      [
-        'mssv,ma_lop_hoc_phan,ten_hoc_phan,so_tin_chi,diem_chu,ngay_cong_bo',
-        'TSTK2411901,TST010240802,Logic học,2,B,2025-11-16',
-      ].join('\n'),
-      'COURSE_RESULT',
-      DEMO.hk1,
-    );
-    const completed = await ds.getRepository(Enrollment).findOneByOrFail({
-      termId: DEMO.hk1,
-      enrollmentStatus: EnrollmentStatus.COMPLETED,
-    });
+    const completed = await enrollmentOf('TSTK2411901', 'TST0102408', DEMO.hk1);
+    await ds
+      .getRepository(Enrollment)
+      .update(
+        { enrollmentId: completed.enrollmentId },
+        { enrollmentStatus: EnrollmentStatus.COMPLETED },
+      );
     const target = { studentId: completed.studentId, enrollmentId: completed.enrollmentId };
     await expect(
       ds.transaction((em) =>

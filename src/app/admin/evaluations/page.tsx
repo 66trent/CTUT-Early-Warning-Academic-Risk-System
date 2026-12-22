@@ -54,7 +54,7 @@ export default async function EvaluationsPage({ searchParams }: EvaluationsPageP
       <PageHeader
         helpHref={HELP_LINKS.evaluations}
         title="Chạy đánh giá"
-        description="Áp dụng 12 luật cảnh báo và tính điểm ưu tiên trên dữ liệu đã nhập."
+        description="Áp dụng 14 luật cảnh báo và tính điểm ưu tiên trên dữ liệu đã nhập."
       />
 
       <Card className="shadow-sm">

@@ -13,7 +13,7 @@ import { Enrollment } from './enrollment.entity';
 import { ImportBatch } from './import-batch.entity';
 
 /**
- * Trạng thái điểm danh của 1 sinh viên ở 1 buổi (bản 3 — docs/rules/10). Ô trống trong file
+ * Trạng thái điểm danh của 1 sinh viên ở 1 buổi (docs/rules/10). Ô trống trong file
  * điểm danh = không biết → KHÔNG có dòng. KHÔNG lưu IP.
  */
 @Entity('session_attendances')

@@ -14,11 +14,10 @@ export interface SetupCounts {
   /** Luật cảnh báo đang có phiên bản áp dụng (không tính cấu hình RiskScore). */
   activeRules: number;
   /** Các số dưới đây tính trong học kỳ hiện tại. */
-  attendanceRows: number;
-  lmsRows: number;
-  assignmentRows: number;
-  /** Kết quả học phần đã khóa điểm. */
-  finalResults: number;
+  /** Buổi học đã có điểm danh. */
+  attendanceSessions: number;
+  /** Bài trên Moodle (trắc nghiệm, nộp bài). */
+  activities: number;
   completedRuns: number;
   alerts: number;
   /** Cảnh báo `OPEN`/`REOPENED` chờ Cố vấn học tập xác nhận. */
@@ -122,7 +121,7 @@ function academicBlock(c: SetupCounts): string | null {
 
 function termSteps(c: SetupCounts): StepDraft[] {
   const block = academicBlock(c);
-  const hasAcademic = c.attendanceRows + c.lmsRows + c.assignmentRows + c.finalResults > 0;
+  const hasAcademic = c.attendanceSessions + c.activities > 0;
   return [
     {
       key: 'term',
@@ -152,9 +151,9 @@ function termSteps(c: SetupCounts): StepDraft[] {
       key: 'attendance',
       phase: 'DURING_TERM',
       title: 'Có dữ liệu điểm danh',
-      description: 'Đồng bộ Moodle; khi Moodle lỗi thì nhập Bộ dữ liệu chuẩn của lớp học phần.',
-      done: c.attendanceRows > 0,
-      status: c.attendanceRows > 0 ? `${c.attendanceRows} dòng điểm danh` : 'Chưa có',
+      description: 'Đồng bộ Moodle; khi Moodle lỗi thì nhập Dữ liệu lớp học phần.',
+      done: c.attendanceSessions > 0,
+      status: c.attendanceSessions > 0 ? `${c.attendanceSessions} buổi đã điểm danh` : 'Chưa có',
       href: '/admin/imports',
       actionLabel: 'Nhập dữ liệu',
       blockedReason: block,
@@ -163,12 +162,9 @@ function termSteps(c: SetupCounts): StepDraft[] {
       key: 'lms',
       phase: 'DURING_TERM',
       title: 'Có dữ liệu bài trên Moodle (trắc nghiệm, nộp bài)',
-      description: 'Đi cùng đồng bộ Moodle hoặc Bộ dữ liệu chuẩn.',
-      done: c.lmsRows + c.assignmentRows > 0,
-      status:
-        c.lmsRows + c.assignmentRows > 0
-          ? `${c.lmsRows} lượt làm trắc nghiệm · ${c.assignmentRows} bài thực hành`
-          : 'Chưa có',
+      description: 'Đi cùng đồng bộ Moodle hoặc Dữ liệu lớp học phần.',
+      done: c.activities > 0,
+      status: c.activities > 0 ? `${c.activities} bài` : 'Chưa có',
       href: '/admin/imports',
       actionLabel: 'Nhập dữ liệu',
       blockedReason: block,
@@ -202,10 +198,6 @@ function termSteps(c: SetupCounts): StepDraft[] {
   ];
 }
 
-/**
- * Bước "nhập kết quả học phần" đã bỏ (2026-12-20, docs/rules/12): loại nhập `COURSE_RESULT` ngừng
- * tự tải lên, bộ luật bản 3 không dùng học lực → chốt học kỳ không chờ kết quả học phần.
- */
 function endOfTermSteps(c: SetupCounts): StepDraft[] {
   return [
     {

@@ -11,7 +11,7 @@ import { Enrollment } from './enrollment.entity';
 import { ImportBatch } from './import-batch.entity';
 
 /**
- * Tổng hợp nhật ký khóa của 1 sinh viên trong 1 ngày giờ Việt Nam (bản 3 — docs/rules/10). Chỉ
+ * Tổng hợp nhật ký khóa của 1 sinh viên trong 1 ngày giờ Việt Nam (docs/rules/10). Chỉ
  * ngày có ≥ 1 sự kiện; KHÔNG lưu từng dòng nhật ký.
  */
 @Entity('daily_activities')

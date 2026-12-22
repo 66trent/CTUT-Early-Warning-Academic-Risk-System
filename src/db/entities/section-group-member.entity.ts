@@ -11,7 +11,7 @@ import { Enrollment } from './enrollment.entity';
 import { ImportBatch } from './import-batch.entity';
 import { SectionGroup } from './section-group.entity';
 
-/** Sinh viên thuộc 1 nhóm của lớp học phần (bản 3 — docs/rules/10). 1 em có thể ở nhiều nhóm. */
+/** Sinh viên thuộc 1 nhóm của lớp học phần (docs/rules/10). 1 em có thể ở nhiều nhóm. */
 @Entity('section_group_members')
 @Index(['groupId', 'enrollmentId'], { unique: true })
 @Index(['enrollmentId'])

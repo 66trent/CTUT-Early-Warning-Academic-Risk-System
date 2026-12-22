@@ -2,7 +2,7 @@ import { In } from 'typeorm';
 import { LmsActivity } from '@/db/entities/lms-activity.entity';
 import { LmsActivityType } from '@/db/enums';
 import { stripDiacritics } from '../../../parsing/values';
-import { dueOutsideTerm, isWithinTerm } from '../../academic-row';
+import { dueOutsideTerm, isWithinTerm } from '../../section-row';
 import { checkDatasetRows, emptyLoad, keyOf, type SectionRow, upsertByKey } from '../context';
 import { parseWith, reject, take, toDate, type DatasetPart } from '../part';
 import {

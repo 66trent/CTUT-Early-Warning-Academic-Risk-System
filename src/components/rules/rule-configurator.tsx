@@ -40,15 +40,7 @@ function changedPaths(active: ConditionValue | undefined, draft: ConditionValue)
 }
 
 /** Đã kích hoạt → gợi ý chạy đánh giá ngay trên học kỳ hiện tại (docs/implement.md Phase 6). */
-function RunNowSuggestion({
-  version,
-  termId,
-  replay,
-}: {
-  version: number;
-  termId: string | undefined;
-  replay: boolean;
-}) {
+function RunNowSuggestion({ version, termId }: { version: number; termId: string | undefined }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const run = async () => {
@@ -75,21 +67,11 @@ function RunNowSuggestion({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {replay ? (
-          <p className="text-sm text-muted-foreground">
-            Bộ luật 3 áp dụng cho học kỳ chạy lại: cảnh báo cập nhật ở lần chạy lại tuần kế tiếp.
-          </p>
-        ) : (
-          <>
-            <Button onClick={() => void run()} disabled={pending || !termId}>
-              {pending ? <Loader2 className="animate-spin" /> : <Play aria-hidden />}
-              Chạy đánh giá ngay (học kỳ hiện tại)
-            </Button>
-            {!termId && (
-              <p className="mt-2 text-sm text-muted-foreground">Chưa đặt học kỳ hiện tại.</p>
-            )}
-          </>
-        )}
+        <Button onClick={() => void run()} disabled={pending || !termId}>
+          {pending ? <Loader2 className="animate-spin" /> : <Play aria-hidden />}
+          Chạy đánh giá ngay (học kỳ hiện tại)
+        </Button>
+        {!termId && <p className="mt-2 text-sm text-muted-foreground">Chưa đặt học kỳ hiện tại.</p>}
       </CardContent>
     </Card>
   );
@@ -135,7 +117,6 @@ function DraftPanel({ rule }: { rule: RuleDetailDto }) {
         <CardContent>
           <ConditionEditor
             ruleCode={rule.ruleCode}
-            ruleSet={rule.ruleSet}
             schema={rule.schema}
             value={draft.condition}
             readOnly
@@ -147,9 +128,8 @@ function DraftPanel({ rule }: { rule: RuleDetailDto }) {
         <CardHeader>
           <CardTitle>Bước 2 · Chạy thử</CardTitle>
           <CardDescription>
-            {rule.ruleSet === 'V3'
-              ? 'Tính thử trên dữ liệu của học kỳ chạy lại, tới hết tuần đang chạy lại, để ước tính số sinh viên bị ảnh hưởng. Bắt buộc trước khi kích hoạt.'
-              : 'Tính thử trên dữ liệu thật của 1 học kỳ để ước tính số sinh viên bị ảnh hưởng. Bắt buộc trước khi kích hoạt.'}
+            Tính thử trên dữ liệu của 1 học kỳ để ước tính số sinh viên bị ảnh hưởng. Bắt buộc trước
+            khi kích hoạt.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -255,7 +235,6 @@ function NewDraftForm({ rule }: { rule: RuleDetailDto }) {
     setPending(true);
     const res = await createRuleVersionAction({
       ruleCode: rule.ruleCode,
-      ruleSet: rule.ruleSet,
       condition: value,
     });
     setPending(false);
@@ -274,7 +253,6 @@ function NewDraftForm({ rule }: { rule: RuleDetailDto }) {
       <CardContent className="flex flex-col gap-4">
         <ConditionEditor
           ruleCode={rule.ruleCode}
-          ruleSet={rule.ruleSet}
           schema={rule.schema}
           value={value}
           onChange={setValue}
@@ -298,6 +276,7 @@ function NewDraftForm({ rule }: { rule: RuleDetailDto }) {
 /** Quy trình cấu hình 1 luật: bản nháp → chạy thử → kích hoạt → gợi ý chạy đánh giá. */
 export function RuleConfigurator({ rule }: { rule: RuleDetailDto }) {
   const [activated, setActivated] = useState<number | null>(null);
+  // Học kỳ chạy lại không bấm chạy tay được (cập nhật ở lần chạy lại tuần kế tiếp).
   const currentTerm = rule.terms.find((t) => t.isCurrent)?.termId;
   // Bản nháp vừa biến mất và bản ACTIVE là bản nháp cũ → vừa kích hoạt xong.
   const [lastDraft, setLastDraft] = useState(rule.draft?.version ?? null);
@@ -307,9 +286,7 @@ export function RuleConfigurator({ rule }: { rule: RuleDetailDto }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      {activated !== null && (
-        <RunNowSuggestion version={activated} termId={currentTerm} replay={rule.ruleSet === 'V3'} />
-      )}
+      {activated !== null && <RunNowSuggestion version={activated} termId={currentTerm} />}
       {rule.draft ? (
         <DraftPanel key={rule.draft.id} rule={rule} />
       ) : (

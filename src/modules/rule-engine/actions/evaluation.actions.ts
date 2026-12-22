@@ -3,13 +3,8 @@
 import { EvaluationTrigger, UserRole } from '@/db/enums';
 import { runAction } from '@/lib/action';
 import { AppError, type ActionResult } from '@/lib/errors';
-import {
-  listTermMissingResults,
-  type MissingResultDto,
-  requestEvaluation,
-  requestTermClosing,
-} from '../services/evaluation-run.service';
-import { closeTermSchema, requestEvaluationSchema, termOnlySchema } from '../validators/evaluation';
+import { requestEvaluation, requestTermClosing } from '../services/evaluation-run.service';
+import { closeTermSchema, requestEvaluationSchema } from '../validators/evaluation';
 import { resolveAsOf } from './as-of';
 
 /**
@@ -35,17 +30,6 @@ export async function requestEvaluationAction(
       if (!runId) throw new AppError('RUN_IN_PROGRESS', 'Đang có lần chạy cho học kỳ này.');
       return { runId };
     },
-  });
-}
-
-/** Hộp thoại "Chốt học kỳ": sinh viên còn học phần chưa có kết quả (docs/rules/08). */
-export async function termMissingResultsAction(
-  raw: unknown,
-): Promise<ActionResult<MissingResultDto[]>> {
-  return runAction(raw, {
-    roles: [UserRole.ADMIN],
-    schema: termOnlySchema,
-    run: ({ termId }) => listTermMissingResults(termId),
   });
 }
 

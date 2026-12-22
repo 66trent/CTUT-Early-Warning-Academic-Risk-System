@@ -1,7 +1,7 @@
 <?php
 // CTUT-EWARS — gửi 1 sự kiện sang EWARS: POST JSON, ký HMAC-SHA256(khóa bí mật, "<timestamp>.<thân>").
 // Lỗi mạng / 404 / 408 / 429 / 5xx → ném lỗi để Moodle thử lại adhoc task (giãn dần). 4xx khác (chữ
-// ký sai, sự kiện không hợp lệ) → bỏ, không thử lại.
+// ký sai, sự kiện không hợp lệ) → bỏ, không thử lại. Sự kiện quá 30 phút → bỏ.
 
 namespace local_ewars\task;
 
@@ -10,6 +10,9 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/filelib.php');
 
 class send_event extends \core\task\adhoc_task {
+    /** Sự kiện cũ hơn mức này thì bỏ: EWARS tự dò thay đổi mỗi 10 phút nên gửi muộn không còn ích, chỉ làm nghẽn hàng chờ. */
+    private const MAX_AGE = 1800;
+
     public function get_name(): string {
         return get_string('sendevent', 'local_ewars');
     }
@@ -22,6 +25,10 @@ class send_event extends \core\task\adhoc_task {
             return;
         }
         $data = $this->get_custom_data();
+        if (time() - (int) $data->timecreated > self::MAX_AGE) {
+            mtrace("local_ewars: bỏ sự kiện {$data->eventname} đã quá 30 phút (EWARS tự dò thay đổi).");
+            return;
+        }
         $body = json_encode([
             'id' => (string) $data->id,
             'eventname' => (string) $data->eventname,

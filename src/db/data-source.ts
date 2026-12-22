@@ -6,7 +6,6 @@ import { SnakeNamingStrategy } from './naming-strategy';
 import { AdministrativeClass } from './entities/administrative-class.entity';
 import { AlertStateHistory } from './entities/alert-state-history.entity';
 import { Alert } from './entities/alert.entity';
-import { AttendanceSummary } from './entities/attendance-summary.entity';
 import { AttendanceStatusMap } from './entities/attendance-status-map.entity';
 import { ClassSession } from './entities/class-session.entity';
 import { ContentAudience } from './entities/content-audience.entity';
@@ -21,7 +20,6 @@ import { SectionSourceCoverage } from './entities/section-source-coverage.entity
 import { SessionAttendance } from './entities/session-attendance.entity';
 import { AuditLog } from './entities/audit-log.entity';
 import { Course } from './entities/course.entity';
-import { CourseResult } from './entities/course-result.entity';
 import { Department } from './entities/department.entity';
 import { Enrollment } from './entities/enrollment.entity';
 import { EvaluationRun } from './entities/evaluation-run.entity';
@@ -65,6 +63,7 @@ import { Phase14SessionData1797700470930 } from './migrations/1797700470930-Phas
 import { Phase15DropOffCampus1797744583886 } from './migrations/1797744583886-Phase15DropOffCampus';
 import { Phase16ReplayTerm1797776483047 } from './migrations/1797776483047-Phase16ReplayTerm';
 import { Phase17RuleSetV31797814000000 } from './migrations/1797814000000-Phase17RuleSetV3';
+import { Phase18OneRuleSet1797931824678 } from './migrations/1797931824678-Phase18OneRuleSet';
 
 // Entity và migration: import trực tiếp từng class — KHÔNG dùng glob (docs/rules/01).
 export const ENTITIES = [
@@ -80,11 +79,9 @@ export const ENTITIES = [
   ImportErrorRow,
   Course,
   Enrollment,
-  AttendanceSummary,
   LmsActivity,
   LmsQuizAttempt,
   LmsAssignmentSubmission,
-  CourseResult,
   Rule,
   RuleVersion,
   EvaluationRun,
@@ -133,6 +130,7 @@ const MIGRATIONS = [
   Phase15DropOffCampus1797744583886,
   Phase16ReplayTerm1797776483047,
   Phase17RuleSetV31797814000000,
+  Phase18OneRuleSet1797931824678,
 ];
 
 const POOL_MAX = { web: 20, worker: 10 } as const;

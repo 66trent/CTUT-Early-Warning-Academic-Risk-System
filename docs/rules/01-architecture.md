@@ -32,8 +32,8 @@ src/
     queue/             # BullMQ queue definitions
   workers/             # Entry point riêng cho BullMQ worker — build image Docker riêng
 scripts/               # db-init.ts, run-migrations.ts, seed.ts
-docs/                  # rules/, implement.md, demo-data/ (bộ dữ liệu demo + kết quả mong đợi)
-tests/                 # Vitest; dùng docs/demo-data làm fixture nghiệm thu
+docs/                  # rules/, implement.md, du-lieu/HK2_2025/ (dữ liệu mô phỏng + kết quả mong đợi)
+tests/                 # Vitest; dùng docs/du-lieu/HK2_2025 làm fixture nghiệm thu
 ```
 
 - MUST: tách `services/` khỏi `actions/`. Logic tính toán thuần (đặc biệt `rule-engine/evaluator/`) test được không cần session/DB thật.
@@ -75,7 +75,7 @@ tests/                 # Vitest; dùng docs/demo-data làm fixture nghiệm thu
 ## BullMQ Worker
 
 - MUST: worker chạy container Docker riêng, không chung process với Next.js server; worker tự khởi tạo `DataSource` riêng.
-- MUST: có các queue: `import-batch-process`, `evaluation-run` (kèm 1 job lặp chạy mỗi đêm — xem `05`), `send-notifications`, `moodle-sync` (Phase 10b–10c — chạy 1 job/lần; job: 1 lần đồng bộ, gom sự kiện 30 giây / học kỳ, dò thay đổi định kỳ, đồng bộ đêm, hạn nộp; `12`). jobId BullMQ không được chứa `:`. Mỗi `EvaluationRun` là 1 job (`jobId` = `EvaluationRun.id`) tính cả RiskScore lẫn 10 luật theo lô 200 sinh viên — `08` yêu cầu 2 đường kích hoạt dùng chung 1 job (thay cho 2 queue `calculate-risk-score`/`evaluate-hard-triggers` cũ).
+- MUST: có các queue: `import-batch-process`, `evaluation-run` (kèm 1 job lặp chạy mỗi đêm — xem `05`), `send-notifications`, `moodle-sync` (Phase 10b–10c — chạy 1 job/lần; job: 1 lần đồng bộ, gom sự kiện 30 giây / học kỳ, dò thay đổi định kỳ, đồng bộ đêm, hạn nộp; `12`). jobId BullMQ không được chứa `:`. Mỗi `EvaluationRun` là 1 job (`jobId` = `EvaluationRun.id`) tính cả RiskScore lẫn mọi luật theo lô 200 sinh viên — `08` yêu cầu 2 đường kích hoạt dùng chung 1 job (thay cho 2 queue `calculate-risk-score`/`evaluate-hard-triggers` cũ).
 - MUST: mọi job idempotent — dùng khóa nghiệp vụ làm BullMQ `jobId` để chặn job trùng.
 - MUST: job lỗi có retry giới hạn (`attempts: 3`, backoff exponential), không để lỗi biến mất âm thầm.
 

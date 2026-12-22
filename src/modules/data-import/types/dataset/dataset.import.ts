@@ -210,7 +210,7 @@ async function rollbackDataset(
 export const datasetImport: DatasetImportDefinition = {
   kind: 'dataset',
   dataType: 'COURSE_DATASET',
-  label: 'Bộ dữ liệu chuẩn (theo buổi)',
+  label: 'Dữ liệu lớp học phần',
   requiresTerm: true,
   templatePath: `${DATASET_TEMPLATE_DIR}.zip`,
 

@@ -1,10 +1,6 @@
 import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { formatVnDateTime } from '@/lib/dates';
 import type { ImportCourseCard } from '@/db/entities/import-batch.entity';
-
-/** `YYYY-MM-DD` → `dd/mm/yyyy`. */
-const dmy = (date: string) => date.split('-').reverse().join('/');
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -40,40 +36,6 @@ function CourseCard({ card, staged }: { card: ImportCourseCard; staged: boolean 
             <span className="text-muted-foreground"> (tự suy: bỏ 2 số cuối mã lớp học phần)</span>
           )}
         </Row>
-        {card.snapshotDates && (
-          <Row label="Điểm danh">
-            {card.totalPeriods ? `${card.totalPeriods} tiết · ` : ''}
-            {card.snapshotDates.length > 3
-              ? `${card.snapshotDates.length} ngày chốt, mới nhất ${dmy(card.snapshotDates.at(-1) ?? '')}`
-              : `ngày chốt ${card.snapshotDates.map(dmy).join(', ')}`}
-            {card.previousSnapshotDate && (
-              <span className="block text-xs text-muted-foreground">
-                Lần nhập trước: chốt {dmy(card.previousSnapshotDate)}
-              </span>
-            )}
-          </Row>
-        )}
-        {card.activities && (
-          <Row label="Bài LMS">
-            <ul className="flex flex-col gap-0.5">
-              {card.activities.map((a) => (
-                <li key={a.key}>
-                  {a.name}
-                  <span className="text-muted-foreground">
-                    {a.dueAt ? ` · hạn ${formatVnDateTime(a.dueAt)}` : ' · không có hạn nộp'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Row>
-        )}
-        {card.publishedDates && (
-          <Row label="Kết quả">
-            {card.credits ? `${card.credits} tín chỉ` : 'chưa có số tín chỉ'}
-            {card.publishedDates.length > 0 &&
-              ` · công bố ${card.publishedDates.map(dmy).join(', ')}`}
-          </Row>
-        )}
         <Row label="Sinh viên">
           {card.studentCount} sinh viên
           {card.classes.length > 0 && (

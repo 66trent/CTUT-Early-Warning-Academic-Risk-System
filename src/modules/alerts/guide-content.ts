@@ -16,7 +16,7 @@ export const ADVISOR_GUIDE: QuickGuide = {
     },
     {
       title: 'Mở cảnh báo, đọc lý do',
-      text: 'Mỗi cảnh báo ghi rõ dấu hiệu theo nguồn (điểm danh, bài LMS, kết quả) kèm số liệu và ngày dữ liệu.',
+      text: 'Mỗi cảnh báo ghi rõ dấu hiệu theo nguồn (điểm danh, bài, truy cập khóa học) kèm số liệu và ngày dữ liệu.',
     },
     {
       title: 'Xác nhận rồi liên hệ sinh viên',
@@ -34,7 +34,7 @@ export const STUDENT_GUIDE: QuickGuide = {
   steps: [
     {
       title: 'Theo dõi việc học của chính bạn',
-      text: 'Mỗi học phần có số tiết vắng so với ngưỡng không được dự thi, số bài trắc nghiệm và thực hành đã nộp, kết quả khi khóa điểm.',
+      text: 'Mỗi học phần có số buổi vắng so với ngưỡng không được dự thi, số bài đến hạn đã nộp và số tài liệu đã mở.',
     },
     {
       title: 'Điều nên chú ý',

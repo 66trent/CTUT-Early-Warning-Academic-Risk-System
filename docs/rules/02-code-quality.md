@@ -22,7 +22,7 @@ Xem `00-project-context.md` cho glossary. File này quy định tiêu chuẩn co
 
 ## Kiểm thử
 
-- MUST: mỗi rule nghiệp vụ (`ATT-*`, `LMS-*`, `ACA-*`, `COMB-*`) có ít nhất 1 test case Vitest đặt tên theo mã luật, ví dụ:
+- MUST: mỗi rule nghiệp vụ (`ATT-*`, `LMS-*`, `ENG-*`, `COMB-*`) có ít nhất 1 test case Vitest đặt tên theo mã luật, ví dụ:
   ```ts
   describe('ATT-01: tỷ lệ vắng không phép', () => {
     it('MEDIUM khi vắng không phép 2/16 buổi (12.5%)', () => { ... })
@@ -32,7 +32,7 @@ Xem `00-project-context.md` cho glossary. File này quy định tiêu chuẩn co
 - MUST: coverage tối thiểu — `modules/rule-engine/**` ≥ 90%; `modules/data-import/**` ≥ 80%; các module khác ≥ 60%.
 - MUST: có test riêng cho chính sách dữ liệu thiếu — 3 tình huống thiếu 0/1/2/3 trong 3 nhóm chỉ số phải cho đúng 3 kết quả `FULL`/`PARTIAL`/`INSUFFICIENT`.
 - MUST: có test riêng chống temporal leakage — RiskScore tính tại thời điểm t không được thay đổi khi thêm dữ liệu phát sinh sau t vào fixture.
-- MUST: có test nghiệm thu nạp toàn bộ `docs/demo-data/` theo đúng thứ tự trong `docs/demo-data/KET_QUA_MONG_DOI.md`, chạy đánh giá với `asOf` ghi trong file, và so khớp ĐÚNG danh sách cảnh báo mong đợi (thừa hay thiếu đều là lỗi). Khi luật đổi, sửa file kết quả mong đợi trước, rồi mới sửa code.
+- MUST: có test nghiệm thu trên `docs/du-lieu/HK2_2025/` (Phase 18), so khớp ĐÚNG và ĐỦ từng dấu hiệu với `ket-qua-mong-doi.json` (thừa hay thiếu đều là lỗi) trên cả 3 đường: nhập bộ dữ liệu, chạy lại theo tuần, đồng bộ Moodle. Kết quả mong đợi do `tinh_ket_qua.py` tính ĐỘC LẬP từ lời đặc tả, không dùng code của hệ thống. Khi luật đổi: sửa `08` và `tinh_ket_qua.py` trước, tính lại, rồi mới sửa code. MUST NOT chỉnh dữ liệu hay kết quả mong đợi chỉ để test xanh.
 - SHOULD: dùng Playwright cho luồng end-to-end quan trọng: nhập file có lỗi → xem dòng lỗi → sửa và nhập lại; CVHT xác nhận cảnh báo và ghi can thiệp.
 
 ## Checklist bắt buộc trước khi merge Pull Request

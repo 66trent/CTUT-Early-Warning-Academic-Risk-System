@@ -16,7 +16,7 @@ const COLORS = ['#2563eb', '#0d9488', '#ca8a04', '#7c3aed', '#db2777'];
 const day = (iso: string) => formatVnDate(iso).slice(0, 5);
 
 /**
- * Tỷ lệ vắng (%) theo ngày chốt của từng học phần + vạch ngưỡng của luật ATT-01 đang áp dụng
+ * Tỷ lệ vắng cộng dồn (%) sau từng buổi của từng học phần + vạch ngưỡng của luật ATT-01 đang áp dụng
  * (không ghi cứng — docs/rules/02).
  */
 export function AttendanceChart({

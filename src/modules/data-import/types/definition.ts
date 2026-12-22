@@ -8,7 +8,7 @@ export interface RowError {
   detail: string;
 }
 
-/** Cảnh báo không chặn nạp (VD điểm chữ lệch điểm tổng kết) — ghi vào `ImportBatch.warnings`. */
+/** Cảnh báo không chặn nạp (VD buổi học trùng giờ) — ghi vào `ImportBatch.warnings`. */
 export interface RowWarning {
   code: string;
   message: string;
@@ -36,12 +36,6 @@ export interface CardInput {
   derivedCode: boolean;
   sectionCode: string;
   studentId: string;
-  totalPeriods?: number;
-  /** `YYYY-MM-DD`. */
-  snapshotDate?: string;
-  activity?: { key: string; name: string; dueAt: string | null };
-  credits?: number;
-  publishedDate?: string | null;
 }
 
 /**
@@ -122,7 +116,7 @@ export interface DatasetPassPlan {
 export type DatasetSummary = ImportDatasetSummary;
 
 /**
- * Loại nhập gồm nhiều loại file trong 1 lô (bộ dữ liệu chuẩn bản 3 — docs/rules/12): nhận diện
+ * Loại nhập gồm nhiều loại file trong 1 lô (bộ dữ liệu lớp học phần — docs/rules/12): nhận diện
  * từng file theo tên, đọc theo thứ tự phụ thuộc, các file dùng chung 1 ngữ cảnh của lượt đọc.
  */
 export interface DatasetImportDefinition extends ImportTypeInfo {

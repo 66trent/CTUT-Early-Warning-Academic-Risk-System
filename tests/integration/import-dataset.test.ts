@@ -27,7 +27,7 @@ import {
 import { cleanupDemo, vn } from '../helpers/demo-setup';
 import {
   confirmAndLoad,
-  demoStudentsCsv,
+  testStudentsCsv,
   IMPORT_ACTOR,
   noEnqueue,
   TEST_CLASSES,
@@ -46,7 +46,7 @@ const COURSE = 'TST0102408';
 const TEMPLATE_DIR = 'public/templates/bo-du-lieu-chuan';
 const meta = { dataType: 'COURSE_DATASET', termId: TERM, parentBatchId: null };
 
-/** File mẫu đổi sang mã thử: KTPM2411 → TSTK2411 (sinh viên demo v2), mã lớp học phần → TST…. */
+/** File mẫu đổi sang mã thử: KTPM2411 → TSTK2411 (20 sinh viên thử), mã lớp học phần → TST…. */
 function templateFiles(extra: Record<string, string[]> = {}) {
   return readdirSync(TEMPLATE_DIR)
     .filter((f) => f.endsWith('.csv'))
@@ -124,7 +124,7 @@ beforeAll(async () => {
     endDate: vn('2027-05-30', '23:59:59'),
     isCurrent: false,
   });
-  const students = await uploadAndValidate(ds, 'tst-01_sinh_vien.csv', demoStudentsCsv());
+  const students = await uploadAndValidate(ds, 'tst-01_sinh_vien.csv', testStudentsCsv());
   await confirmAndLoad(ds, students.id);
 });
 

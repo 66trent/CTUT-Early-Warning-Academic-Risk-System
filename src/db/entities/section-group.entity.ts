@@ -12,7 +12,7 @@ import { ImportBatch } from './import-batch.entity';
 import { Term } from './term.entity';
 
 /**
- * Nhóm trong 1 lớp học phần (bản 3 — docs/rules/10), VD nhóm thực hành. Buổi / bài / tài liệu
+ * Nhóm trong 1 lớp học phần (docs/rules/10), VD nhóm thực hành. Buổi / bài / tài liệu
  * theo nhóm chỉ áp dụng cho thành viên (`SectionGroupMember`). Thành viên = danh sách nhóm hiện
  * tại của khóa (giới hạn "đổi nhóm giữa kỳ" — docs/rules/08).
  */

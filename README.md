@@ -2,11 +2,11 @@
 
 Đồ án tốt nghiệp — Trường Đại học Kỹ thuật - Công nghệ Cần Thơ.
 
-Hệ thống phát hiện **dấu hiệu rủi ro học tập** của sinh viên từ 4 nguồn dữ liệu (điểm danh theo tiết, bài trắc nghiệm LMS, bài thực hành LMS, kết quả học phần đã khóa điểm) bằng **12 luật nghiệp vụ cấu hình được**, tạo **cảnh báo sớm mang tính tham khảo** gửi Cố vấn học tập xử lý. Hệ thống KHÔNG sửa tình trạng học vụ chính thức của sinh viên.
+Hệ thống phát hiện **dấu hiệu rủi ro học tập** của sinh viên từ dữ liệu lớp học phần trên Moodle (điểm danh từng buổi, bài trắc nghiệm và bài nộp, truy cập khóa học) bằng **14 luật nghiệp vụ cấu hình được**, tạo **cảnh báo sớm mang tính tham khảo** gửi Cố vấn học tập xử lý. Hệ thống KHÔNG sửa tình trạng học vụ chính thức của sinh viên.
 
 - 3 vai trò: **Admin** (nhập dữ liệu, cấu hình luật, giám sát — chỉ đọc cảnh báo), **Cố vấn học tập** (xác nhận, can thiệp, đóng cảnh báo), **Sinh viên** (xem tình hình học tập của mình).
 - Công nghệ: Next.js 16 · PostgreSQL 16 · TypeORM · Better Auth · BullMQ + Redis · MinIO · Tailwind 4 + shadcn/ui · Recharts · Docker.
-- Tài liệu: luật nghiệp vụ `docs/rules/08-business-rules-catalog.md` · dữ liệu demo + kết quả mong đợi `docs/demo-data/KET_QUA_MONG_DOI.md` · kịch bản demo `docs/demo-script.md` · báo cáo kiểm tra `docs/bao-cao/` · ảnh màn hình `docs/screenshots/` (mục 6).
+- Tài liệu: luật nghiệp vụ `docs/rules/08-business-rules-catalog.md` · dữ liệu mô phỏng + kết quả mong đợi `docs/du-lieu/HK2_2025/` · kịch bản trình bày `docs/demo-script.md` · báo cáo kiểm tra `docs/bao-cao/` · ảnh màn hình `docs/screenshots/` (mục 6).
 
 ## 1. Chạy trên máy sạch
 
@@ -48,7 +48,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 docker compose --profile dev up -d --build
 ```
 
-**Tạo bảng và dữ liệu nền** (7 khoa, Admin đầu tiên, 12 luật):
+**Tạo bảng và dữ liệu nền** (7 khoa, Admin đầu tiên, 14 luật):
 
 ```bash
 npm run db:init
@@ -64,13 +64,13 @@ npm run seed
 
 Mở http://localhost:3000 → tab **Cán bộ** → đăng nhập bằng `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD`. Trang **Bắt đầu** hướng dẫn từng bước vận hành.
 
-**Nạp sẵn bộ dữ liệu demo** (tùy chọn, cần `DEMO_MODE=true`): tạo 6 lớp Khoa CNTT (110 sinh viên, CVHT GV001–GV006), học kỳ 2 + 3 2024–2025 và học kỳ 1 2025–2026, nhập bộ demo v4 (9 đợt nhiều file — `docs/demo-data/KET_QUA_MONG_DOI.md`; thêm `--evaluate=2` để chạy luôn 2 mốc đánh giá).
+**Nạp sẵn bộ dữ liệu HK2_2025** (tùy chọn, cần `DEMO_MODE=true`): 5 lớp học phần, 326 sinh viên **mô phỏng**, Cố vấn học tập GV001–GV005, học kỳ 2 2025–2026 (`docs/du-lieu/HK2_2025/README.md`). `--evaluate=3` đánh giá luôn 3 mốc tuần 6, 10, 15.
 
 ```bash
-npm run demo:reset -- --yes
+npm run demo:reset -- --yes --evaluate=3
 ```
 
-`demo:reset` **XÓA toàn bộ dữ liệu** rồi dựng lại bộ demo chuẩn (tự sao lưu vào `backups/` trước khi xóa). Trình diễn: `docs/demo-script.md` (kịch bản 10 phút + "hội đồng hỏi gì → mở gì"); lời nói cho người trình bày: `docs/bao-cao/kich-ban-thuyet-trinh.md`.
+`demo:reset` **XÓA toàn bộ dữ liệu** rồi dựng lại bộ HK2_2025 (tự sao lưu vào `backups/` trước khi xóa). Trình bày: `docs/demo-script.md`.
 
 | Địa chỉ | Dùng để |
 |---|---|
@@ -98,7 +98,7 @@ Kiểm tra trước khi gửi PR (CI chạy đúng thứ tự này):
 npm run typecheck && npm run lint && npm run format:check && npm run migration:check && npm test && npm run build
 ```
 
-Kiểm thử giao diện end-to-end (Playwright, 2 luồng: nạp nhiều file có dòng lỗi → sửa → nạp lại; Cố vấn học tập xác nhận + ghi can thiệp — chạy trên máy, cần app ở cổng 3000 và đã `npm run demo:reset -- --yes --evaluate=2`):
+Kiểm thử giao diện end-to-end (Playwright, 2 luồng: nạp nhiều file có dòng lỗi → sửa → nạp lại; Cố vấn học tập xác nhận + ghi can thiệp — chạy trên máy, cần app ở cổng 3000 và đã `npm run demo:reset -- --yes --evaluate=3`):
 
 ```bash
 npm run test:e2e
@@ -141,12 +141,14 @@ npm run restore -- backups/<file>.dump
 
 | Lệnh | Việc |
 |---|---|
-| `npm run demo:reset -- --yes` | Xóa dữ liệu, dựng lại bộ demo chuẩn |
+| `npm run demo:reset -- --yes` | Xóa dữ liệu, dựng lại bộ HK2_2025 |
+| `npm run ghep -- <thư mục 4 file>` | Ghép 4 file giảng viên thành bộ dữ liệu lớp học phần + báo cáo kiểm tra |
+| `npm run chay-lai -- --help` | Chạy lại học kỳ theo từng tuần |
 | `npm run templates:build` | Sinh file mẫu `.xlsx` từ mẫu `.csv` (`public/templates/`) |
 | `npm run perf:seed`, `npm run perf:measure` | Đo hiệu năng trên DB riêng `*_perf` (`docs/bao-cao/02-hieu-nang.md`) |
 | `npm run backup`, `npm run restore` | Sao lưu / khôi phục |
 | `npm run screenshots` | Chụp lại ảnh màn hình (mục 6) |
-| `npm run moodle:up`, `npm run moodle:setup` | Moodle 5.3 demo ở http://localhost:8080 + web service chỉ đọc + dữ liệu demo (`docs/huong-dan-moodle.md`) |
+| `npm run moodle:up`, `moodle:setup`, `moodle:hoc-ky` | Moodle 5.3 ở http://localhost:8080, web service chỉ đọc, dựng học kỳ mô phỏng (`docs/huong-dan-moodle.md`) |
 
 ## 6. Ảnh màn hình
 
@@ -155,7 +157,7 @@ npm run restore -- backups/<file>.dump
 Chụp lại (cần app ở cổng 3000, `DEMO_MODE=true`):
 
 ```bash
-npm run demo:reset -- --yes --evaluate=2
+npm run demo:reset -- --yes --evaluate=3
 ```
 
 ```bash
@@ -163,13 +165,3 @@ npm run screenshots
 ```
 
 Lệnh báo trang nào bị tràn ngang (kiểm tra giao diện điện thoại).
-
-Bộ ảnh sau chốt học kỳ (`light-desktop-30…33`: cảnh báo ngành HTTT, luật học lực, sa sút qua học kỳ, điểm A = 3,8) — chạy đủ 3 mốc rồi chụp:
-
-```bash
-npm run demo:reset -- --yes --evaluate
-```
-
-```bash
-npm run screenshots -- --closed
-```

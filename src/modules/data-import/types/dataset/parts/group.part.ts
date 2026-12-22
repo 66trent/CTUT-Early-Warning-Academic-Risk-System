@@ -21,7 +21,7 @@ export interface GroupDatasetRow extends SectionRow {
 
 /**
  * `nhom.csv` — nhóm trong lớp học phần + thành viên (1 dòng / thành viên). Nạp lại chỉ thêm, không
- * xóa thành viên cũ (như bản 2 — giới hạn "đổi nhóm giữa kỳ", docs/rules/08).
+ * xóa thành viên cũ (giới hạn "đổi nhóm giữa kỳ", docs/rules/08).
  */
 export const groupPart: DatasetPart<GroupDatasetRow> = {
   key: 'nhom',

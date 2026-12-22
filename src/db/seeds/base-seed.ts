@@ -89,7 +89,7 @@ export async function seedBase(dataSource: DataSource, auth: Auth, env: Env): Pr
     )
     .orIgnore()
     .execute();
-  // 2 bộ luật (bộ 2: 12 luật, bộ 3: 14 luật) + RISK-SCORE mỗi bộ, ngưỡng mặc định (docs/rules/08) — cần Admin làm người cấu hình.
+  // 14 luật + RISK-SCORE, ngưỡng mặc định (docs/rules/08) — cần Admin làm người cấu hình.
   const rulesCreated = await dataSource.transaction((em) => seedRules(em, SEED_ADMIN_USER_ID));
   return { departments, adminCreated, rulesCreated };
 }

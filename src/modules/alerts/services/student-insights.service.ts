@@ -6,23 +6,18 @@ import {
   type Severity,
   SEVERITY_ORDER,
 } from '@/db/enums';
-import {
-  type AttendanceThresholdDto,
-  getAttendanceThreshold,
-  getStudentTermGpas,
-  type TermGpaDto,
-} from '@/modules/rule-engine/services/student-academic.service';
-import { type SignalSource, sourceOf, sourcesFor } from './alert-presentation';
+import { SIGNAL_SOURCES, type SignalSource, sourceOf } from './alert-presentation';
+import { type StudentProfileDto } from './student-profile.service';
 
 /**
  * Phần "nhìn nhanh" của hồ sơ sinh viên (Cố vấn học tập, Admin — docs/rules/07): mức theo nguồn,
- * diễn biến tỷ lệ vắng, ĐTB các học kỳ, dòng thời gian. GỌI SAU assertScope ở trang.
+ * diễn biến tỷ lệ vắng theo buổi, dòng thời gian. GỌI SAU assertScope ở trang.
  */
 
 export interface AttendanceSeriesDto {
   courseId: string;
   courseName: string;
-  /** Tỷ lệ vắng (%) tại từng ngày chốt — cùng cách tính với ATT-01 (có phép theo cấu hình). */
+  /** Tỷ lệ vắng cộng dồn (%) sau từng buổi — cùng cách tính với ATT-01. */
   points: { date: string; rate: number }[];
 }
 
@@ -30,15 +25,12 @@ export type TimelineEventDto =
   | { kind: 'ALERT_DETECTED'; at: string; severity: Severity }
   | { kind: 'ALERT_STATUS'; at: string; toStatus: AlertStatus }
   | { kind: 'INTERVENTION'; at: string; interventionType: InterventionType; followUp: boolean }
-  | { kind: 'ATTENDANCE'; at: string; courseName: string; absences: number; totalPeriods: number }
-  | { kind: 'RESULT'; at: string; courseName: string; letterGrade: string; passed: boolean };
+  | { kind: 'ABSENCE'; at: string; courseName: string; excused: boolean };
 
 export interface StudentInsightsDto {
   /** Mức nặng nhất theo nguồn trong dấu hiệu hiện tại của cảnh báo chưa đóng (null = không có). */
   sources: { source: SignalSource; severity: Severity | null }[];
-  threshold: AttendanceThresholdDto | null;
   attendance: AttendanceSeriesDto[];
-  gpas: TermGpaDto[];
   timeline: TimelineEventDto[];
 }
 
@@ -55,10 +47,7 @@ async function sourceLevels(studentId: string, termId: string) {
      WHERE a.student_id = $1 AND a.term_id = $2 AND a.status = ANY($3)`,
     [studentId, termId, OPEN_ALERT_STATUSES],
   );
-  const term = await (
-    await getDataSource()
-  ).query<{ is_replay: boolean }[]>('SELECT is_replay FROM terms WHERE term_id = $1', [termId]);
-  return sourcesFor(term[0]?.is_replay ?? false).map((source) => ({
+  return SIGNAL_SOURCES.map((source) => ({
     source,
     severity: rows
       .filter((r) => sourceOf(r.rule_code) === source)
@@ -66,102 +55,28 @@ async function sourceLevels(studentId: string, termId: string) {
   }));
 }
 
-async function attendanceSeries(
-  studentId: string,
-  termId: string,
-  countExcused: boolean,
-): Promise<AttendanceSeriesDto[]> {
-  const rows = await (
-    await getDataSource()
-  ).query<
-    {
-      course_id: string;
-      course_name: string | null;
-      snapshot_date: Date;
-      total_periods: number;
-      excused_absence: number;
-      unexcused_absence: number;
-    }[]
-  >(
-    `SELECT e.course_id, co.course_name, x.snapshot_date, x.total_periods,
-       x.excused_absence, x.unexcused_absence
-     FROM attendance_summaries x
-     JOIN enrollments e ON e.enrollment_id = x.enrollment_id
-     LEFT JOIN courses co ON co.course_id = e.course_id
-     WHERE e.student_id = $1 AND e.term_id = $2
-     ORDER BY e.course_id, x.snapshot_date`,
-    [studentId, termId],
-  );
-  const series = new Map<string, AttendanceSeriesDto>();
-  for (const r of rows) {
-    const s = series.get(r.course_id) ?? {
-      courseId: r.course_id,
-      courseName: r.course_name ?? r.course_id,
-      points: [],
-    };
-    const absences = r.unexcused_absence + (countExcused ? r.excused_absence : 0);
-    s.points.push({
-      date: iso(r.snapshot_date),
-      rate: r.total_periods > 0 ? Math.round((absences / r.total_periods) * 1000) / 10 : 0,
-    });
-    series.set(r.course_id, s);
-  }
-  return [...series.values()];
-}
-
 /**
  * Dòng thời gian (người dùng chốt 2026-10-19): cảnh báo (phát hiện, đổi trạng thái), can thiệp
- * (CHỈ loại — không có nội dung, docs/rules/04), ngày chốt điểm danh và công bố điểm. Mới nhất trước.
+ * (CHỈ loại — không có nội dung, docs/rules/04) và các buổi vắng. Mới nhất trước.
  */
-async function timeline(studentId: string, termId: string): Promise<TimelineEventDto[]> {
+async function timeline(profile: StudentProfileDto): Promise<TimelineEventDto[]> {
   const ds = await getDataSource();
-  const [alerts, history, interventions, attendance, results] = await Promise.all([
+  const key = [profile.studentId, profile.termId];
+  const [alerts, history, interventions] = await Promise.all([
     ds.query<{ first_detected_at: Date; severity: Severity }[]>(
       `SELECT first_detected_at, severity FROM alerts WHERE student_id = $1 AND term_id = $2`,
-      [studentId, termId],
+      key,
     ),
     ds.query<{ changed_at: Date; to_status: AlertStatus }[]>(
       `SELECT h.changed_at, h.to_status FROM alert_state_history h
        JOIN alerts a ON a.alert_id = h.alert_id
        WHERE a.student_id = $1 AND a.term_id = $2 AND h.from_status IS NOT NULL`,
-      [studentId, termId],
+      key,
     ),
     ds.query<{ performed_at: Date; type: InterventionType; status: string }[]>(
       `SELECT i.performed_at, i.type, i.status FROM interventions i
        JOIN alerts a ON a.alert_id = i.alert_id WHERE a.student_id = $1 AND a.term_id = $2`,
-      [studentId, termId],
-    ),
-    ds.query<
-      {
-        snapshot_date: Date;
-        course_name: string | null;
-        course_id: string;
-        total_periods: number;
-        excused_absence: number;
-        unexcused_absence: number;
-      }[]
-    >(
-      `SELECT x.snapshot_date, co.course_name, e.course_id, x.total_periods,
-         x.excused_absence, x.unexcused_absence
-       FROM attendance_summaries x JOIN enrollments e ON e.enrollment_id = x.enrollment_id
-       LEFT JOIN courses co ON co.course_id = e.course_id
-       WHERE e.student_id = $1 AND e.term_id = $2`,
-      [studentId, termId],
-    ),
-    ds.query<
-      {
-        published_at: Date;
-        course_name: string | null;
-        course_id: string;
-        letter_grade: string;
-        passed: boolean;
-      }[]
-    >(
-      `SELECT r.published_at, co.course_name, e.course_id, r.letter_grade, r.passed
-       FROM course_results r JOIN enrollments e ON e.enrollment_id = r.enrollment_id
-       LEFT JOIN courses co ON co.course_id = e.course_id
-       WHERE e.student_id = $1 AND e.term_id = $2`,
-      [studentId, termId],
+      key,
     ),
   ]);
   const events: TimelineEventDto[] = [
@@ -181,34 +96,36 @@ async function timeline(studentId: string, termId: string): Promise<TimelineEven
       interventionType: i.type,
       followUp: i.status === 'FOLLOW_UP',
     })),
-    ...attendance.map((x): TimelineEventDto => ({
-      kind: 'ATTENDANCE',
-      at: iso(x.snapshot_date),
-      courseName: x.course_name ?? x.course_id,
-      absences: x.excused_absence + x.unexcused_absence,
-      totalPeriods: x.total_periods,
-    })),
-    ...results.map((r): TimelineEventDto => ({
-      kind: 'RESULT',
-      at: iso(r.published_at),
-      courseName: r.course_name ?? r.course_id,
-      letterGrade: r.letter_grade,
-      passed: r.passed,
-    })),
+    ...profile.courses.flatMap((c) =>
+      (c.snapshot?.attendance.absences ?? []).map((a): TimelineEventDto => ({
+        kind: 'ABSENCE',
+        at: a.date,
+        courseName: c.courseName,
+        excused: a.excused,
+      })),
+    ),
   ];
   return events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, TIMELINE_LIMIT);
 }
 
-export async function getStudentInsights(
-  studentId: string,
-  termId: string,
-): Promise<StudentInsightsDto> {
-  const threshold = await getAttendanceThreshold();
-  const [sources, attendance, gpas, events] = await Promise.all([
-    sourceLevels(studentId, termId),
-    attendanceSeries(studentId, termId, threshold?.countExcused ?? true),
-    getStudentTermGpas(studentId),
-    timeline(studentId, termId),
+export async function getStudentInsights(profile: StudentProfileDto): Promise<StudentInsightsDto> {
+  const [sources, events] = await Promise.all([
+    sourceLevels(profile.studentId, profile.termId),
+    timeline(profile),
   ]);
-  return { sources, threshold, attendance, gpas, timeline: events };
+  return {
+    sources,
+    attendance: profile.courses.flatMap((c) =>
+      c.snapshot && c.snapshot.attendance.points.length > 0
+        ? [
+            {
+              courseId: c.courseId,
+              courseName: c.courseName,
+              points: c.snapshot.attendance.points,
+            },
+          ]
+        : [],
+    ),
+    timeline: events,
+  };
 }

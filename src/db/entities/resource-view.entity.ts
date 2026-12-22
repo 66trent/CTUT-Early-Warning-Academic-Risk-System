@@ -12,7 +12,7 @@ import { ImportBatch } from './import-batch.entity';
 import { LearningResource } from './learning-resource.entity';
 
 /**
- * Lượt mở ĐẦU TIÊN 1 tài liệu của 1 sinh viên (bản 3 — docs/rules/10). Số lần mở cả kỳ là dữ
+ * Lượt mở ĐẦU TIÊN 1 tài liệu của 1 sinh viên (docs/rules/10). Số lần mở cả kỳ là dữ
  * liệu tương lai, không lưu.
  */
 @Entity('resource_views')

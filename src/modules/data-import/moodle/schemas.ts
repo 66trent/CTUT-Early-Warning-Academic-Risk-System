@@ -1,139 +1,123 @@
 /**
- * Zod cho phần phản hồi web service Moodle mà EWARS dùng (dữ liệu từ ngoài — docs/rules/02).
- * Chỉ khai báo trường cần; trường thừa được bỏ qua. Thời gian Moodle là Unix timestamp (giây, UTC).
- * Đối chiếu mã nguồn Moodle 5.3 + mod_attendance (docs/tich-hop-moodle.md mục 2).
+ * Zod cho phản hồi web service Moodle EWARS dùng (docs/tich-hop-moodle.md mục 2b). Chỉ khai báo trường
+ * cần. Ngoài `core_webservice_get_site_info`, mọi hàm do plugin `local_ewars` cung cấp (Phase 18) —
+ * phản hồi KHÔNG có họ tên, địa chỉ IP.
  */
 import { z } from 'zod';
 
-const int = z.number().int();
-const ts = z.number().int().nonnegative();
+const id = z.number().int();
+const text = z
+  .string()
+  .nullish()
+  .transform((v) => v ?? '');
+const flag = z.number().int().transform(Boolean);
 
 export const siteInfoSchema = z.object({
   sitename: z.string(),
-  release: z.string(),
   username: z.string(),
+  release: z.string(),
   functions: z.array(z.object({ name: z.string() })),
 });
-export type MoodleSiteInfo = z.infer<typeof siteInfoSchema>;
 
-export const courseSchema = z.object({
-  id: int,
-  shortname: z.string(),
-  fullname: z.string(),
-  idnumber: z.string().default(''),
-  startdate: ts.default(0),
-  enddate: ts.default(0),
-});
-export const coursesByFieldSchema = z.object({ courses: z.array(courseSchema) });
-export type MoodleCourse = z.infer<typeof courseSchema>;
-
-export const courseContentsSchema = z.array(
+/** `local_ewars_get_courses`. */
+export const moodleCoursesSchema = z.array(
   z.object({
-    modules: z
-      .array(z.object({ modname: z.string(), instance: int, name: z.string() }))
-      .default([]),
+    id,
+    shortname: z.string(),
+    fullname: z.string(),
+    idnumber: text,
+    startdate: z.number(),
+    enddate: z.number(),
   }),
 );
 
-export const enrolledUserSchema = z.object({
-  id: int,
-  idnumber: z.string().optional(),
-  email: z.string().optional(),
-  roles: z.array(z.object({ shortname: z.string() })).default([]),
-});
-export const enrolledUsersSchema = z.array(enrolledUserSchema);
-export type MoodleEnrolledUser = z.infer<typeof enrolledUserSchema>;
-
-export const quizSchema = z.object({
-  id: int,
-  course: int,
-  name: z.string(),
-  timeopen: ts.default(0),
-  timeclose: ts.default(0),
-  /** Có từ Moodle 5.3 (hạn nộp của bài trắc nghiệm); bản cũ không có → dùng `timeclose`. */
-  duedate: ts.optional(),
-  grade: z.number(),
-  sumgrades: z.number(),
-});
-export const quizzesSchema = z.object({ quizzes: z.array(quizSchema) });
-export type MoodleQuiz = z.infer<typeof quizSchema>;
-
-export const quizAttemptSchema = z.object({
-  id: int,
-  userid: int,
-  attempt: int,
-  /** `inprogress` / `overdue` / `finished` / `abandoned`. */
-  state: z.string(),
-  preview: int.default(0),
-  timestart: ts,
-  timefinish: ts.default(0),
-  sumgrades: z.number().nullable().optional(),
-});
-export const quizAttemptsSchema = z.object({ attempts: z.array(quizAttemptSchema) });
-export type MoodleQuizAttempt = z.infer<typeof quizAttemptSchema>;
-
-export const assignmentSchema = z.object({
-  id: int,
-  name: z.string(),
-  duedate: ts.default(0),
-  cutoffdate: ts.default(0),
-  allowsubmissionsfromdate: ts.default(0),
-});
-export const assignmentsSchema = z.object({
-  courses: z.array(z.object({ id: int, assignments: z.array(assignmentSchema) })),
-});
-export type MoodleAssignment = z.infer<typeof assignmentSchema>;
-
-export const submissionSchema = z.object({
-  userid: int,
-  /** `new` / `draft` / `submitted` / `reopened`. */
-  status: z.string(),
-  timemodified: ts,
-});
-export const submissionsSchema = z.object({
-  assignments: z.array(z.object({ assignmentid: int, submissions: z.array(submissionSchema) })),
-});
-export type MoodleSubmission = z.infer<typeof submissionSchema>;
-
-export const userFlagsSchema = z.object({
-  assignments: z.array(
+/** `local_ewars_get_course_snapshot`. */
+export const courseSnapshotSchema = z.object({
+  course: z.object({
+    id,
+    shortname: z.string(),
+    fullname: z.string(),
+    idnumber: text,
+    startdate: z.number(),
+    enddate: z.number(),
+    release: text,
+  }),
+  students: z.array(
+    z.object({ userid: id, idnumber: text, email: text, enrolled: z.number().int() }),
+  ),
+  groups: z.array(z.object({ id, name: z.string(), idnumber: text, members: z.array(id) })),
+  groupings: z.array(z.object({ id, name: z.string(), groupids: z.array(id) })),
+  sections: z.array(
+    z.object({ id, number: z.number().int(), name: text, visible: flag, availability: text }),
+  ),
+  modules: z.array(
     z.object({
-      assignmentid: int,
-      userflags: z.array(z.object({ userid: int, extensionduedate: ts.optional() })),
+      cmid: id,
+      type: z.string(),
+      instance: id,
+      name: z.string(),
+      idnumber: text,
+      added: z.number().int(),
+      visible: flag,
+      section: id,
+      availability: text,
+      due: z.number().int(),
+      opens: z.number().int(),
+      maxgrade: z.number(),
+      overrides: z.array(z.object({ groupid: id, userid: id, due: z.number().int() })),
     }),
   ),
-});
-
-/** Sổ điểm cả lớp (`gradereport_user_get_grade_items`, `userid=0`) — chỉ dùng dò thay đổi (Phase 10c). */
-export const gradeItemsSchema = z.object({
-  usergrades: z.array(
+  gradeitems: z.array(
     z.object({
-      userid: int,
-      gradeitems: z
-        .array(
-          z.object({
-            id: int,
-            graderaw: z.number().nullable().optional(),
-            gradedatesubmitted: ts.nullable().optional(),
-            gradedategraded: ts.nullable().optional(),
-          }),
-        )
-        .default([]),
+      id,
+      itemtype: z.string(),
+      itemmodule: text,
+      iteminstance: z.number().int(),
+      name: text,
+      grademax: z.number(),
+      sortorder: z.number().int(),
     }),
   ),
+  grades: z.array(z.object({ itemid: id, userid: id, grade: z.number() })),
+  sessions: z.array(
+    z.object({
+      id,
+      groupid: id,
+      start: z.number().int(),
+      duration: z.number().int(),
+      description: text,
+      early: z.number().int(),
+    }),
+  ),
+  statuses: z.array(z.object({ id, acronym: z.string(), description: text, deleted: flag })),
+  marks: z.array(z.object({ sessionid: id, userid: id, statusid: id })),
+  activity: z.object({
+    submissions: z.number().int(),
+    lastsubmission: z.number().int(),
+    attempts: z.number().int(),
+    lastattempt: z.number().int(),
+  }),
 });
-export type MoodleGradeItems = z.infer<typeof gradeItemsSchema>;
 
-export const attendanceSessionSchema = z.object({
-  id: int,
-  groupid: int.default(0),
-  sessdate: ts,
-  /** Giây. */
-  duration: ts,
-  statuses: z.array(z.object({ id: int, acronym: z.string() })),
-  attendance_log: z
-    .array(z.object({ studentid: z.coerce.number().int(), statusid: z.coerce.number().int() }))
-    .default([]),
+/** `local_ewars_get_course_logs` — 1 trang nhật ký (id tăng dần). */
+export const courseLogsSchema = z.object({
+  events: z.array(
+    z.object({
+      id,
+      t: z.number().int(),
+      name: z.string(),
+      userid: id,
+      relateduserid: id,
+      objectid: id,
+      cmid: id,
+      extra: text,
+    }),
+  ),
+  more: z.boolean(),
 });
-export const attendanceSessionsSchema = z.array(attendanceSessionSchema);
-export type MoodleAttendanceSession = z.infer<typeof attendanceSessionSchema>;
+
+export type MoodleCourse = z.infer<typeof moodleCoursesSchema>[number];
+export type CourseSnapshot = z.infer<typeof courseSnapshotSchema>;
+export type SnapshotStudent = CourseSnapshot['students'][number];
+export type SnapshotModule = CourseSnapshot['modules'][number];
+export type RawLogEvent = z.infer<typeof courseLogsSchema>['events'][number];

@@ -20,7 +20,7 @@ import { defaultStudentMessage } from '@/modules/alerts/services/student-email-t
 import { cleanupDemo, DEMO, endOf, evaluate, setupDemo } from '../helpers/demo-setup';
 import { useMemoryStorage } from '../helpers/import-helpers';
 
-/** Phase 12 — Cố vấn học tập gửi email cho sinh viên (docs/rules/06), dữ liệu bộ demo v2 (TST). */
+/** Phase 12 — Cố vấn học tập gửi email cho sinh viên (docs/rules/06), trên học kỳ thử. */
 let ds: DataSource;
 const queued: string[] = [];
 const notify = (ids: readonly string[]) => {
@@ -60,12 +60,12 @@ describe('Phase 12: ô gửi email trong chi tiết cảnh báo', () => {
     expect(forAdmin?.studentEmail).toBeNull();
     const info = forAdvisor?.studentEmail;
     expect(info?.defaultMessage).toBe(
-      defaultStudentMessage(info?.termName ?? '', ['ATT-01', 'COMB-01', 'LMS-03']),
+      defaultStudentMessage(info?.termName ?? '', ['ATT-01', 'ATT-05', 'COMB-01', 'LMS-05']),
     );
     expect(info?.studentEmail).toMatch(/@student\.ctuet\.edu\.vn$/);
     expect(info?.lastSentAt).toBeNull();
-    // Luật kết hợp không liệt kê (đã có câu gợi ý); còn ATT-01 + LMS-03.
-    expect(info?.signals).toHaveLength(2);
+    // Luật kết hợp không liệt kê (đã có câu gợi ý); còn ATT-01, ATT-05, LMS-05.
+    expect(info?.signals).toHaveLength(3);
     expect(Object.getPrototypeOf(info)).toBe(Object.prototype);
   });
 });

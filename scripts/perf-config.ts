@@ -6,5 +6,4 @@ export const PERF = {
   courses: 40,
   coursesPerStudent: 5,
   currentTerm: 'PHK1_2026',
-  previousTerm: 'PHK2_2025',
 } as const;

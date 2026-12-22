@@ -1,6 +1,6 @@
 /**
  * npm run seed       — dữ liệu nền bắt buộc: 7 khoa + tài khoản Admin đầu tiên (từ biến môi trường).
- * npm run seed:demo  — thêm dữ liệu nền demo theo docs/demo-data/KET_QUA_MONG_DOI.md.
+ * npm run seed:demo  — thêm dữ liệu nền demo theo docs/du-lieu/HK2_2025/README.md.
  *                      Chỉ chạy khi DEMO_MODE=true.
  * Idempotent: chạy lại không tạo trùng, không đổi mật khẩu đã có.
  */
@@ -15,12 +15,12 @@ async function main(): Promise<void> {
   const env = getEnv();
   const report = await seedBase(await getDataSource(), getAuth(), env);
   console.log(
-    `seed — ${report.departments} khoa, 5 ngành Khoa CNTT; Admin ${report.adminCreated ? 'đã tạo' : 'đã có sẵn'} (${env.ADMIN_SEED_EMAIL}); ${report.rulesCreated} phiên bản luật mới (bộ 2: 12 luật, bộ 3: 14 luật, mỗi bộ thêm RISK-SCORE).`,
+    `seed — ${report.departments} khoa, 5 ngành Khoa CNTT; Admin ${report.adminCreated ? 'đã tạo' : 'đã có sẵn'} (${env.ADMIN_SEED_EMAIL}); ${report.rulesCreated} phiên bản luật mới (14 luật + RISK-SCORE).`,
   );
   if (process.argv.includes('--demo')) {
     const demo = await seedDemo(await getDataSource(), getAuth(), env);
     console.log(
-      `seed:demo — 6 Cố vấn học tập (${demo.advisorsCreated} mới), 6 lớp Khoa CNTT, học kỳ HK2_2024, HK3_2024, HK1_2025 (hiện tại).`,
+      `seed:demo — 5 Cố vấn học tập (${demo.advisorsCreated} mới), 5 lớp Khoa CNTT, học kỳ HK2_2025 (hiện tại).`,
     );
   }
 }

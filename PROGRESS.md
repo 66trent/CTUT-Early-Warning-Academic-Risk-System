@@ -363,3 +363,14 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Agent sửa theo nguyên tắc sẵn có: `ATT-05` + hồ sơ sinh viên lấy ngưỡng cấm thi / cách đếm vắng có phép theo `ATT-01` (bỏ 2 trường riêng của `ATT-05`); `OVERRIDE_TIME_UNKNOWN` đếm cả hạn nhóm; trung vị `LMS-08` bỏ em đã rút; hồ sơ nạp dữ liệu lớp học phần 1 lần thay vì 1 lần / học phần.
 - Test: thêm ca cho LMS-06 (Cao, MISSING), LMS-07 (không báo, lấy lúc thêm bài, nộp trễ loại), ATT-03, LMS-04, ENG-03, ATT-05 theo ATT-01, bài nghi lỗi (4 ca); `tests/helpers/v3-oracle.ts` tính lại ATT-01/04/05, LMS-05/06 thẳng từ bộ dữ liệu → khớp DB của lệnh chạy lại ở tuần 6/10/15/21 (224 dấu hiệu, kể cả số "Vắng V/T buổi").
 - Chạy lại bản diễn tập `CL1_2025` (sao lưu `backups/ewars-20261221-102951.dump`): không có bài nghi lỗi, kết quả giữ 40/59 em. Rules sửa: `06`, `08`, `11`, `implement.md`.
+
+## Phase 18 — Dữ liệu HK2_2025, đồng bộ Moodle mới, 1 bộ luật (2026-12-22, nhánh `phase-18`)
+
+- Chốt đầu phase: cấu trúc lớp mô phỏng dùng được cho học máy, dữ liệu hiển thị không có chữ "demo / mẫu / dựng lại" (tài liệu đi kèm ghi rõ là mô phỏng); sao lưu rồi xóa 2 bảng cũ (`backups/do-an-3-truoc-phase-18-20261222.dump`, giữ lâu dài); DB máy dựng lại.
+- Dữ liệu: `npm run moodle:hoc-ky` dựng 5 lớp học phần trên Moodle (326 sinh viên, 335 lượt đăng ký, 19 tuần), xuất 4 file, ghép. Kết quả mong đợi do `tinh_ket_qua.py` tính độc lập, khớp hệ thống 100% ở 19 tuần.
+- Đồng bộ Moodle: 3 hàm đọc của plugin `local_ewars` + bộ ghép dùng chung với `npm run ghep` → cùng dữ liệu với đường 4 file; 1 lô / khóa; token hết cần quyền ghi. Migration `Phase18OneRuleSet`: 1 bộ 14 luật, xóa bảng điểm danh theo tiết + kết quả học phần.
+- Gỡ: 8 luật cũ, 4 loại nhập + file mẫu, test bộ v2–v4, 2 script số liệu bài báo (`weight-sensitivity`, `explanation-audit`) — chạy lại ở tag `v1-do-an-3`.
+- Lỗi tìm được và sửa: sự kiện Moodle nghẽn ~20 phút sau khi EWARS tắt; hồ sơ sinh viên 2,4 giây ở quy mô 5.000 SV (nay 75 ms); `chay-lai` không nhận thư mục cha.
+- Kiểm tra: 510 test, typecheck, lint, format, migration:check, build, e2e 2/2 xanh; độ phủ rule-engine 92,1%, data-import 84,8%. Thử thật: điểm danh vắng trên Moodle, 1–2 phút sau cảnh báo tăng mức + chuông.
+- Cần bàn với GVHD: ngưỡng báo rộng (tuần 15: 208/326 em có dấu hiệu, nhãn nguy cơ 31,3%). Chưa có: danh sách lớp thật, 4 file thật, phiên bản Moodle trường.
+- Tự kiểm tra: `docs/demo-script.md` (GV001 → KTPM2411901; Admin → Kết nối Moodle; `npm run chay-lai`).

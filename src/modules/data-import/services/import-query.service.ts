@@ -13,7 +13,7 @@ import {
   pageOffset,
   resolveSort,
 } from '@/lib/list-params';
-import { allImportTypes, availableImportTypes, getImportDefinition } from '../types/registry';
+import { allImportTypes, getImportDefinition } from '../types/registry';
 import { getRollbackEligibility, isBatchBusy } from './import-batch.service';
 import { DATASET_PARTS } from '../types/dataset/dataset.import';
 import { listBatchStatusMaps, type StatusMapItemDto } from './attendance-status-map.service';
@@ -98,7 +98,7 @@ export interface ImportErrorRowDto {
 }
 
 export interface ImportFormOptionsDto {
-  /** Loại Admin còn được tự tải lên (không gồm loại bản 2 đã ngừng). */
+  /** Loại Admin tự tải lên được. */
   types: { dataType: string; label: string; requiresTerm: boolean; templatePath: string }[];
   /** Mọi loại, cho bộ lọc lịch sử (lô cũ / lô Moodle mang loại đã ngừng). */
   historyTypes: { dataType: string; label: string }[];
@@ -154,7 +154,7 @@ export async function getImportFormOptions(): Promise<ImportFormOptionsDto> {
     }),
   ]);
   return {
-    types: availableImportTypes(),
+    types: allImportTypes(),
     historyTypes: allImportTypes().map((t) => ({ dataType: t.dataType, label: t.label })),
     terms: terms
       .filter((t) => !t.closedAt)
@@ -319,9 +319,6 @@ export async function getImportBatchDetail(batchId: string): Promise<ImportBatch
       ...c,
       sectionCodes: [...c.sectionCodes],
       classes: c.classes.map((x) => ({ ...x })),
-      ...(c.snapshotDates ? { snapshotDates: [...c.snapshotDates] } : {}),
-      ...(c.activities ? { activities: c.activities.map((a) => ({ ...a })) } : {}),
-      ...(c.publishedDates ? { publishedDates: [...c.publishedDates] } : {}),
     })),
     warnings: readWarnings(batch.warnings).map((w) => ({
       row: w.row,

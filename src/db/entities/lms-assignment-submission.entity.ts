@@ -14,7 +14,7 @@ import { LmsActivity } from './lms-activity.entity';
 
 /**
  * Trạng thái nộp 1 bài thực hành của 1 sinh viên (docs/rules/10). Không lưu điểm — giảng viên
- * có thể chưa chấm; cảnh báo chỉ dựa trạng thái nộp (LMS-03, LMS-04). Nạp lại = cập nhật.
+ * có thể chưa chấm; cảnh báo chỉ dựa trạng thái nộp (LMS-02, LMS-04). Nạp lại = cập nhật.
  */
 @Entity('lms_assignment_submissions')
 @Index(['enrollmentId', 'activityId'], { unique: true })
@@ -27,7 +27,7 @@ export class LmsAssignmentSubmission {
   @Column({ type: 'uuid' })
   enrollmentId!: string;
 
-  /** Bài thực hành (`LmsActivity` loại ASSIGNMENT). */
+  /** Bài nộp (`LmsActivity` loại ASSIGNMENT). */
   @Column({ type: 'uuid' })
   activityId!: string;
 
@@ -38,16 +38,9 @@ export class LmsAssignmentSubmission {
   @Column({ type: 'timestamptz', nullable: true })
   submittedAt!: Date | null;
 
-  /** Bản 3: lần nộp đầu trong nhật ký — luật dùng cột này nếu có (docs/rules/08). */
+  /** Lần nộp đầu trong nhật ký — luật dùng cột này nếu có (docs/rules/08). */
   @Column({ type: 'timestamptz', nullable: true })
   firstSubmittedAt!: Date | null;
-
-  /**
-   * Hạn nộp riêng của sinh viên này (gia hạn — cột `han_rieng`, Phase 10b). NULL = theo hạn chung
-   * `LmsActivity.dueAt`. LMS-03 không tính "không nộp" khi hạn riêng chưa qua; LMS-04 so với hạn riêng.
-   */
-  @Column({ type: 'timestamptz', nullable: true })
-  extendedDueAt!: Date | null;
 
   /** Lô cập nhật gần nhất. */
   @Column({ type: 'uuid' })

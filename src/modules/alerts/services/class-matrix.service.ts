@@ -1,16 +1,13 @@
 import { getDataSource } from '@/db/data-source';
 import { type AlertStatus, type Severity, SEVERITY_ORDER } from '@/db/enums';
 
-/** Cột "Cả học kỳ" — luật xét cả học kỳ (học lực, kết hợp), `scopeId = studentId`. */
-export const TERM_COLUMN = '__TERM__';
-
 export interface MatrixRowDto {
   studentId: string;
   fullName: string;
   /** Cảnh báo chưa đóng của sinh viên trong học kỳ (null = không có). */
   alertId: string | null;
   alertStatus: AlertStatus | null;
-  /** Mức dấu hiệu nặng nhất theo cột (mã học phần hoặc TERM_COLUMN). */
+  /** Mức dấu hiệu nặng nhất theo mã học phần. */
   cells: Record<string, Severity>;
   /** Học phần sinh viên có đăng ký trong học kỳ. */
   enrolled: string[];
@@ -81,8 +78,7 @@ export async function getClassMatrix(
     const cells: Record<string, Severity> = {};
     for (const x of mine) {
       if (!x.severity || !x.scope_id) continue;
-      const column = x.scope_id === st.student_id ? TERM_COLUMN : x.scope_id;
-      if (rank(x.severity) > rank(cells[column] ?? null)) cells[column] = x.severity;
+      if (rank(x.severity) > rank(cells[x.scope_id] ?? null)) cells[x.scope_id] = x.severity;
     }
     const worst = Object.values(cells).reduce<Severity | null>(
       (w, s) => (rank(s) > rank(w) ? s : w),

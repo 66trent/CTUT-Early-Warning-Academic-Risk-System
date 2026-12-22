@@ -5,9 +5,9 @@ import { listTermOptions, pickTerm } from '@/modules/alerts/services/alert-terms
 import { getStudentProfile } from '@/modules/alerts/services/student-profile.service';
 import { getStudentInsights } from '@/modules/alerts/services/student-insights.service';
 import { formatVnDate } from '@/lib/dates';
+import { CourseSnapshotTable } from './course-snapshot-table';
 import { StudentInsightsPanel } from './student-insights';
-import { CourseSnapshotV3Table } from './student-profile-v3-view';
-import { CourseSnapshotTable } from './student-profile-view';
+
 import { TermFilter } from './term-filter';
 
 /** Hồ sơ học tập theo học phần — trang dùng chung; GỌI SAU assertScope ở trang. */
@@ -27,13 +27,10 @@ export async function StudentProfilePage({
 }) {
   const terms = await listTermOptions();
   const term = pickTerm(terms, requestedTerm);
-  const [profile, insights] = term
-    ? await Promise.all([
-        getStudentProfile(studentId, term.termId),
-        getStudentInsights(studentId, term.termId),
-      ])
-    : [null, null];
-  if (!profile || !term || !insights) notFound();
+  const profile = term ? await getStudentProfile(studentId, term.termId) : null;
+  if (!profile || !term) notFound();
+  const insights = await getStudentInsights(profile);
+  const { data } = profile;
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -46,27 +43,23 @@ export async function StudentProfilePage({
         <p className="mt-1 text-muted-foreground">Lớp {profile.classId}</p>
       </div>
       <TermFilter terms={terms} value={term.termId} />
-      <StudentInsightsPanel insights={insights} sessionBased={profile.replay !== null} />
+      <StudentInsightsPanel insights={insights} threshold={profile.threshold} />
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Học tập theo học phần · {profile.termName}</CardTitle>
           <CardDescription>
-            {profile.replay
-              ? `Số liệu tính đến hết tuần ${profile.replay.week} (${formatVnDate(profile.replay.asOf)}), cùng cách tính với luật cảnh báo.`
-              : 'Số liệu điểm danh lấy theo ngày chốt gần nhất.'}
+            {data
+              ? `Số liệu tính đến ${data.week ? `hết tuần ${data.week} (${formatVnDate(data.asOf)})` : `ngày ${formatVnDate(data.asOf)}`}, cùng cách tính với luật cảnh báo.`
+              : 'Chưa có số liệu của học kỳ.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {profile.replay ? (
-            <CourseSnapshotV3Table courses={profile.courses} />
-          ) : (
-            <CourseSnapshotTable
-              courses={profile.courses}
-              manageStudentId={
-                manageEnrollments && !profile.termClosed ? profile.studentId : undefined
-              }
-            />
-          )}
+          <CourseSnapshotTable
+            courses={profile.courses}
+            manageStudentId={
+              manageEnrollments && !profile.termClosed ? profile.studentId : undefined
+            }
+          />
         </CardContent>
       </Card>
     </div>

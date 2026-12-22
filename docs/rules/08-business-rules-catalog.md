@@ -2,7 +2,7 @@
 
 Xem `00-project-context.md` cho glossary/enum. File này là nguồn sự thật cho logic trong `modules/rule-engine`. MUST NOT tự thêm luật hoặc điều kiện ngoài file này. Mọi ngưỡng là giá trị mặc định, MUST đọc từ `RuleVersion.condition`, KHÔNG hard-code.
 
-> **Trạng thái cài đặt:** bản 3 chốt 2026-12-19 (Phase 13, cho NCKH); dữ liệu theo buổi / theo ngày cài ở Phase 14; **14 luật cài ở Phase 17 (2026-12-20)** — `src/modules/rule-engine/evaluator/v3/`. **Hai bộ chạy song song tới Phase 18** (người dùng chốt 2026-12-20): học kỳ chạy lại (`Term.isReplay`) dùng **bộ 3** (file này); học kỳ thường vẫn dùng **bộ 2** (`docs/rules/_luu-tru/08-business-rules-catalog-v2.md` — 12 luật, điểm danh theo tiết, học lực) vì đồng bộ Moodle bản 2, `demo:load` và bộ demo v4 còn ghi dữ liệu theo tiết. Phiên bản luật thuộc đúng 1 bộ (`RuleVersion.ruleSet`, `11`); trang Cấu hình luật chia 2 nhóm. Phase 18 xóa bộ 2 cùng các loại nhập cũ.
+> **Trạng thái cài đặt:** chốt 2026-12-19 (Phase 13), cài ở Phase 17, từ **Phase 18 (2026-12-22) là bộ luật DUY NHẤT** cho mọi học kỳ — `src/modules/rule-engine/evaluator/`. Bộ 12 luật cũ (điểm danh theo tiết, học lực) đã gỡ khỏi code; đặc tả lưu ở `docs/rules/_luu-tru/08-business-rules-catalog-v2.md`, code ở tag `v1-do-an-3`. Những câu dưới đây nhắc "bộ 2 / bộ 3 song song" là lịch sử quyết định.
 
 Thay đổi so với bản 2 (định hướng NCKH chốt 2026-12-18, rà lại 2026-12-19): chỉ dùng tương tác trên Moodle — bỏ nguồn kết quả học phần / điểm học lực; điểm danh theo **buổi** (không theo tiết); trắc nghiệm và nộp bài gộp thành "bài"; thêm nhóm **truy cập** (nhật ký khóa); độ mới dữ liệu tính theo buổi (bỏ `freshnessDays`); mỗi lý do có **câu hành động** cho Cố vấn học tập.
 
@@ -41,7 +41,7 @@ Một mã chỉ mang một nghĩa trong suốt lịch sử (phiên bản luật,
 
 **Căn cứ** "Nhóm đề xuất" = giả thuyết của nhóm, ngưỡng chưa hiệu chỉnh, kiểm định trong đề tài; khi viết báo cáo NCKH cần dẫn tài liệu nghiên cứu cho từng luật loại này — hiện CHƯA có, MUST NOT tự điền. "Góp ý giảng viên" ghi chi tiết ở tài liệu nội bộ (không ghi tên người vào repo).
 
-**Ngừng dùng** (giữ code + lịch sử, ẩn khỏi giao diện và bộ demo mới — `Rule.status` chuyển `ARCHIVED`, phiên bản đang dùng → `INACTIVE` (`11`), không tạo dấu hiệu mới): `ATT-02` (vắng tăng nhanh 14 ngày), `LMS-01` (bỏ bài trắc nghiệm, đếm bài), `LMS-03` (không nộp bài thực hành), `ACA-01..04`, `COMB-02`, thành phần học lực của điểm ưu tiên. Lý do: không còn thu kết quả học phần; điểm danh từng buổi cho phép đo vắng liên tiếp / nhịp vắng chính xác hơn; trắc nghiệm và nộp bài gộp thành "bài".
+**Đã gỡ** (Phase 18): `ATT-02` (vắng tăng nhanh 14 ngày), `LMS-01` (bỏ bài trắc nghiệm, đếm bài), `LMS-03` (không nộp bài thực hành), `ACA-01..04`, `COMB-02`, thành phần học lực của điểm ưu tiên. DB nào đã có dấu hiệu từ các luật này thì phiên bản luật chuyển `ARCHIVED` để cảnh báo cũ đọc được (`11`). Lý do: không còn thu kết quả học phần; điểm danh từng buổi cho phép đo vắng liên tiếp / nhịp vắng chính xác hơn; trắc nghiệm và nộp bài gộp thành "bài".
 
 Mọi luật bản 3 có phạm vi `PER_COURSE` (`scopeId` = `courseId`), xét `Enrollment` `REGISTERED` tại `asOf`. Không còn luật `PER_STUDENT`.
 
@@ -76,7 +76,7 @@ Mỗi lần chạy có mốc `asOf` (`EvaluationRun.asOf`); chạy lại cho NCK
 6. Chạy `ATT-*`, `LMS-*`, `ENG-*`; rồi `COMB-01` trên kết quả vừa có của cùng `Enrollment`.
 7. Gộp nguyên nhân (mục cuối). 8. Severity của `Alert` = max. 9. Tạo / cập nhật `Alert`. 10. Gửi thông báo theo `06`.
 
-Cách kích hoạt đánh giá giữ như bản 2 (tự động sau nạp, thủ công, lịch đêm, cùng 1 job, chỉ `RuleVersion` `ACTIVE`). **Chốt học kỳ** không còn bước tính học lực: lần chạy cuối `TERM_CLOSING` tính như mọi lần chạy rồi đặt `Term.closedAt`.
+Cách kích hoạt đánh giá (tự động sau nạp, thủ công, lịch đêm, cùng 1 job, chỉ `RuleVersion` `ACTIVE`). **Chốt học kỳ** không còn bước tính học lực: lần chạy cuối `TERM_CLOSING` tính như mọi lần chạy rồi đặt `Term.closedAt`.
 
 ## Tham số dùng chung — `condition` của `RISK-SCORE`
 
@@ -234,7 +234,9 @@ Cảnh báo nghi báo sai do các giới hạn này: Cố vấn học tập dùn
 - ~~#8~~ chốt 2026-12-20: không tính buổi / bài / tài liệu trước lúc ghi danh (mục "Của em" ở trên).
 - **Hỏi GVHD:** ngưỡng Đ2 (50%) và cách tính bài không nộp = 0; báo 2 con số (a)/(b) và (b) chỉ loại ca đã thỏa Đ1.
 
-## Gộp nguyên nhân & chống trùng cảnh báo (bước 7–9) — giữ như bản 2
+**Khối lượng cảnh báo trên dữ liệu mô phỏng** (Phase 18, ghi nhận — KHÔNG chỉnh ngưỡng theo): tuần 15 của `docs/du-lieu/HK2_2025` có 208/326 em (64%) mang dấu hiệu, trong khi nhãn "có nguy cơ" cuối kỳ là 31,3%. Dữ liệu là mô phỏng nên con số không kết luận được gì về lớp thật, nhưng cho thấy bộ ngưỡng mặc định báo rộng. Việc chỉnh ngưỡng làm ở Phase 19 bằng dữ liệu thật và ý kiến GVHD.
+
+## Gộp nguyên nhân & chống trùng cảnh báo (bước 7–9)
 
 - **1 `Alert` / sinh viên / học kỳ** — gộp mọi dấu hiệu `(ruleCode, scopeId)`; tối đa 1 `Alert` chưa đóng / `(studentId, termId)`. `severity` = max các dấu hiệu hiện tại.
 - Chưa có → tạo `OPEN` (thông báo). Đang mở → cập nhật; tăng mức → thông báo; lần chạy theo 1 học phần chỉ được TĂNG mức.

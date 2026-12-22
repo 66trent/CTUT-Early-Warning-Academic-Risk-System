@@ -1,0 +1,16 @@
+﻿ma_lop_hoc_phan,ma_tai_lieu,loai,ten,dang_luc,ap_dung,ma_nguon
+010100229901,FILE|tuan 1: tong quan du lieu lon,FILE,Tuần 1: Tổng quan dữ liệu lớn,2026-01-08T07:00:00+07:00,,731
+010100229901,FILE|tuan 2: he sinh thai hadoop,FILE,Tuần 2: Hệ sinh thái Hadoop,2026-01-15T12:00:00+07:00,,732
+010100229901,FILE|tuan 3: hdfs,FILE,Tuần 3: HDFS,2026-01-21T08:00:00+07:00,,733
+010100229901,FILE|tuan 4: mapreduce,FILE,Tuần 4: MapReduce,2026-01-27T09:00:00+07:00,,734
+010100229901,FILE|tuan 5: apache hive,FILE,Tuần 5: Apache Hive,2026-02-05T13:00:00+07:00,,735
+010100229901,FILE|tuan 6: apache spark,FILE,Tuần 6: Apache Spark,2026-02-25T09:00:00+07:00,,736
+010100229901,FILE|tuan 7: spark sql,FILE,Tuần 7: Spark SQL,2026-03-04T12:00:00+07:00,,737
+010100229901,FILE|tuan 8: tien xu ly du lieu,FILE,Tuần 8: Tiền xử lý dữ liệu,2026-03-12T10:00:00+07:00,,738
+010100229901,FILE|tuan 9: phan tich mo ta,FILE,Tuần 9: Phân tích mô tả,2026-03-17T10:00:00+07:00,,739
+010100229901,FILE|tuan 10: gom cum,FILE,Tuần 10: Gom cụm,2026-03-25T12:00:00+07:00,,740
+010100229901,FILE|tuan 11: phan lop,FILE,Tuần 11: Phân lớp,2026-04-02T11:00:00+07:00,,741
+010100229901,FILE|tuan 12: luat ket hop,FILE,Tuần 12: Luật kết hợp,2026-04-09T12:00:00+07:00,,742
+010100229901,FILE|tuan 13: du lieu dong,FILE,Tuần 13: Dữ liệu dòng,2026-04-14T10:00:00+07:00,,743
+010100229901,FILE|tuan 14: truc quan hoa du lieu,FILE,Tuần 14: Trực quan hóa dữ liệu,2026-04-21T10:00:00+07:00,,744
+010100229901,FILE|tuan 15: on tap cuoi ky,FILE,Tuần 15: Ôn tập cuối kỳ,2026-04-30T12:00:00+07:00,,745

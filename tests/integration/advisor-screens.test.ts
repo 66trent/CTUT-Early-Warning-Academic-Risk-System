@@ -7,19 +7,19 @@ import { Severity, UserRole } from '@/db/enums';
 import { firstPage } from '@/lib/list-params';
 import { exportAlerts } from '@/modules/alerts/services/alert-export.service';
 import { listAdvisorAlerts } from '@/modules/alerts/services/alert-query.service';
-import { getClassMatrix, TERM_COLUMN } from '@/modules/alerts/services/class-matrix.service';
+import { getClassMatrix } from '@/modules/alerts/services/class-matrix.service';
 import {
   listInAppNotificationsPaged,
   markInAppNotificationRead,
 } from '@/modules/alerts/services/notification.service';
+import { getStudentProfile } from '@/modules/alerts/services/student-profile.service';
 import { getStudentInsights } from '@/modules/alerts/services/student-insights.service';
-import { getAttendanceThreshold } from '@/modules/rule-engine/services/student-academic.service';
-import { cleanupDemo, DEMO, endOf, evaluate, setupDemo } from '../helpers/demo-setup';
+import { cleanupDemo, DEMO, endOf, evaluate, NNLT, setupDemo } from '../helpers/demo-setup';
 import { useMemoryStorage } from '../helpers/import-helpers';
 
 /**
  * Phase 8e — màn hình Cố vấn học tập và sinh viên: danh sách có lọc + phân trang, xuất file (phạm
- * vi, chống chèn công thức, Audit Log), thông báo, ma trận, hồ sơ (bộ demo v2).
+ * vi, chống chèn công thức, Audit Log), thông báo, ma trận, hồ sơ.
  */
 let ds: DataSource;
 
@@ -150,23 +150,20 @@ describe('Thông báo, ma trận, hồ sơ', () => {
     expect(Object.keys(s908?.cells ?? {}).length).toBeGreaterThan(0);
     expect(s908?.alertId).not.toBeNull();
     expect(m?.rows[0]?.worst).toBe(Severity.CRITICAL);
-    expect(
-      Object.keys(m?.rows[0]?.cells ?? {}).every((k) => k === TERM_COLUMN || k.startsWith('TST')),
-    ).toBe(true);
+    expect(Object.keys(m?.rows[0]?.cells ?? {}).every((k) => k.startsWith('TST'))).toBe(true);
     expect(await getClassMatrix(DEMO.advisorB, 'TSTK2411', DEMO.hk1)).toBeNull();
   });
 
-  it('hồ sơ: ngưỡng vắng đọc từ luật đang áp dụng, diễn biến vắng, ĐTB, dòng thời gian', async () => {
-    const threshold = await getAttendanceThreshold();
-    expect(threshold?.percent).toBe(20);
-    const insights = await getStudentInsights('TSTK2411908', DEMO.hk1);
+  it('hồ sơ: ngưỡng vắng đọc từ luật đang áp dụng, diễn biến vắng theo buổi, dòng thời gian', async () => {
+    const profile = await getStudentProfile('TSTK2411904', DEMO.hk1);
+    if (!profile) throw new Error('không có hồ sơ');
+    const nnlt = profile.courses.find((c) => c.courseId === NNLT);
+    expect(nnlt?.snapshot?.attendance).toMatchObject({ absent: 3, total: 15 });
+    const insights = await getStudentInsights(profile);
     expectPlain(insights);
-    expect(insights.threshold).toEqual(threshold);
-    expect(insights.attendance.length).toBeGreaterThan(0);
-    expect(insights.sources.find((s) => s.source === 'LMS')?.severity).not.toBeNull();
+    expect(insights.attendance.find((a) => a.courseId === NNLT)?.points.at(-1)?.rate).toBe(20);
+    expect(insights.sources.find((s) => s.source === 'ATTENDANCE')?.severity).toBe(Severity.HIGH);
     expect(insights.timeline.some((e) => e.kind === 'ALERT_DETECTED')).toBe(true);
-    expect(insights.timeline.some((e) => e.kind === 'ATTENDANCE')).toBe(true);
-    expect(insights.gpas).toHaveLength(1);
-    expect(insights.gpas[0]?.gpa).not.toBeNull();
+    expect(insights.timeline.filter((e) => e.kind === 'ABSENCE')).toHaveLength(3);
   });
 });

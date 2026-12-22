@@ -1,5 +1,5 @@
 /**
- * Đọc giá trị ô của bộ dữ liệu chuẩn bản 3 (docs/rules/12). Hàm thuần. Khác file bản 2: thời
+ * Đọc giá trị ô của bộ dữ liệu chuẩn (docs/rules/12). Hàm thuần. Khác file bản 2: thời
  * gian là ISO 8601 CÓ múi giờ (`2027-02-15T07:30:00+07:00`) — không đoán múi giờ.
  */
 import { LEARNING_RESOURCE_TYPES, type LearningResourceType } from '@/db/enums';
