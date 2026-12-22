@@ -6,7 +6,7 @@ Nguồn sự thật duy nhất về nghiệp vụ và mô hình dữ liệu củ
 
 CTUT-EWARS (Early Warning Academic Risk System): hệ thống phát hiện dấu hiệu rủi ro học tập của sinh viên dựa trên luật nghiệp vụ có thể cấu hình.
 
-> **Hai bản — đọc đúng bản.** **Bản 2 — ĐANG CHẠY** (code hiện tại, Phase 8a, chốt 2026-10-18 theo ảnh hệ thống trường + Quy chế 336/QĐ-ĐHKTCN): 12 luật, nguồn = điểm danh tổng hợp (theo tiết), LMS (bài trắc nghiệm + trạng thái nộp bài thực hành), kết quả học phần đã khóa điểm; đặc tả lưu ở `docs/rules/_luu-tru/08-business-rules-catalog-v2.md`. **Bản 3 — ĐANG CÀI** (cho NCKH, người dùng duyệt 2026-12-19; Phase 14 xong 2026-12-20: bảng + nạp bộ dữ liệu chuẩn, luật CHƯA dùng): 14 luật ở `08`, chỉ dùng tương tác trên Moodle — điểm danh từng buổi, bài (trắc nghiệm + nộp bài), truy cập theo ngày; mô hình dữ liệu mới ở các mục "Thiết kế bản 3" của `09`–`12`; cài ở Phase 14 (dữ liệu — xong), 15 (lệnh ghép 4 file), 16 (chạy lại theo tuần), 17 (luật). Tên bảng bản 3 đã chốt theo entity ở Phase 14. Ở file này, mục nào không ghi bản là chung cho cả hai.
+> **Hai bản — đọc đúng bản. Chạy song song tới Phase 18** (người dùng chốt 2026-12-20). **Bản 2** (Phase 8a, chốt 2026-10-18 theo ảnh hệ thống trường + Quy chế 336/QĐ-ĐHKTCN) — dùng cho **học kỳ thường**: 12 luật, nguồn = điểm danh tổng hợp (theo tiết), LMS (bài trắc nghiệm + trạng thái nộp bài thực hành), kết quả học phần đã khóa điểm; đặc tả lưu ở `docs/rules/_luu-tru/08-business-rules-catalog-v2.md`. **Bản 3** (cho NCKH, người dùng duyệt 2026-12-19; cài xong Phase 14–17, 2026-12-20) — dùng cho **học kỳ chạy lại** (`Term.isReplay`): 14 luật ở `08`, chỉ dùng tương tác trên Moodle — điểm danh từng buổi, bài (trắc nghiệm + nộp bài), truy cập theo ngày; mô hình dữ liệu ở các mục "bản 3" của `09`–`12`. Phase 18 chuyển đồng bộ Moodle sang bản 3 rồi xóa bản 2. Ở file này, mục nào không ghi bản là chung cho cả hai.
 
 Nguồn điểm danh + LMS từ Phase 10 (chốt hướng 2026-11-07; 10a–10c xong — Chạy tay + Tự động): ngoài nạp file, đồng bộ CHỈ ĐỌC từ Moodle (Web service REST + plugin `local_ewars` đẩy sự kiện; chế độ Tự động / Chạy tay) — thiết kế ở `docs/tich-hop-moodle.md`. Kết quả học phần vẫn chỉ nạp file.
 
@@ -45,7 +45,7 @@ Cách có tài khoản: `STUDENT` chỉ đăng nhập Google OAuth bằng email 
 3. Trong học kỳ (hằng tuần): nhập điểm danh tổng hợp + bài trắc nghiệm + trạng thái nộp bài thực hành → chạy đánh giá → `Alert` → CVHT xử lý → sinh viên xem. Học phần nào khóa điểm thì nhập kết quả học phần đó ngay (`ACA-01` báo không đạt).
 4. Cuối kỳ: đủ kết quả các học phần → đánh giá (`ACA-02/03/04`) → chốt học kỳ (lần chạy cuối `TERM_CLOSING` rồi `closedAt`). Kết quả không đạt là căn cứ nhận diện học lại ở học kỳ sau (`COMB-02`).
 
-**Bản 3 — thiết kế, CHƯA cài** (NCKH HK2 2026–2027: chỉ thu dữ liệu trong kỳ, chạy lại sau kỳ):
+**Bản 3 — đã cài cho học kỳ chạy lại** (Phase 14–17; NCKH HK2 2026–2027: chỉ thu dữ liệu trong kỳ, chạy lại sau kỳ; bước 5 làm ở Phase 18):
 
 1. Dữ liệu nền như bản 2: danh sách lớp học phần + lớp sinh hoạt thật (người dùng xin) → lớp sinh hoạt → nhập Sinh viên.
 2. Cuối kỳ mỗi giảng viên gửi 4 file (sao lưu khóa không kèm sinh viên, điểm danh, sổ điểm, nhật ký khóa) → **lệnh ghép** (terminal, Phase 15) → **bộ dữ liệu chuẩn** của từng lớp học phần + báo cáo kiểm tra chéo. Bộ dữ liệu chuẩn KHÔNG chứa họ tên, chỉ MSSV (`12`).

@@ -210,7 +210,7 @@ export default async function EvaluationRunPage({
                   />
                   <span>
                     <span className="font-medium tabular-nums">
-                      {[w.studentId, w.courseId].filter(Boolean).join(' · ')}:
+                      {[w.studentId, w.sectionCode ?? w.courseId].filter(Boolean).join(' · ')}:
                     </span>{' '}
                     {w.message}
                   </span>

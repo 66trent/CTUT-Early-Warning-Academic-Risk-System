@@ -18,6 +18,7 @@ import {
   resetReplayTerm,
 } from '@/modules/data-import/services/replay-reset.service';
 import { runReplayWeek } from '@/modules/data-import/services/replay.service';
+import { getStudentProfile } from '@/modules/alerts/services/student-profile.service';
 import {
   DATASET_FILE_KEYS,
   type DatasetTables,
@@ -29,6 +30,7 @@ import {
   requestAutoEvaluation,
   requestEvaluation,
 } from '@/modules/rule-engine/services/evaluation-run.service';
+import { getRuleDefinitionV3 } from '@/modules/rule-engine/evaluator/v3/rules';
 import { cleanupDemo, vn } from '../helpers/demo-setup';
 import {
   confirmAndLoad,
@@ -37,6 +39,7 @@ import {
   uploadAndValidate,
   useMemoryStorage,
 } from '../helpers/import-helpers';
+import { ORACLE_RULES, oracleHits } from '../helpers/v3-oracle';
 
 /**
  * Phase 16 — lệnh chạy lại theo tuần trên bộ dữ liệu ghép từ khóa diễn tập (`tests/fixtures/ghep-4-file`,
@@ -126,6 +129,53 @@ async function termCounts() {
 
 const run = (week: number) => runReplayWeek({ termId: TERM, week, tables, notify });
 
+/**
+ * Phase 17: học kỳ chạy lại đánh giá bằng bộ luật 3 — chỉ phiên bản `V3`, điểm ưu tiên 3 nhóm
+ * (điểm danh · bài · truy cập), kiểm tra chất lượng theo lớp học phần. Bài theo nhóm không còn bị
+ * tính "không nộp" cho cả lớp (bộ 2 báo `LMS-03` cho mọi em).
+ */
+async function expectRuleSetV3(last: EvaluationRun | undefined) {
+  const sets = await ds.query<{ rule_set: string; rule_code: string }[]>(
+    `SELECT DISTINCT v.rule_set, t.rule_code FROM rule_triggers t
+       JOIN rule_versions v ON v.id = t.rule_version_id WHERE t.term_id = $1`,
+    [TERM],
+  );
+  expect(new Set(sets.map((r) => r.rule_set))).toEqual(new Set(['V3']));
+  expect(sets.map((r) => r.rule_code)).toContain('ATT-01');
+  expect(sets.map((r) => r.rule_code)).not.toContain('LMS-03');
+  const config = await ds.query<{ rule_set: string; rule_code: string }[]>(
+    `SELECT DISTINCT v.rule_set, v.rule_code FROM risk_score_logs r
+       JOIN rule_versions v ON v.id = r.rule_version_id WHERE r.evaluation_run_id = $1`,
+    [last?.id],
+  );
+  expect(config).toEqual([{ rule_set: 'V3', rule_code: 'RISK-SCORE' }]);
+  const groups = await ds.query<{ grp: string }[]>(
+    `SELECT DISTINCT c->>'group' AS grp FROM risk_score_logs r,
+       jsonb_array_elements(r.components_used) c WHERE r.evaluation_run_id = $1 ORDER BY 1`,
+    [last?.id],
+  );
+  expect(groups.map((g) => g.grp)).toEqual(['ATTENDANCE', 'ENGAGEMENT', 'LMS']);
+  expect(last?.dataWarnings?.every((w) => w.sectionCode === SECTION)).toBe(true);
+  await expectProfileMatchesAtt01();
+}
+
+/** Hồ sơ sinh viên ở học kỳ chạy lại: số buổi vắng khớp lý do ATT-01 (cùng phép tính, cùng mốc). */
+async function expectProfileMatchesAtt01() {
+  const [hit] = await ds.query<{ student_id: string; reason: string }[]>(
+    `SELECT t.student_id, t.reason FROM rule_triggers t
+       JOIN evaluation_runs r ON r.id = t.evaluation_run_id
+      WHERE t.term_id = $1 AND t.rule_code = 'ATT-01'
+      ORDER BY r.as_of DESC, t.student_id LIMIT 1`,
+    [TERM],
+  );
+  const profile = await getStudentProfile(hit.student_id, TERM);
+  expect(profile?.replay?.week).toBe(WEEKS);
+  const course = profile?.courses.find((c) => c.v3);
+  const a = course?.v3?.attendance;
+  expect(hit.reason).toContain(`Vắng ${a?.absent}/${a?.total} buổi`);
+  expect(course?.v3?.lms.due).toBeGreaterThan(0);
+}
+
 beforeAll(async () => {
   ds = await getDataSource();
   useMemoryStorage();
@@ -213,11 +263,52 @@ describe('Lệnh chạy lại theo tuần (Phase 16)', () => {
     expect((await ds.getRepository(Term).findOneByOrFail({ termId: TERM })).replayWeek).toBe(WEEKS);
     const batches = await ds.getRepository(ImportBatch).findBy({ termId: TERM });
     expect(batches.every((b) => b.performedBy === REPLAY_SYSTEM_USER_ID)).toBe(true);
-    // Cảnh báo thật xuất hiện dần (luật bài bản 2 trên dữ liệu chuẩn) — có thông báo cho Cố vấn.
+    // Cảnh báo thật xuất hiện dần — có thông báo cho Cố vấn.
     const counts = await termCounts();
     expect(counts.alerts).toBeGreaterThan(0);
     expect(counts.notifications).toBeGreaterThan(0);
+    await expectRuleSetV3(runs.at(-1));
   }, 300_000);
+
+  it('đối chiếu độc lập (Phase 17): ATT-01/04/05, LMS-05/06 tính thẳng từ bộ dữ liệu khớp DB', async () => {
+    // Phép tính độc lập giả định ngưỡng mặc định — DB phải đang áp dụng đúng ngưỡng đó.
+    const active = await ds.query<{ rule_code: string; condition: unknown }[]>(
+      `SELECT rule_code, condition FROM rule_versions
+        WHERE rule_set = 'V3' AND status = 'ACTIVE' AND rule_code = ANY($1)`,
+      [[...ORACLE_RULES]],
+    );
+    expect(active).toHaveLength(ORACLE_RULES.length);
+    for (const v of active) {
+      const rule = getRuleDefinitionV3(v.rule_code);
+      expect(rule?.conditionSchema.parse(v.condition), v.rule_code).toEqual(rule?.defaultCondition);
+    }
+    const key = (h: { studentId: string; ruleCode: string; severity: string }) =>
+      `${h.studentId}|${h.ruleCode}|${h.severity}`;
+    for (const week of [6, 10, 15, 21]) {
+      const { asOf } = replayWeek(START, week);
+      const expected = oracleHits(tables, asOf);
+      const actual = await ds.query<
+        { studentId: string; ruleCode: string; severity: string; reason: string }[]
+      >(
+        `SELECT t.student_id AS "studentId", t.rule_code AS "ruleCode", t.severity, t.reason
+           FROM rule_triggers t JOIN evaluation_runs r ON r.id = t.evaluation_run_id
+          WHERE r.term_id = $1 AND r.replay_week = $2 AND t.rule_code = ANY($3)`,
+        [TERM, week, [...ORACLE_RULES]],
+      );
+      expect(actual.map(key).sort(), `tuần ${week}`).toEqual(expected.map(key).sort());
+      // Lý do ATT-01 ghi đúng số buổi vắng / tổng số buổi tính độc lập.
+      for (const hit of expected.filter((h) => h.ruleCode === 'ATT-01')) {
+        const row = actual.find((a) => a.studentId === hit.studentId && a.ruleCode === 'ATT-01');
+        expect(row?.reason, `${hit.studentId} tuần ${week}`).toContain(`Vắng ${hit.detail} buổi`);
+      }
+      if (week === 21) {
+        expect(expected.some((h) => h.ruleCode === 'ATT-01' && h.severity === 'CRITICAL')).toBe(
+          true,
+        );
+        expect(expected.some((h) => h.ruleCode === 'LMS-05')).toBe(true);
+      }
+    }
+  }, 60_000);
 
   it('chạy lại tuần cuối: không thêm đợt nhập, lần chạy, cảnh báo, thông báo', async () => {
     const before = await termCounts();

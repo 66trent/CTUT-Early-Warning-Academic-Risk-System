@@ -312,7 +312,9 @@ describe('Cấu hình luật — phiên bản mới, chạy thử chỉ đọc, 
           ruleCode: 'ATT-01',
           status: RuleStatus.ACTIVE,
         });
-        expect(active.map((v) => v.id)).toEqual([draft.id]);
+        // Kích hoạt bản bộ 2 chỉ thay bản ACTIVE của bộ 2; bản ACTIVE bộ 3 (học kỳ chạy lại) giữ nguyên.
+        expect(active.filter((v) => v.ruleSet === 'V2').map((v) => v.id)).toEqual([draft.id]);
+        expect(active.filter((v) => v.ruleSet === 'V3')).toHaveLength(1);
         throw new Error('ROLLBACK');
       })
       .catch((error: unknown) => {
@@ -321,7 +323,8 @@ describe('Cấu hình luật — phiên bản mới, chạy thử chỉ đọc, 
     const active = await ds
       .getRepository(RuleVersion)
       .findBy({ ruleCode: 'ATT-01', status: RuleStatus.ACTIVE });
-    expect(active).toHaveLength(1);
+    // Mỗi bộ luật đúng 1 bản ACTIVE (bộ 2 học kỳ thường, bộ 3 học kỳ chạy lại).
+    expect(active.map((v) => v.ruleSet).sort()).toEqual(['V2', 'V3']);
   });
 
   it('cấu hình sai cấu trúc → từ chối, không tạo phiên bản', async () => {

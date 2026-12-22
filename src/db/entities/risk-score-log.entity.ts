@@ -15,7 +15,7 @@ import { Term } from './term.entity';
 
 /** 1 nhóm chỉ số dùng khi tính (docs/rules/08) — giá trị thô và đã chuẩn hóa [0, 1]. */
 export interface RiskComponent {
-  group: 'ATTENDANCE' | 'LMS' | 'ACADEMIC';
+  group: 'ATTENDANCE' | 'LMS' | 'ACADEMIC' | 'ENGAGEMENT';
   status: DataStatus;
   weight: number;
   /** Tỷ lệ vắng / tỷ lệ bỏ bài / điểm trung bình; NULL khi nhóm không AVAILABLE. */

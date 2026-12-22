@@ -10,6 +10,8 @@ import { formatVnDate } from '@/lib/dates';
 
 export interface RuleRowView {
   ruleCode: string;
+  /** Đường dẫn trang chi tiết (kèm bộ luật). */
+  href: string;
   ruleName: string;
   description: string;
   groupLabel: string;
@@ -28,10 +30,7 @@ const columns: ColumnDef<RuleRowView>[] = [
     meta: { mobile: 'title' },
     cell: ({ row }) => (
       <span className="flex min-w-0 flex-col whitespace-normal md:min-w-72">
-        <Link
-          href={`/admin/rules/${row.original.ruleCode}`}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link href={row.original.href} className="font-medium text-primary hover:underline">
           <span className="tabular-nums">{row.original.ruleCode}</span> · {row.original.ruleName}
         </Link>
         <span className="text-xs font-normal text-muted-foreground">

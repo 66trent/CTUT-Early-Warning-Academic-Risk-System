@@ -5,21 +5,13 @@ import { Term } from '@/db/entities/term.entity';
 import { RuleStatus, type Severity } from '@/db/enums';
 import { writeAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors';
-import { riskScoreConfigSchema, RISK_SCORE_RULE_CODE } from '../evaluator/config';
-import {
-  evaluateStudent,
-  type EvaluationContext,
-  type StudentEvaluation,
-} from '../evaluator/engine';
+import { RISK_SCORE_RULE_CODE } from '../evaluator/config';
+import { type StudentEvaluation } from '../evaluator/engine';
 import { maxSeverity } from '../evaluator/helpers';
-import {
-  findPreviousTerm,
-  listTermStudents,
-  loadLmsContexts,
-  loadStudentInputs,
-} from './evaluation-loader';
+import { ruleSetForTerm } from '../evaluator/rule-sets';
+import { listTermStudents } from './evaluation-loader';
 import { EVALUATION_CHUNK_SIZE } from './evaluation-run.service';
-import { loadActiveRuleSet, parseCondition } from './rule-config.service';
+import { prepareTermEvaluator, replayAsOf } from './term-evaluator';
 
 /** Số dòng tối đa của danh sách sinh viên thêm/bớt (người dùng chốt 2026-10-13, docs/rules/11). */
 export const DRY_RUN_LIST_LIMIT = 50;
@@ -115,27 +107,17 @@ async function describeStudents(
   }));
 }
 
-/** Bộ luật hiện tại và bộ luật giả định khi bản nháp được kích hoạt. */
-async function buildContexts(
-  em: EntityManager,
-  version: RuleVersion,
-  asOf: Date,
-): Promise<[EvaluationContext, EvaluationContext]> {
-  const current = await loadActiveRuleSet(em);
-  const proposedRules = new Map(current.activeRules);
-  let proposedConfig = current.config;
-  if (version.ruleCode === RISK_SCORE_RULE_CODE) {
-    proposedConfig = riskScoreConfigSchema.parse(version.condition);
-  } else {
-    proposedRules.set(version.ruleCode, {
-      ruleVersionId: version.id,
-      condition: parseCondition(version.ruleCode, version.condition),
-    });
+/** Mốc chạy thử: học kỳ chạy lại dùng hết tuần đang chạy lại, học kỳ thường dùng mốc người gọi chọn. */
+function dryRunAsOf(term: Term, asOf: Date): Date {
+  if (!term.isReplay) return asOf;
+  const at = replayAsOf(term);
+  if (!at) {
+    throw new AppError(
+      'REPLAY_NOT_STARTED',
+      'Học kỳ chạy lại chưa chạy tuần nào, chưa có dữ liệu.',
+    );
   }
-  return [
-    { asOf, activeRules: current.activeRules, config: current.config },
-    { asOf, activeRules: proposedRules, config: proposedConfig },
-  ];
+  return at;
 }
 
 /**
@@ -157,21 +139,29 @@ export async function dryRunRuleVersion(
   }
   const term = await em.findOneBy(Term, { termId });
   if (!term) throw new AppError('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.');
+  // Học kỳ chạy lại chạy bộ luật 3, học kỳ thường chạy bộ luật 2 — chạy thử phải đúng bộ.
+  if (ruleSetForTerm(term) !== version.ruleSet) {
+    throw new AppError(
+      'RULE_SET_MISMATCH',
+      version.ruleSet === 'V3'
+        ? 'Bản nháp thuộc bộ luật 3, chỉ chạy thử được trên học kỳ chạy lại.'
+        : 'Bản nháp thuộc bộ luật 2, không chạy thử được trên học kỳ chạy lại.',
+    );
+  }
+  const at = dryRunAsOf(term, asOf);
 
-  const contexts = await buildContexts(em, version, asOf);
+  const options = { term, asOf: at, courseId: null };
+  const evaluators = [
+    await prepareTermEvaluator(em, options),
+    await prepareTermEvaluator(em, { ...options, draft: version }),
+  ] as const;
   const ruleFilter = version.ruleCode === RISK_SCORE_RULE_CODE ? null : version.ruleCode;
   const tallies = [new SideTally(ruleFilter), new SideTally(ruleFilter)] as const;
-  const previousTerm = await findPreviousTerm(em, term);
   const students = await listTermStudents(em, termId, null);
-  const lms = [
-    await loadLmsContexts(em, termId, asOf, contexts[0].config.lms),
-    await loadLmsContexts(em, termId, asOf, contexts[1].config.lms),
-  ] as const;
   for (let i = 0; i < students.length; i += EVALUATION_CHUNK_SIZE) {
     const ids = students.slice(i, i + EVALUATION_CHUNK_SIZE);
     for (const side of [0, 1] as const) {
-      const inputs = await loadStudentInputs(em, { term, previousTerm }, ids, asOf, lms[side]);
-      for (const input of inputs) tallies[side].add(evaluateStudent(input, contexts[side]));
+      for (const result of await evaluators[side].evaluate(ids)) tallies[side].add(result);
     }
   }
 
@@ -181,7 +171,7 @@ export async function dryRunRuleVersion(
     ruleCode: version.ruleCode,
     version: version.version,
     termId,
-    asOf: asOf.toISOString(),
+    asOf: at.toISOString(),
     studentsEvaluated: students.length,
     current: tallies[0].toSide(),
     proposed: tallies[1].toSide(),

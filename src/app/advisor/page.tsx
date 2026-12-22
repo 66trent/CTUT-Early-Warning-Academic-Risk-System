@@ -7,6 +7,7 @@ import {
   Inbox,
   Layers,
   Laptop,
+  MousePointerClick,
   MessageSquareText,
   RefreshCw,
   Users,
@@ -60,6 +61,7 @@ const SOURCE_ICONS = {
   ATTENDANCE: CalendarCheck,
   LMS: Laptop,
   ACADEMIC: GraduationCap,
+  ENGAGEMENT: MousePointerClick,
   COMBINED: Layers,
 } as const;
 

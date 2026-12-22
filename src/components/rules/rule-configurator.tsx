@@ -40,7 +40,15 @@ function changedPaths(active: ConditionValue | undefined, draft: ConditionValue)
 }
 
 /** Đã kích hoạt → gợi ý chạy đánh giá ngay trên học kỳ hiện tại (docs/implement.md Phase 6). */
-function RunNowSuggestion({ version, termId }: { version: number; termId: string | undefined }) {
+function RunNowSuggestion({
+  version,
+  termId,
+  replay,
+}: {
+  version: number;
+  termId: string | undefined;
+  replay: boolean;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const run = async () => {
@@ -67,11 +75,21 @@ function RunNowSuggestion({ version, termId }: { version: number; termId: string
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Button onClick={() => void run()} disabled={pending || !termId}>
-          {pending ? <Loader2 className="animate-spin" /> : <Play aria-hidden />}
-          Chạy đánh giá ngay (học kỳ hiện tại)
-        </Button>
-        {!termId && <p className="mt-2 text-sm text-muted-foreground">Chưa đặt học kỳ hiện tại.</p>}
+        {replay ? (
+          <p className="text-sm text-muted-foreground">
+            Bộ luật 3 áp dụng cho học kỳ chạy lại: cảnh báo cập nhật ở lần chạy lại tuần kế tiếp.
+          </p>
+        ) : (
+          <>
+            <Button onClick={() => void run()} disabled={pending || !termId}>
+              {pending ? <Loader2 className="animate-spin" /> : <Play aria-hidden />}
+              Chạy đánh giá ngay (học kỳ hiện tại)
+            </Button>
+            {!termId && (
+              <p className="mt-2 text-sm text-muted-foreground">Chưa đặt học kỳ hiện tại.</p>
+            )}
+          </>
+        )}
       </CardContent>
     </Card>
   );
@@ -117,6 +135,7 @@ function DraftPanel({ rule }: { rule: RuleDetailDto }) {
         <CardContent>
           <ConditionEditor
             ruleCode={rule.ruleCode}
+            ruleSet={rule.ruleSet}
             schema={rule.schema}
             value={draft.condition}
             readOnly
@@ -128,8 +147,9 @@ function DraftPanel({ rule }: { rule: RuleDetailDto }) {
         <CardHeader>
           <CardTitle>Bước 2 · Chạy thử</CardTitle>
           <CardDescription>
-            Tính thử trên dữ liệu thật của 1 học kỳ để ước tính số sinh viên bị ảnh hưởng. Bắt buộc
-            trước khi kích hoạt.
+            {rule.ruleSet === 'V3'
+              ? 'Tính thử trên dữ liệu của học kỳ chạy lại, tới hết tuần đang chạy lại, để ước tính số sinh viên bị ảnh hưởng. Bắt buộc trước khi kích hoạt.'
+              : 'Tính thử trên dữ liệu thật của 1 học kỳ để ước tính số sinh viên bị ảnh hưởng. Bắt buộc trước khi kích hoạt.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -151,6 +171,7 @@ function DraftPanel({ rule }: { rule: RuleDetailDto }) {
                     <SelectItem key={t.termId} value={t.termId}>
                       {t.termName}
                       {t.isCurrent ? ' (hiện tại)' : ''}
+                      {t.replayWeek ? ` · đến hết tuần ${t.replayWeek}` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -232,7 +253,11 @@ function NewDraftForm({ rule }: { rule: RuleDetailDto }) {
   const changed = useMemo(() => changedPaths(rule.active?.condition, value).length, [rule, value]);
   const save = async () => {
     setPending(true);
-    const res = await createRuleVersionAction({ ruleCode: rule.ruleCode, condition: value });
+    const res = await createRuleVersionAction({
+      ruleCode: rule.ruleCode,
+      ruleSet: rule.ruleSet,
+      condition: value,
+    });
     setPending(false);
     if (!res.ok) toast.error(res.message);
     else toast.success('Đã lưu bản nháp. Hãy chạy thử trước khi kích hoạt.');
@@ -249,6 +274,7 @@ function NewDraftForm({ rule }: { rule: RuleDetailDto }) {
       <CardContent className="flex flex-col gap-4">
         <ConditionEditor
           ruleCode={rule.ruleCode}
+          ruleSet={rule.ruleSet}
           schema={rule.schema}
           value={value}
           onChange={setValue}
@@ -281,7 +307,9 @@ export function RuleConfigurator({ rule }: { rule: RuleDetailDto }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      {activated !== null && <RunNowSuggestion version={activated} termId={currentTerm} />}
+      {activated !== null && (
+        <RunNowSuggestion version={activated} termId={currentTerm} replay={rule.ruleSet === 'V3'} />
+      )}
       {rule.draft ? (
         <DraftPanel key={rule.draft.id} rule={rule} />
       ) : (

@@ -6,6 +6,7 @@ import {
   Layers,
   Laptop,
   MessageSquareText,
+  MousePointerClick,
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ const SOURCE_ICONS = {
   ATTENDANCE: CalendarCheck,
   LMS: Laptop,
   ACADEMIC: GraduationCap,
+  ENGAGEMENT: MousePointerClick,
   COMBINED: Layers,
 } as const;
 
@@ -77,70 +79,79 @@ function eventView(e: TimelineEventDto): { icon: typeof ShieldAlert; text: strin
 }
 
 /** Biểu đồ vắng, ĐTB các học kỳ, dòng thời gian — phần đầu hồ sơ sinh viên (docs/rules/07). */
-export function StudentInsightsPanel({ insights }: { insights: StudentInsightsDto }) {
+export function StudentInsightsPanel({
+  insights,
+  sessionBased = false,
+}: {
+  insights: StudentInsightsDto;
+  /** Học kỳ chạy lại (bộ luật 3): không có ngày chốt điểm danh theo tiết, không có kết quả học phần. */
+  sessionBased?: boolean;
+}) {
   const threshold = insights.threshold?.percent ?? null;
   return (
     <>
       <SourceLevels sources={insights.sources} />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="min-w-0 shadow-sm lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Tỷ lệ vắng theo ngày chốt</CardTitle>
-            <CardDescription>
-              Tiết vắng / tổng số tiết của học phần
-              {insights.threshold && !insights.threshold.countExcused
-                ? ' (chỉ tính vắng không phép, theo luật đang áp dụng)'
-                : ' (cả có phép và không phép)'}
-              .
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {insights.attendance.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Chưa có số liệu điểm danh trong học kỳ.
-              </p>
-            ) : (
-              <AttendanceChart series={insights.attendance} threshold={threshold} />
-            )}
-          </CardContent>
-        </Card>
-        <Card className="min-w-0 shadow-sm">
-          <CardHeader>
-            <CardTitle>Điểm trung bình các học kỳ</CardTitle>
-            <CardDescription>Hệ 4, có trọng số tín chỉ</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {insights.gpas.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Chưa có học kỳ nào có kết quả.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {insights.gpas.map((g) => (
-                  <li key={g.termId} className="flex flex-col gap-1 text-sm">
-                    <span className="flex justify-between gap-2">
-                      <span>{g.termName}</span>
-                      <span className="font-semibold tabular-nums">
-                        {g.gpa === null ? '—' : g.gpa.toFixed(2).replace('.', ',')}
+      {!sessionBased && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card className="min-w-0 shadow-sm lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Tỷ lệ vắng theo ngày chốt</CardTitle>
+              <CardDescription>
+                Tiết vắng / tổng số tiết của học phần
+                {insights.threshold && !insights.threshold.countExcused
+                  ? ' (chỉ tính vắng không phép, theo luật đang áp dụng)'
+                  : ' (cả có phép và không phép)'}
+                .
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {insights.attendance.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Chưa có số liệu điểm danh trong học kỳ.
+                </p>
+              ) : (
+                <AttendanceChart series={insights.attendance} threshold={threshold} />
+              )}
+            </CardContent>
+          </Card>
+          <Card className="min-w-0 shadow-sm">
+            <CardHeader>
+              <CardTitle>Điểm trung bình các học kỳ</CardTitle>
+              <CardDescription>Hệ 4, có trọng số tín chỉ</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {insights.gpas.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Chưa có học kỳ nào có kết quả.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {insights.gpas.map((g) => (
+                    <li key={g.termId} className="flex flex-col gap-1 text-sm">
+                      <span className="flex justify-between gap-2">
+                        <span>{g.termName}</span>
+                        <span className="font-semibold tabular-nums">
+                          {g.gpa === null ? '—' : g.gpa.toFixed(2).replace('.', ',')}
+                        </span>
                       </span>
-                    </span>
-                    <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-                      <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${((g.gpa ?? 0) / 4) * 100}%` }}
-                      />
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {g.credits} tín chỉ
-                      {g.failedCredits > 0 ? ` · không đạt ${g.failedCredits} tín chỉ` : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                      <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                        <span
+                          className="block h-full rounded-full bg-primary"
+                          style={{ width: `${((g.gpa ?? 0) / 4) * 100}%` }}
+                        />
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {g.credits} tín chỉ
+                        {g.failedCredits > 0 ? ` · không đạt ${g.failedCredits} tín chỉ` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Dòng thời gian</CardTitle>

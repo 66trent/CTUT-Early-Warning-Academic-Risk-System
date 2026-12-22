@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { RuleGroup, Severity, type Severity as SeverityType } from '@/db/enums';
 import { type TermAcademics, termAcademics, termResults } from '../academic';
-import { formatPercent, maxSeverity } from '../helpers';
+import { formatPercent, matchPercentBands, maxSeverity, percentBandsSchema } from '../helpers';
 import { type StudentRule } from '../types';
-import { matchPercentBands, percentBandsSchema } from './att-01';
 
 const conditionSchema = z.object({ bands: percentBandsSchema });
 export type Aca02Condition = z.infer<typeof conditionSchema>;

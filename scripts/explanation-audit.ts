@@ -19,7 +19,11 @@ import { writeFileSync } from 'node:fs';
 import { Client } from 'pg';
 import { getEnv } from '../src/lib/env';
 import { RULE_ADVICE } from '../src/modules/alerts/services/student-email-template';
-import { getRuleDefinition } from '../src/modules/rule-engine/evaluator/rules';
+import { getRuleDefinition as getRuleV2 } from '../src/modules/rule-engine/evaluator/rules';
+import { getRuleDefinitionV3 } from '../src/modules/rule-engine/evaluator/v3/rules';
+
+/** Luật của bộ 2 hoặc bộ 3 (bộ 3 chỉ có ở học kỳ chạy lại; tên / phạm vi dùng chung). */
+const getRuleDefinition = (code: string) => getRuleV2(code) ?? getRuleDefinitionV3(code);
 
 /** Mức "chạm ngưỡng quy chế" (docs/rules/08 — hai loại ngưỡng). */
 const REGULATORY: Record<string, string> = {

@@ -2,7 +2,7 @@
 
 Xem `00-project-context.md` và `08-business-rules-catalog.md` trước. File này đặc tả các bảng — phạm vi module `rule-engine` và `alerts`.
 
-> **Bản 2 — đang chạy:** các mục từ "Rule" tới "Quan hệ tóm tắt" mô tả code hiện tại (12 luật, `docs/rules/_luu-tru/08-business-rules-catalog-v2.md`). **Bản 3 — thiết kế, CHƯA cài:** mục cuối "Thiết kế bản 3" (Phase 16–17) — chỉ thêm giá trị enum / cột / cấu trúc JSON, các bảng giữ nguyên.
+> **Hai bộ luật song song tới Phase 18** (người dùng chốt 2026-12-20): các mục từ "Rule" tới "Quan hệ tóm tắt" mô tả bảng chung + bộ 2 (12 luật, `docs/rules/_luu-tru/08-business-rules-catalog-v2.md`, học kỳ thường); mục cuối "Bản 3" mô tả phần thêm cho bộ 3 (14 luật, `08`, học kỳ chạy lại) — cài ở Phase 16–17, chỉ thêm giá trị enum / cột / cấu trúc JSON, các bảng giữ nguyên.
 
 ## Rule
 
@@ -184,14 +184,16 @@ RÀNG BUỘC: không cho 2 `EvaluationRun` `QUEUED`/`RUNNING` cùng `(termId, co
 
 `Rule 1—n RuleVersion` · `RuleVersion 1—n RuleTrigger, RiskScoreLog` · `Alert 1—n RuleTrigger, Intervention, Notification` · `Alert n—1 User` (qua `assignedAdvisorId`) · `Alert n—0..1 RiskScoreLog` · `Alert 1—n AlertStateHistory` · `EvaluationRun n—1 Term`.
 
-## Thiết kế bản 3 — CHƯA cài (Phase 16–17; tên giá trị là tên tạm)
+## Bản 3 — cài ở Phase 16–17 (chạy song song bộ 2 tới Phase 18)
 
-Theo `08` bản 3 (duyệt 2026-12-19).
+Theo `08` bản 3 (duyệt 2026-12-19, cài 2026-12-20).
 
 **Rule / RuleVersion**
-- `RuleGroup` thêm `ENGAGEMENT` (nhóm truy cập `ENG-*`) — enum Postgres ổn định → migration `ALTER TYPE … ADD VALUE` ở Phase 17. `ACADEMIC` giữ cho lịch sử.
-- Seed bản 3: 14 luật `ACTIVE` (`ATT-01/03/04/05`, `LMS-02/04/05/06/07/08`, `ENG-01/02/03`, `COMB-01`) + `RISK-SCORE` phiên bản mới (3 nhóm điểm danh · bài · truy cập). Luật giữ mã (`ATT-01`, `ATT-03`, `LMS-02`, `LMS-04`, `COMB-01`) = phiên bản mới của `Rule` có sẵn (bản cũ → `INACTIVE`).
-- **Ngừng dùng** (`ATT-02`, `LMS-01`, `LMS-03`, `ACA-01..04`, `COMB-02`): `Rule.status = ARCHIVED`, phiên bản đang `ACTIVE` → `INACTIVE`; engine chỉ chạy luật có `Rule.status = ACTIVE` VÀ phiên bản `ACTIVE`; giao diện ẩn luật `ARCHIVED`; `RuleTrigger` / `Alert` cũ giữ nguyên. (`RuleVersion.status = ARCHIVED` vẫn chỉ nghĩa "bản nháp Admin bỏ".)
+- `RuleGroup` thêm `ENGAGEMENT` (nhóm truy cập `ENG-*`) — migration `Phase17RuleSetV3` (`ALTER TYPE … ADD VALUE`). `ACADEMIC` giữ cho bộ 2 + lịch sử.
+- **Cột `RuleVersion.ruleSet`** (String(2), NOT NULL, mặc định `V2`; người dùng chốt 2026-12-20 "song song"): `V2` = bộ 2 (học kỳ thường), `V3` = bộ 3 (học kỳ `isReplay`). Thay ràng buộc "1 `ACTIVE` / luật" bằng UNIQUE từng phần `(ruleCode, ruleSet) WHERE status = ACTIVE`; `(ruleCode, version)` vẫn UNIQUE (số phiên bản đếm chung 2 bộ). Mỗi (luật, bộ) tối đa 1 `DRAFT`. Kích hoạt bản mới chỉ hạ bản `ACTIVE` CÙNG bộ. Bản nháp cho luật không có trong bộ → `RULE_NOT_FOUND`; chạy thử bản nháp trên học kỳ khác bộ (bộ 3 chỉ trên học kỳ chạy lại, bộ 2 chỉ trên học kỳ thường) → `RULE_SET_MISMATCH`; chạy thử trên học kỳ chạy lại dùng mốc = hết tuần chạy lại hiện tại (chưa chạy tuần nào → `REPLAY_NOT_STARTED`). Hệ quả (giới hạn tới Phase 18): chưa có học kỳ chạy lại nào đã chạy ≥ 1 tuần thì không kích hoạt được phiên bản mới của bộ 3 (bắt buộc chạy thử trước khi kích hoạt). Lần đánh giá chọn bộ theo học kỳ (`ruleSetForTerm`); `EvaluationRun.configVersionId` = phiên bản `RISK-SCORE` của bộ đó.
+- `Rule` dùng chung cho 2 bộ (cùng mã); `ruleName` của mã dùng chung hiển thị theo bộ 3, trang luật lấy tên + mô tả theo từng bộ từ định nghĩa trong code. Luật chỉ có ở bộ 3 (`ATT-03/04/05`, `LMS-05..08`, `ENG-*`) có `Rule` mới.
+- Seed bản 3: 14 luật `ACTIVE` bộ `V3` (`ATT-01/03/04/05`, `LMS-02/04/05/06/07/08`, `ENG-01/02/03`, `COMB-01`) + `RISK-SCORE` `V3` (3 nhóm điểm danh · bài · truy cập); bộ 2 giữ nguyên 12 luật + `RISK-SCORE` `V2`.
+- **Ngừng dùng** (`ATT-02`, `LMS-01`, `LMS-03`, `ACA-01..04`, `COMB-02`): hoãn sang Phase 18 (vẫn chạy cho học kỳ thường). Phase 18: xóa phiên bản `V2`, `Rule.status = ARCHIVED` cho luật chỉ có ở bộ 2, `RuleTrigger` / `Alert` cũ giữ nguyên.
 - `RuleVersion.severity` của luật nhiều mức bản 3 (`ATT-01`, `ATT-04`, `LMS-05`, `LMS-06`, `ENG-01`) = mức cao nhất luật có thể ra. Chỉ `ATT-01` ra được `CRITICAL` (`08` "Ý nghĩa mức").
 
 **RuleTrigger** — `inputSnapshot` bản 3 ghi các số dùng để quyết định (VD `T`, `H`, `V`, số buổi nghi lỗi / bỏ sót; `D`, `B`, chuỗi bỏ; `K`, `r`, `b`, `n`; danh sách mã buổi / mã bài liên quan) + `asOf`; `reason` chứa câu hành động (`08` điều 6). Validate Zod theo từng luật. Chấm hiệu quả (Phase 19) đọc `RuleTrigger` theo lần chạy tuần k, không đọc mức `Alert`.
@@ -200,6 +202,6 @@ Theo `08` bản 3 (duyệt 2026-12-19).
 
 **EvaluationRun**
 - `EvaluationTrigger` thêm `REPLAY_WEEK` — lần đánh giá do lệnh chạy lại theo tuần tạo (`triggeredBy` = `SYSTEM_REPLAY`, `09`); thêm cột `replayWeek` (Int, NULL — tuần k của lần chạy). `asOf` = hết tuần k (`09`). Mỗi `(termId, replayWeek)` tối đa 1 lần chạy (UNIQUE từng phần khi `replayWeek` có giá trị); chạy lại cùng tuần = đặt lại CHÍNH lần chạy đó về `QUEUED` rồi tính lại — logic idempotent sẵn có (xóa trigger / RiskScore của lần chạy, không tạo `Alert` / thông báo trùng — `08`). Chỉ lệnh chạy lại tạo được lần chạy trên học kỳ `isReplay` (`09`).
-- `dataWarnings` bản 3 = **kiểm tra chất lượng theo khóa** (`08`): `[{ sectionCode, code, count, detail? }]`, validate Zod. Mã (union): `SESSION_UNTAKEN` (bỏ sót điểm danh), `SESSION_SUSPECT` (buổi nghi lỗi), `ATTENDANCE_STALE`, `FEW_ACTIVITIES` (khóa ít bài), `SCHEDULE_GREW` (`T` tăng sau tuần 2), `UNEVEN_DURATION`, `ALL_PRESENT_STREAK`, `BULK_TAKEN` (nhiều buổi điểm danh cùng lúc), `UNMAPPED_STATUS`, `LOG_WITHOUT_ATTENDANCE` (em có nhật ký mà không có trong điểm danh), `NO_DUE_DATE`, `GRADE_TIME_UNKNOWN`, `OVERRIDE_TIME_UNKNOWN`, `MAX_SCORE_MISSING`, `MULTI_GROUP_OVERRIDE`. Bảng chất lượng dữ liệu (Phase 19) đọc từ lần chạy cuối của học kỳ.
+- `dataWarnings` bản 3 = **kiểm tra chất lượng theo khóa** (`08`): cùng mảng với bộ 2, mỗi phần tử `{ code, message, courseId?, sectionCode?, count? }` (validate Zod, tối đa 200 phần tử / lần chạy). Mã lần đánh giá ghi: `SESSION_UNTAKEN` (bỏ sót điểm danh), `SESSION_SUSPECT` (buổi nghi lỗi), `ATTENDANCE_STALE`, `CLASS_NO_LEARNING` (buổi cả lớp không có thao tác học — Phase 17), `ACTIVITY_SUSPECT` (bài nghi lỗi: đã đến hạn mà không em nào nộp — người dùng duyệt 2026-12-21), `FEW_ACTIVITIES` (khóa ít bài), `SCHEDULE_GREW` (`T` tăng sau tuần 2), `UNEVEN_DURATION`, `NO_DUE_DATE`, `GRADE_TIME_UNKNOWN` (ở học kỳ chạy lại luôn 0: lệnh chạy lại bỏ sẵn dòng điểm không có `cham_luc` — số này đọc ở báo cáo của lệnh ghép), `OVERRIDE_TIME_UNKNOWN` (gia hạn cá nhân lẫn hạn riêng nhóm không có lúc đặt), `MAX_SCORE_MISSING`. Báo ở lệnh ghép 4 file (`12`), không ghi ở đây: `UNMAPPED_STATUS`, `LOG_WITHOUT_ATTENDANCE`, `MULTI_GROUP_OVERRIDE`. Chờ ngưỡng ở Phase 19: `ALL_PRESENT_STREAK`, `BULK_TAKEN`. Bảng chất lượng dữ liệu (Phase 19) đọc từ lần chạy cuối của học kỳ.
 
 **Alert / Notification** — bảng giữ nguyên. Học kỳ chạy lại: thông báo tạo như thường, `EMAIL` chỉ ra MailHog — chặn 2 lớp (người dùng chốt 2026-12-20): (1) lệnh chạy lại từ chối chạy khi SMTP không phải MailHog cục bộ — máy chủ `localhost` / `127.0.0.1` / `::1` / `mailhog` VÀ cổng 1025; (2) worker kiểm lại trước khi gửi MỌI thư gắn cảnh báo của học kỳ `isReplay` (kể cả thư Cố vấn học tập gửi sinh viên): SMTP không phải MailHog cục bộ → không gửi, thông báo `FAILED`, ghi log (worker có thể chạy cấu hình khác lệnh).

@@ -60,7 +60,7 @@ export async function summarizeReplayRun(runId: string): Promise<ReplayRunSummar
     .getRawMany<{ severity: string; n: string }>();
   const warningsByCode: Record<string, number> = {};
   for (const w of run.dataWarnings ?? [])
-    warningsByCode[w.code] = (warningsByCode[w.code] ?? 0) + 1;
+    warningsByCode[w.code] = (warningsByCode[w.code] ?? 0) + (w.count ?? 1);
   return {
     totalStudents: run.totalStudents,
     insufficient: run.insufficientCount,

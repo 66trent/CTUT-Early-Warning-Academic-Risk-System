@@ -35,15 +35,10 @@ import {
   enqueueNotificationEmails,
   type NotificationEnqueuer,
 } from '@/modules/alerts/services/notification-queue';
-import { evaluateStudent, type StudentEvaluation } from '../evaluator/engine';
-import {
-  findPreviousTerm,
-  listTermStudents,
-  loadLmsContexts,
-  loadStudentInputs,
-} from './evaluation-loader';
+import { type StudentEvaluation } from '../evaluator/engine';
+import { listTermStudents } from './evaluation-loader';
 import { type EvaluationEnqueuer, enqueueEvaluationJob } from './evaluation-queue';
-import { type ActiveRuleSet, loadActiveRuleSet } from './rule-config.service';
+import { prepareTermEvaluator } from './term-evaluator';
 
 /** Lô sinh viên mỗi lần nạp/ghi (docs/rules/05). */
 export const EVALUATION_CHUNK_SIZE = 200;
@@ -55,7 +50,7 @@ const snapshotSchema = z.record(
 );
 const componentsSchema = z.array(
   z.object({
-    group: z.enum(['ATTENDANCE', 'LMS', 'ACADEMIC']),
+    group: z.enum(['ATTENDANCE', 'LMS', 'ACADEMIC', 'ENGAGEMENT']),
     status: z.enum(DataStatus),
     weight: z.number(),
     rawValue: z.number().nullable(),
@@ -69,6 +64,8 @@ const warningsSchema = z
       code: z.string().max(40),
       studentId: z.string().max(20).optional(),
       courseId: z.string().max(20).optional(),
+      sectionCode: z.string().max(30).optional(),
+      count: z.number().int().min(0).optional(),
       message: z.string().max(500),
     }),
   )
@@ -398,7 +395,7 @@ async function withScopeLock<T>(run: EvaluationRun, work: () => Promise<T>): Pro
 async function persistChunk(
   em: EntityManager,
   run: EvaluationRun,
-  ruleSet: ActiveRuleSet,
+  configVersionId: string,
   results: StudentEvaluation[],
   rollback: boolean,
 ): Promise<{ created: number; updated: number; events: AlertEvent[] }> {
@@ -419,7 +416,7 @@ async function persistChunk(
         riskScoreValue: r.riskScore.value,
         dataCompletenessLevel: r.riskScore.level,
         componentsUsed: componentsSchema.parse(r.riskScore.components),
-        ruleVersionId: ruleSet.configVersionId,
+        ruleVersionId: configVersionId,
         evaluationRunId: run.id,
         calculatedAt: now,
       })),
@@ -439,6 +436,7 @@ async function persistChunk(
         triggerId: t.id,
       })),
       staleScopes: r.staleScopes,
+      staleEngagementScopes: r.staleEngagementScopes ?? [],
     })),
   );
   const triggers = withIds.flatMap((r) =>
@@ -469,29 +467,26 @@ async function executeRun(run: EvaluationRun): Promise<void> {
   const em = dataSource.manager;
   await em.delete(RuleTrigger, { evaluationRunId: run.id });
   await em.delete(RiskScoreLog, { evaluationRunId: run.id });
-  const ruleSet = await loadActiveRuleSet(em);
   const term = await em.findOneByOrFail(Term, { termId: run.termId });
-  const previousTerm = await findPreviousTerm(em, term);
-  const students = await listTermStudents(em, run.termId, run.courseId);
-  await em.update(EvaluationRun, { id: run.id }, { totalStudents: students.length });
-  const lms = await loadLmsContexts(em, run.termId, run.asOf, ruleSet.config.lms);
-  const context = {
-    ...ruleSet,
+  // Học kỳ chạy lại → bộ luật 3, học kỳ thường → bộ luật 2 (docs/rules/08, chạy song song).
+  const evaluator = await prepareTermEvaluator(em, {
+    term,
     asOf: run.asOf,
     courseId: run.courseId,
     termClosing: run.trigger === EvaluationTrigger.TERM_CLOSING,
-  };
+  });
+  const students = await listTermStudents(em, run.termId, run.courseId);
+  await em.update(EvaluationRun, { id: run.id }, { totalStudents: students.length });
   const rollback = await isRollbackRun(run);
 
-  const warnings: EvaluationDataWarning[] = [];
+  const warnings: EvaluationDataWarning[] = evaluator.sectionWarnings.slice(0, MAX_WARNINGS);
   let insufficient = 0;
   let alertsCreated = 0;
   let alertsUpdated = 0;
   const events: AlertEvent[] = [];
   for (let i = 0; i < students.length; i += EVALUATION_CHUNK_SIZE) {
     const ids = students.slice(i, i + EVALUATION_CHUNK_SIZE);
-    const inputs = await loadStudentInputs(em, { term, previousTerm }, ids, run.asOf, lms);
-    const results = inputs.map((input) => evaluateStudent(input, context));
+    const results = await evaluator.evaluate(ids);
     for (const r of results) {
       if (r.riskScore.level === DataCompletenessLevel.INSUFFICIENT) insufficient += 1;
       for (const w of r.warnings) {
@@ -499,7 +494,7 @@ async function executeRun(run: EvaluationRun): Promise<void> {
       }
     }
     await dataSource.transaction(async (tx) => {
-      const counts = await persistChunk(tx, run, ruleSet, results, rollback);
+      const counts = await persistChunk(tx, run, evaluator.configVersionId, results, rollback);
       alertsCreated += counts.created;
       alertsUpdated += counts.updated;
       events.push(...counts.events);

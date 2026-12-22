@@ -345,3 +345,21 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Thử tay trên DB dev (dữ liệu giả: lớp `NCKH2511` + 59 sinh viên diễn tập, CVHT GV006, học kỳ `CL1_2025`): tuần 1–4 không cảnh báo, tuần 5 có 10, tuần 6 có 19, tuần 21 có 59 (luật bản 2 trên dữ liệu diễn tập — hiệu chỉnh ở Phase 17); chuông CVHT "Chạy lại theo tuần: dữ liệu tới hết tuần k"; worker gửi 24 thư ra MailHog; lô của lệnh khóa hoàn tác; `--lam-lai` hỏi gõ lại mã. DB dev để ở tuần 4.
 - Giới hạn: hồ sơ sinh viên vẫn là giao diện bản 2 (điểm danh theo buổi chưa hiện — Phase 17/18); ngày ở dòng thời gian là giờ thật chạy lệnh, không phải mốc tuần.
 - Tự kiểm tra: `npm run chay-lai -- --hoc-ky CL1_2025 --tuan-ke-tiep` → đăng nhập nhanh GV006 → Cảnh báo cần xử lý → chọn học kỳ "Học kỳ 1, 2025–2026 (chạy lại)" → thấy cảnh báo mới; chạy thêm vài tuần thấy tăng dần.
+
+## Phase 17 — Bộ luật 3 (2026-12-21, nhánh `phase-17`)
+
+- Hỏi đầu phase (người dùng chốt): 2 bộ luật song song tới Phase 18 (cột `rule_versions.rule_set`; học kỳ chạy lại dùng bộ 3, học kỳ thường giữ bộ 2); buổi nghi lỗi loại khỏi nhóm truy cập; "cả lớp có mặt liền" / "điểm danh cùng lúc" để Phase 19; câu chữ không có "ví dụ / demo"; đồng ý sao lưu (`backups/ewars-20261220-222232.dump`).
+- Agent đề xuất, người dùng duyệt 2026-12-21 (ghi `08`): buổi / tuần cả lớp không có thao tác học không tính cho nhóm truy cập (cảnh báo chất lượng `CLASS_NO_LEARNING`); chi tiết nhỏ khác ở đoạn "Chốt khi cài" đầu `08`.
+- Code: `rule-engine/evaluator/v3/` (14 luật, điểm ưu tiên 3 nhóm điểm danh · bài · truy cập, độ mới theo buổi, kiểm tra chất lượng theo lớp học phần, câu hành động "còn được vắng N buổi"), `evaluator/rule-sets.ts`, `services/{term-evaluator,evaluation-loader-v3,student-snapshot-v3.service}.ts`; migration `Phase17RuleSetV3`, seed bộ 3; Cấu hình luật chia 2 nhóm; mẫu email + nhãn; hồ sơ sinh viên (buổi / bài / truy cập) + ma trận lớp theo bộ 3 ở học kỳ chạy lại.
+- Mục 2 (ngừng ACA/COMB-02, nạp kết quả, chốt theo học lực) dời Phase 18 vì chạy song song. Rules sửa: `00`, `08`, `11`, `implement.md`.
+- Test: `tests/unit/rule-engine/v3/` 75 ca (≥ 4 ca / luật, rò rỉ thời gian, FULL/PARTIAL/INSUFFICIENT trên 3 nhóm mới) + helper `evaluator-v3-fixtures.ts`; `replay-weeks` kiểm bộ 3 + hồ sơ khớp lý do ATT-01. Độ phủ `rule-engine/evaluator`: dòng 99,3%, lệnh 97,4%, nhánh 88,9%. Toàn bộ 670 test (57 file) xanh; typecheck, lint, format, migration:check, build, worker:build xanh.
+- So bản diễn tập tuần 21 (59 em): bộ 2 báo 59/59 (LMS-03 báo nhầm bài theo nhóm); bộ 3 báo 40/59 — Rất cao 21 (vượt ngưỡng cấm thi), Cao 5, TB 11, Thấp 3. ENG-01/02 cao nhất tuần 15 rồi giữ dấu hiệu cũ vì nhật ký chỉ tới 05/01/2026 (dữ liệu chưa cập nhật).
+- Giới hạn: ngày ở dòng thời gian hồ sơ là giờ thật chạy lệnh; "Sinh viên diễn tập NN", học phần "(thử dựng lại)" là dữ liệu diễn tập Phase 15–16 trong DB, không phải chữ của code.
+- Tự kiểm tra: đăng nhập nhanh Admin → Cấu hình luật (2 nhóm) → ENG-01 bộ 3 → tạo nháp, chạy thử trên học kỳ "(chạy lại)"; GV006 → Cảnh báo cần xử lý → chọn học kỳ "(chạy lại)" → mở cảnh báo, bấm tên sinh viên xem hồ sơ (Vắng x/y buổi, Đã nộp a/b bài).
+
+### Vá sau rà soát như hội đồng (2026-12-21, nhánh `phase-17`, trước khi gộp PR #30)
+
+- Người dùng duyệt: bài nghi lỗi (đã đến hạn mà không em nào nộp → bỏ khỏi `D`, `B`, chuỗi LMS-06, điểm ưu tiên; cảnh báo `ACTIVITY_SUSPECT`); email sinh viên bỏ 4 luật thử nghiệm (`EXPERIMENTAL_RULE_CODES` khớp `meta.experimental`); đối chiếu độc lập làm ngay.
+- Agent sửa theo nguyên tắc sẵn có: `ATT-05` + hồ sơ sinh viên lấy ngưỡng cấm thi / cách đếm vắng có phép theo `ATT-01` (bỏ 2 trường riêng của `ATT-05`); `OVERRIDE_TIME_UNKNOWN` đếm cả hạn nhóm; trung vị `LMS-08` bỏ em đã rút; hồ sơ nạp dữ liệu lớp học phần 1 lần thay vì 1 lần / học phần.
+- Test: thêm ca cho LMS-06 (Cao, MISSING), LMS-07 (không báo, lấy lúc thêm bài, nộp trễ loại), ATT-03, LMS-04, ENG-03, ATT-05 theo ATT-01, bài nghi lỗi (4 ca); `tests/helpers/v3-oracle.ts` tính lại ATT-01/04/05, LMS-05/06 thẳng từ bộ dữ liệu → khớp DB của lệnh chạy lại ở tuần 6/10/15/21 (224 dấu hiệu, kể cả số "Vắng V/T buổi").
+- Chạy lại bản diễn tập `CL1_2025` (sao lưu `backups/ewars-20261221-102951.dump`): không có bài nghi lỗi, kết quả giữ 40/59 em. Rules sửa: `06`, `08`, `11`, `implement.md`.
