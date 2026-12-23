@@ -20,7 +20,7 @@ import {
   cleanupImportBatches,
   confirmAndLoad,
   csvToXlsx,
-  demoStudentsCsv,
+  testStudentsCsv,
   IMPORT_ACTOR,
   TEST_CLASSES,
   uploadAndValidate,
@@ -63,7 +63,7 @@ describe('Nạp danh sách sinh viên demo — 2 bước', () => {
   let batchId: string;
 
   it('kiểm tra file demo CSV: 20 dòng hợp lệ, 0 lỗi, CHƯA ghi dữ liệu', async () => {
-    const batch = await uploadAndValidate(ds, 'tst-01_sinh_vien.csv', demoStudentsCsv());
+    const batch = await uploadAndValidate(ds, 'tst-01_sinh_vien.csv', testStudentsCsv());
     batchId = batch.id;
     expect(batch).toMatchObject({
       status: ImportBatchStatus.STAGED,
@@ -93,7 +93,7 @@ describe('Nạp danh sách sinh viên demo — 2 bước', () => {
 
   it('nạp lại đúng file đó → bị chặn', async () => {
     await expect(
-      uploadAndValidate(ds, 'tst-01_sinh_vien.csv', demoStudentsCsv()),
+      uploadAndValidate(ds, 'tst-01_sinh_vien.csv', testStudentsCsv()),
     ).rejects.toMatchObject({
       code: 'DUPLICATE_FILE',
     });
@@ -103,7 +103,7 @@ describe('Nạp danh sách sinh viên demo — 2 bước', () => {
     const batch = await uploadAndValidate(
       ds,
       'tst-01_sinh_vien.xlsx',
-      await csvToXlsx(demoStudentsCsv()),
+      await csvToXlsx(testStudentsCsv()),
     );
     expect(batch).toMatchObject({
       status: ImportBatchStatus.STAGED,

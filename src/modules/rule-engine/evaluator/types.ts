@@ -1,167 +1,17 @@
 /**
- * Kiểu dữ liệu vào/ra của evaluator (docs/rules/08). Evaluator là hàm thuần: KHÔNG import
- * next/*, DataSource hay repository — nhận dữ liệu đã nạp sẵn, trả kết quả (docs/rules/01).
+ * Kiểu dữ liệu vào/ra của evaluator (docs/rules/08). Hàm thuần: KHÔNG import
+ * next/*, DataSource hay repository — nhận dữ liệu đã nạp sẵn (bảng theo buổi / bài / ngày của
+ * Phase 14), trả kết quả.
  */
 import { type z } from 'zod';
 import {
+  type AttendanceMark,
   type DataStatus,
-  type QuizAttemptStatus,
+  type LmsActivityType,
   type RuleGroup,
-  type RuleScope,
   type Severity,
-  type SubmissionStatus,
 } from '@/db/enums';
 import { type RiskScoreConfig } from './config';
-
-/** Snapshot điểm danh, đơn vị TIẾT. */
-export interface AttendanceSnapshotInput {
-  snapshotDate: Date;
-  totalPeriods: number;
-  excusedAbsence: number;
-  unexcusedAbsence: number;
-}
-
-export interface QuizAttemptInput {
-  activityId: string;
-  attemptNumber: number;
-  startedAt: Date;
-  submittedAt: Date | null;
-  score: number | null;
-  maxScore: number | null;
-  correctCount: number | null;
-  totalQuestions: number | null;
-  status: QuizAttemptStatus;
-}
-
-export interface SubmissionInput {
-  activityId: string;
-  status: SubmissionStatus;
-  submittedAt: Date | null;
-  /** Hạn nộp riêng (gia hạn) — NULL = hạn chung. */
-  extendedDueAt: Date | null;
-}
-
-export interface CourseResultInput {
-  letterGrade: string;
-  passed: boolean;
-  eligibleForExam: boolean | null;
-  absentFromExam: boolean | null;
-  publishedAt: Date;
-}
-
-/** Lần học cùng học phần ở học kỳ TRƯỚC (theo `Term.startDate`) — để tính lần học theo asOf. */
-export interface PriorAttemptInput {
-  termId: string;
-  termName: string;
-  result: Pick<CourseResultInput, 'passed' | 'publishedAt'> | null;
-}
-
-/** Bài trắc nghiệm đã đến hạn của lớp học phần. */
-export interface DueQuiz {
-  activityId: string;
-  quizName: string;
-  /** Hạn nộp, hoặc lượt làm đầu tiên của lớp khi bài không có hạn — để sắp "bài gần nhất". */
-  orderAt: Date;
-}
-
-/** Bài thực hành đã đến hạn của lớp học phần. */
-export interface DueAssignment {
-  activityId: string;
-  name: string;
-  dueAt: Date;
-}
-
-/** Bối cảnh LMS của 1 Enrollment tại asOf (xem `lms-groups.ts`). */
-export interface LmsGroupContext {
-  /** false = lớp học phần chưa có bài trắc nghiệm nào đã biết tại asOf → `NOT_APPLICABLE`. */
-  quizApplicable: boolean;
-  dueQuizzes: DueQuiz[];
-  /** false = chưa có bài thực hành nào đến hạn / có bài nộp tại asOf → `NOT_APPLICABLE`. */
-  assignmentApplicable: boolean;
-  dueAssignments: DueAssignment[];
-  /** Hạn nộp của mọi bài thực hành của lớp (để biết nộp trễ). */
-  assignmentDueAt: ReadonlyMap<string, Date>;
-}
-
-export interface EnrollmentInput {
-  enrollmentId: string;
-  courseId: string;
-  courseName: string;
-  credits: number | null;
-  /** Admin đánh dấu rút học phần (trạng thái hiện tại — đánh dấu tay). */
-  withdrawn: boolean;
-  attendance: AttendanceSnapshotInput[];
-  quizAttempts: QuizAttemptInput[];
-  submissions: SubmissionInput[];
-  result: CourseResultInput | null;
-  priorAttempts: PriorAttemptInput[];
-  lms: LmsGroupContext;
-}
-
-/** 1 kết quả học phần của học kỳ (dùng cho ĐTB / tín chỉ không đạt). */
-export interface TermResultInput {
-  courseId: string;
-  courseName: string;
-  credits: number | null;
-  letterGrade: string;
-  passed: boolean;
-  publishedAt: Date;
-}
-
-/** Học kỳ liền trước của sinh viên (ACA-04, RiskScore học lực) — chỉ kết quả học phần. */
-export interface PreviousTermInput {
-  termId: string;
-  termName: string;
-  isFirstTerm: boolean;
-  results: TermResultInput[];
-}
-
-export interface StudentInput {
-  studentId: string;
-  termId: string;
-  termName: string;
-  /** Học kỳ đang tính là học kỳ đầu khóa của lớp sinh hoạt (ngưỡng ĐTB 0,8 — docs/rules/08). */
-  isFirstTerm: boolean;
-  enrollments: EnrollmentInput[];
-  previousTerm: PreviousTermInput | null;
-}
-
-/** Trạng thái Enrollment TẠI asOf (không đọc trạng thái hiện tại trong DB — docs/rules/08). */
-export type EnrollmentState = 'REGISTERED' | 'COMPLETED' | 'WITHDRAWN';
-
-/** Dữ kiện đã chuẩn bị cho 1 Enrollment sau bước 1–4. */
-export interface EnrollmentFacts {
-  input: EnrollmentInput;
-  state: EnrollmentState;
-  attemptNumber: number;
-  failedTerms: { termId: string; termName: string }[];
-  attendance: {
-    status: DataStatus;
-    latest: AttendanceSnapshotInput | null;
-    previous: AttendanceSnapshotInput | null;
-    /** Mọi snapshot đến `asOf`, tăng dần theo ngày (ATT-02 chọn snapshot cũ nhất trong cửa sổ). */
-    history: readonly AttendanceSnapshotInput[];
-  };
-  quiz: { status: DataStatus; dueQuizzes: DueQuiz[]; attempts: QuizAttemptInput[] };
-  assignment: {
-    status: DataStatus;
-    dueAssignments: DueAssignment[];
-    /** Bài đã nộp tại asOf (`submittedAt ≤ asOf`) → thời điểm nộp. */
-    submittedAt: ReadonlyMap<string, Date>;
-    dueAt: ReadonlyMap<string, Date>;
-    /** Bài có hạn nộp riêng (gia hạn) của sinh viên → hạn riêng. */
-    extendedDueAt: ReadonlyMap<string, Date>;
-    /** Bài sinh viên đang trong hạn gia hạn tại asOf (hạn riêng > asOf) — chưa tính "không nộp". */
-    stillExtended: ReadonlySet<string>;
-  };
-  result: CourseResultInput | null;
-}
-
-export interface DataWarning {
-  code: string;
-  courseId?: string;
-  message: string;
-}
 
 export type SnapshotValue = string | number | boolean | null;
 
@@ -173,72 +23,291 @@ export interface RuleHit {
 
 export interface RuleOutcome {
   hit: RuleHit | null;
-  warnings?: DataWarning[];
 }
 
-/** Nguồn tín hiệu của 1 luật — COMB-01 đếm số nguồn khác nhau (docs/rules/08). */
-export type SignalSource = 'ATTENDANCE' | 'QUIZ' | 'ASSIGNMENT' | 'ACADEMIC';
+/** 1 buổi học của lớp học phần (`ClassSession`). */
+export interface SessionInput {
+  sessionId: string;
+  sessionKey: string;
+  startAt: Date;
+  durationMinutes: number;
+  /** NULL = buổi của cả lớp; khác NULL = buổi của 1 nhóm. */
+  groupId: string | null;
+  /** Lúc giảng viên tạo buổi — NULL = nguồn không có (coi như có từ đầu học kỳ). */
+  sourceCreatedAt: Date | null;
+}
+
+/** Trạng thái điểm danh 1 em ở 1 buổi (`SessionAttendance`). */
+export interface MarkInput {
+  enrollmentId: string;
+  sessionId: string;
+  mark: AttendanceMark;
+  /** Lúc ghi / sửa — NULL = coi như ghi lúc buổi học (giới hạn docs/rules/08). */
+  recordedAt: Date | null;
+}
+
+/** Lượt làm trắc nghiệm (chỉ thời điểm — điểm ở `LmsGrade`). */
+export interface AttemptInput {
+  activityId: string;
+  attemptNumber: number;
+  startedAt: Date;
+  submittedAt: Date | null;
+}
+
+/** Đối tượng áp dụng của bài / tài liệu (`ContentAudience`). */
+export interface AudienceInput {
+  restricted: boolean;
+  groupIds: readonly string[];
+  enrollmentIds: readonly string[];
+}
+
+export interface ActivityInput extends AudienceInput {
+  activityId: string;
+  activityKey: string;
+  activityType: LmsActivityType;
+  name: string;
+  /** Hạn chung — NULL = không có hạn. */
+  dueAt: Date | null;
+  /** Giờ "cho nộp từ" / giờ mở. */
+  opensAt: Date | null;
+  /** Lúc bài được thêm vào khóa. */
+  addedAt: Date | null;
+  maxScore: number | null;
+  /** Hạn riêng theo nhóm (`LmsDueOverride` có `groupId`). */
+  groupOverrides: readonly { groupId: string; dueAt: Date; setAt: Date | null }[];
+}
+
+export interface ResourceInput extends AudienceInput {
+  resourceId: string;
+  name: string;
+  postedAt: Date;
+}
+
+/** Thành viên lớp học phần — dùng cho phép tính của cả lớp (trắc nghiệm không hạn, trung vị). */
+export interface SectionMemberInput {
+  enrollmentId: string;
+  withdrawn: boolean;
+  enrolledAt: Date | null;
+  groupIds: readonly string[];
+  attempts: readonly AttemptInput[];
+  /** Lần nộp đầu của từng nộp bài (không có thì lần sửa cuối) — để nhận ra bài nghi lỗi. */
+  submissions: readonly { activityId: string; submittedAt: Date }[];
+}
+
+/** Số liệu chất lượng đếm sẵn ở tầng nạp (không cần cho luật). */
+export interface SectionQualityCounts {
+  gradeTimeUnknown: number;
+  overrideTimeUnknown: number;
+  maxScoreMissing: number;
+}
+
+/** Dữ liệu 1 lớp học phần × học kỳ. */
+export interface SectionInput {
+  termId: string;
+  courseId: string;
+  courseName: string;
+  sectionCode: string;
+  /** 00:00 ngày bắt đầu học kỳ (giờ Việt Nam) — gốc tính tuần học. */
+  termStart: Date;
+  sessions: readonly SessionInput[];
+  marks: readonly MarkInput[];
+  activities: readonly ActivityInput[];
+  resources: readonly ResourceInput[];
+  members: readonly SectionMemberInput[];
+  /** `SectionSourceCoverage` — NULL = chưa có nguồn nào khai báo phủ. */
+  coverage: { logUntil: Date | null; plannedActivityCount: number | null } | null;
+  quality: SectionQualityCounts;
+  /**
+   * Ngày (giờ Việt Nam) có ít nhất 1 thành viên lớp có thao tác học, kèm lúc thao tác học sớm nhất
+   * trong ngày (NULL = coi như cuối ngày). Buổi / tuần cả lớp không ai học không tính cho nhóm
+   * truy cập — hiện tượng của lớp, không phải của em (docs/rules/08).
+   */
+  classLearning: readonly { activityDate: string; firstLearningAt: Date | null }[];
+}
+
+export type SessionState =
+  /** Chưa học tại asOf. */
+  | 'UPCOMING'
+  /** Đã học, chưa điểm danh, còn trong hạn chờ. */
+  | 'PENDING'
+  /** Đã học, chưa điểm danh, quá hạn chờ (bỏ sót). */
+  | 'UNTAKEN'
+  /** Đã điểm danh mà không em nào có mặt / đi trễ (nghi lỗi). */
+  | 'SUSPECT'
+  /** Đã điểm danh, dùng được. */
+  | 'TAKEN';
+
+export interface SessionFact {
+  session: SessionInput;
+  state: SessionState;
+  endAt: Date;
+  /** Đã được tạo tại asOf (vào `T`). */
+  created: boolean;
+  /** Đã học quá hạn chờ điểm danh tại asOf. */
+  pastGrace: boolean;
+}
+
+/** Dữ kiện 1 lớp học phần tại asOf — tính 1 lần, dùng chung cho mọi em của lớp. */
+export interface SectionFacts {
+  input: SectionInput;
+  asOf: Date;
+  sessions: readonly SessionFact[];
+  /** Trạng thái điểm danh nhìn thấy tại asOf: enrollmentId → sessionId → dấu. */
+  marks: ReadonlyMap<string, ReadonlyMap<string, AttendanceMark>>;
+  /** Có trạng thái trùng (1 em 2 dấu / 1 buổi) hoặc trỏ buổi lạ: enrollmentId bị INVALID. */
+  invalidEnrollments: ReadonlySet<string>;
+  /** Hạn suy ra của trắc nghiệm không có hạn (mốc thỏa cả 2 điều kiện), nếu đã đến hạn. */
+  inferredQuizDue: ReadonlyMap<string, Date>;
+  /** Thời gian làm lượt nộp đầu (giây) của các em đã nộp tại asOf, theo trắc nghiệm. */
+  quizDurations: ReadonlyMap<string, readonly number[]>;
+  /** Ngày có thao tác học của lớp, nhìn thấy tại asOf. */
+  classLearningDays: ReadonlySet<string>;
+  /**
+   * Bài nghi lỗi tại asOf: đã đến hạn mà không em nào thuộc đối tượng của bài nộp (bài chỉ để nhập
+   * điểm bài làm giấy, bài không dùng) — loại khỏi D, B của mọi em (docs/rules/08).
+   */
+  suspectActivities: ReadonlySet<string>;
+}
+
+/** Dữ liệu riêng của 1 Enrollment (nạp theo lô sinh viên). */
+export interface EnrollmentInput {
+  enrollmentId: string;
+  courseId: string;
+  courseName: string;
+  withdrawn: boolean;
+  enrolledAt: Date | null;
+  groupIds: readonly string[];
+  section: SectionFacts | null;
+  /** Lượt làm trắc nghiệm của em. */
+  attempts: readonly AttemptInput[];
+  submissions: readonly {
+    activityId: string;
+    submittedAt: Date | null;
+    firstSubmittedAt: Date | null;
+  }[];
+  grades: readonly {
+    activityId: string;
+    score: number;
+    maxScore: number | null;
+    gradedAt: Date | null;
+  }[];
+  /** Gia hạn cá nhân (`LmsDueOverride` có `enrollmentId`). */
+  personalOverrides: readonly { activityId: string; dueAt: Date; setAt: Date | null }[];
+  views: readonly { resourceId: string; firstViewedAt: Date }[];
+  daily: readonly {
+    /** `YYYY-MM-DD` giờ Việt Nam. */
+    activityDate: string;
+    learningActions: number;
+    lastLearningAt: Date | null;
+  }[];
+}
+
+export interface StudentInput {
+  studentId: string;
+  termId: string;
+  enrollments: readonly EnrollmentInput[];
+}
+
+/** 1 buổi trong `H` của em. */
+export interface HeldMark {
+  session: SessionInput;
+  mark: AttendanceMark;
+}
+
+/** 1 bài của em tại asOf. */
+export interface ActivityFact {
+  activity: ActivityInput;
+  /** Hạn của em (gia hạn → hạn nhóm → hạn chung → hạn suy ra); NULL = không có hạn. */
+  dueAt: Date | null;
+  due: boolean;
+  /** Bài nghi lỗi (đã đến hạn với em mà cả lớp / nhóm không ai nộp) — không vào D, B. */
+  suspect: boolean;
+  /** Lúc nộp (lần nộp đầu) nếu đã nộp tại asOf. */
+  submittedAt: Date | null;
+}
+
+export interface EnrollmentFacts {
+  input: EnrollmentInput;
+  attendance: {
+    status: DataStatus;
+    /** Tổng số buổi của em cả học kỳ (đã tạo tại asOf, gồm cả bỏ sót và nghi lỗi). */
+    total: number;
+    held: readonly HeldMark[];
+    untaken: number;
+    suspect: number;
+    /** Buổi còn lại: chưa học, hoặc vừa học đang chờ điểm danh (ATT-05). */
+    remaining: number;
+  };
+  lms: {
+    status: DataStatus;
+    /** Bài áp dụng cho em, theo thứ tự (hạn của em, mã bài). */
+    activities: readonly ActivityFact[];
+  };
+  engagement: {
+    status: DataStatus;
+    /** Lớp học phần có lịch buổi (ENG-* cần). */
+    hasSchedule: boolean;
+    /** Buổi của em đã học, không nghi lỗi, theo thời gian. */
+    sessions: readonly SessionFact[];
+    /** Buổi trong `sessions` mà lớp có thao tác học từ buổi đó tới buổi kế tiếp (ENG-01, điểm ưu tiên). */
+    activeSessions: readonly SessionFact[];
+    /** Lần có hoạt động học gần nhất tại asOf. */
+    lastLearningAt: Date | null;
+    /** Ngày (giờ Việt Nam) có hoạt động học tại asOf. */
+    learningDays: ReadonlySet<string>;
+    /** Tài liệu của em đã đăng tại asOf. */
+    resources: readonly ResourceInput[];
+    /** Tài liệu em đã mở tại asOf → lần mở đầu. */
+    viewedAt: ReadonlyMap<string, Date>;
+  };
+}
+
+/** Nguồn tín hiệu cho COMB-01. */
+export type SignalSource = 'ATTENDANCE' | 'LMS' | 'ENGAGEMENT';
 
 export interface RuleMeta {
   ruleCode: string;
   ruleName: string;
   ruleGroup: RuleGroup;
-  scope: RuleScope;
+  scope: 'PER_COURSE';
   priority: number;
+  /** Nguồn tính vào COMB-01; NULL = không tính (luật mức thấp, luật kết hợp). */
   signal: SignalSource | null;
   /** Nhóm dữ liệu phải AVAILABLE thì luật mới chạy (ngoại lệ bước 3). */
-  requires: 'ATTENDANCE' | 'LMS_QUIZ' | 'LMS_ASSIGNMENT' | null;
-}
-
-interface RuleBase<C> {
-  meta: RuleMeta;
-  conditionSchema: z.ZodType<C>;
-  defaultCondition: C;
-  /** Mức cao nhất luật có thể ra với `condition` — ghi vào `RuleVersion.severity`. */
-  maxSeverity(condition: C): Severity;
+  requires: 'ATTENDANCE' | 'LMS' | 'ENGAGEMENT' | null;
+  /**
+   * Luật thử nghiệm (docs/rules/08 "Luật thử nghiệm"): mức thấp, chỉ hiện trong ứng dụng — không
+   * email, không vào email Cố vấn học tập gửi sinh viên, không tính vào COMB-01.
+   */
+  experimental?: true;
 }
 
 export interface PriorHit {
   ruleCode: string;
-  ruleGroup: RuleGroup;
   signal: SignalSource | null;
   severity: Severity;
 }
 
-export interface CourseRuleContext {
+export interface RuleContext {
   facts: EnrollmentFacts;
   asOf: Date;
-  /** Trigger của các luật BASE vừa chạy trên CÙNG Enrollment (cho COMB-*). */
-  priorHits: PriorHit[];
-}
-
-export interface CourseRule<C> extends RuleBase<C> {
-  kind: 'PER_COURSE';
-  /** COMBINED chạy sau cùng, trên kết quả các luật BASE (bước 6). */
-  stage: 'BASE' | 'COMBINED';
-  /** Trạng thái Enrollment luật xét: đang học (`REGISTERED`) hay đã có kết quả (`COMPLETED`). */
-  appliesTo: 'REGISTERED' | 'COMPLETED';
-  evaluate(ctx: CourseRuleContext, condition: C): RuleOutcome;
-}
-
-export interface StudentRuleContext {
-  /** Học phần của học kỳ đang tính, trừ WITHDRAWN. */
-  facts: readonly EnrollmentFacts[];
-  isFirstTerm: boolean;
-  /** Số học phần chưa có kết quả (chỉ khác 0 ở lần chạy chốt học kỳ). */
-  missingResults: number;
-  previousTerm: PreviousTermInput | null;
   config: RiskScoreConfig;
-  /** `condition` ACTIVE của luật khác (ACA-04 tính lại mức ACA-02/03 ở học kỳ trước). */
-  conditionOf(ruleCode: string): unknown;
+  priorHits: readonly PriorHit[];
+  /**
+   * Điều kiện đang áp dụng của mọi luật trong lần chạy (theo mã luật) — cho luật định nghĩa theo
+   * luật khác (ATT-05 dùng ngưỡng cấm thi của ATT-01).
+   */
+  conditions: ReadonlyMap<string, unknown>;
 }
 
-export interface StudentRule<C> extends RuleBase<C> {
-  kind: 'PER_STUDENT';
-  evaluate(ctx: StudentRuleContext, condition: C): RuleOutcome;
+export interface RuleDefinition<C = unknown> {
+  meta: RuleMeta;
+  stage: 'BASE' | 'COMBINED';
+  conditionSchema: z.ZodType<C>;
+  defaultCondition: C;
+  maxSeverity(condition: C): Severity;
+  evaluate(ctx: RuleContext, condition: C): RuleOutcome;
 }
-
-export type RuleDefinition<C = unknown> = CourseRule<C> | StudentRule<C>;
 
 /** Phiên bản ACTIVE đã nạp + condition đã parse của 1 luật. */
 export interface ActiveRule {

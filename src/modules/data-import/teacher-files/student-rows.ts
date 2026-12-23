@@ -93,11 +93,14 @@ export function groupRows(ctx: StudentContext, members: Map<string, Set<number>>
   return rows;
 }
 
-export function enrolmentRows(ctx: StudentContext): {
+export function enrolmentRows(
+  ctx: StudentContext,
+  fallback: ReadonlyMap<string, number> = new Map(),
+): {
   rows: DatasetRow[];
   enrolledAt: Map<string, number>;
 } {
-  const enrolledAt = new Map<string, number>();
+  const enrolledAt = new Map<string, number>(fallback);
   for (const e of ctx.events) {
     const mssv = e.kind === 'enrolled' ? mssvOf(ctx, e.affectedId) : undefined;
     if (mssv) enrolledAt.set(mssv, e.t);
@@ -334,24 +337,32 @@ export function extensionChecks(ctx: StudentContext): void {
   }
 }
 
+/** Hạn riêng theo nhóm; web service có thêm hạn riêng / gia hạn cá nhân và lúc đặt. */
 export function dueOverrideRows(ctx: StudentContext): DatasetRow[] {
-  return ctx.activities.flatMap((a) =>
-    a.module.groupOverrides.flatMap((o) => {
+  const setAt = (t: number | undefined) => (t ? vnIso(t) : '');
+  return ctx.activities.flatMap((a) => {
+    const base = { ma_lop_hoc_phan: ctx.section, ma_bai: a.key };
+    const byGroup = a.module.groupOverrides.flatMap((o) => {
       const g = ctx.groups.find((x) => x.id === o.groupId);
       return g
-        ? [
-            {
-              ma_lop_hoc_phan: ctx.section,
-              ma_bai: a.key,
-              han_nop: vnIso(o.due),
-              ma_nhom: g.key,
-              mssv: '',
-              dat_luc: '',
-            },
-          ]
+        ? [{ ...base, han_nop: vnIso(o.due), ma_nhom: g.key, mssv: '', dat_luc: setAt(o.setAt) }]
         : [];
-    }),
-  );
+    });
+    // 1 em có cả hạn riêng lẫn gia hạn → hạn muộn hơn.
+    const personal = new Map<string, { due: number; setAt?: number }>();
+    for (const o of a.module.userOverrides ?? []) {
+      const mssv = mssvOf(ctx, o.userId);
+      if (mssv && o.due > (personal.get(mssv)?.due ?? 0)) personal.set(mssv, o);
+    }
+    const byStudent = [...personal].map(([mssv, o]) => ({
+      ...base,
+      han_nop: vnIso(o.due),
+      ma_nhom: '',
+      mssv,
+      dat_luc: setAt(o.setAt),
+    }));
+    return [...byGroup, ...byStudent];
+  });
 }
 
 /** Lúc chấm: nộp bài = lần chấm cuối trong nhật ký; trắc nghiệm = lần nộp lượt cuối của em. */
@@ -404,37 +415,50 @@ export function mapGradeColumns(
   return out;
 }
 
-export function gradeRows(ctx: StudentContext, gradebook: GradebookExport): DatasetRow[] {
-  const columns = mapGradeColumns(ctx, gradebook);
+export interface GradeCell {
+  mssv: string;
+  activity: ActivityInfo;
+  score: number;
+}
+
+/** Ô điểm → dòng `diem-bai` (kiểm khoảng điểm, lấy lúc chấm từ nhật ký). */
+export function gradeCellRows(ctx: StudentContext, cells: readonly GradeCell[]): DatasetRow[] {
   const graded = gradedTimes(ctx);
-  const rows: DatasetRow[] = [];
-  gradebook.rows.forEach((g, i) => {
-    const mssv = ctx.roster.gradebookMssv[i];
-    if (!mssv) return;
-    for (const [index, a] of columns) {
-      const score = g.values[index];
-      if (score === null || score === undefined) continue;
-      if (score < 0 || (a.maxScore !== null && score > a.maxScore)) {
-        ctx.checks.add('WARN', 'GRADE_OUT_OF_RANGE', 'Điểm âm hoặc vượt điểm tối đa — bỏ ô', [
-          `${mssv} – ${a.module.name}: ${score}`,
-        ]);
-        continue;
-      }
-      const t =
-        a.type === 'QUIZ'
-          ? graded.get(`${mssv}|cm${a.cmid}`)
-          : graded.get(`${mssv}|item${a.gradeItemId ?? ''}`);
-      rows.push({
+  return cells.flatMap(({ mssv, activity: a, score }) => {
+    if (score < 0 || (a.maxScore !== null && score > a.maxScore)) {
+      ctx.checks.add('WARN', 'GRADE_OUT_OF_RANGE', 'Điểm âm hoặc vượt điểm tối đa — bỏ ô', [
+        `${mssv} – ${a.module.name}: ${score}`,
+      ]);
+      return [];
+    }
+    const t =
+      a.type === 'QUIZ'
+        ? graded.get(`${mssv}|cm${a.cmid}`)
+        : graded.get(`${mssv}|item${a.gradeItemId ?? ''}`);
+    return [
+      {
         ma_lop_hoc_phan: ctx.section,
         mssv,
         ma_bai: a.key,
         diem: formatNumber(score),
         diem_toi_da: a.maxScore !== null ? formatNumber(a.maxScore) : '',
         cham_luc: t ? vnIso(t) : '',
-      });
-    }
+      },
+    ];
   });
-  return rows;
+}
+
+export function gradeRows(ctx: StudentContext, gradebook: GradebookExport): DatasetRow[] {
+  const columns = mapGradeColumns(ctx, gradebook);
+  const cells = gradebook.rows.flatMap((g, i): GradeCell[] => {
+    const mssv = ctx.roster.gradebookMssv[i];
+    if (!mssv) return [];
+    return [...columns].flatMap(([index, activity]) => {
+      const score = g.values[index];
+      return score === null || score === undefined ? [] : [{ mssv, activity, score }];
+    });
+  });
+  return gradeCellRows(ctx, cells);
 }
 
 export function resourceViewRows(ctx: StudentContext): DatasetRow[] {

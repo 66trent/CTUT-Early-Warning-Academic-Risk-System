@@ -41,6 +41,7 @@ Xem `00-project-context.md` cho glossary và vai trò người dùng.
 - SHOULD: trang tổng quan Admin hiển thị thống kê chất lượng nhập liệu (tỷ lệ dòng lỗi theo batch, số sinh viên `INSUFFICIENT`) ở vị trí dễ thấy.
 
 - Trang **Kết nối Moodle** (`/admin/moodle`, Phase 10b): thẻ trạng thái kết nối (tên site, phiên bản, số hàm được cấp — hoặc hướng dẫn cấu hình / lỗi dễ hiểu), chip chọn học kỳ, khung Đồng bộ (Đồng bộ ngay; lần gần nhất: 3 lô với trạng thái + số dòng + link chi tiết, file không đổi, ghi chú theo khóa; "Xác nhận nạp cả 3" / "Hủy" có xác nhận lần 2; tự làm mới khi đang chạy), bảng khóa học Moodle (Course ID number sai hiện rõ lý do; Bật/Tắt có xác nhận; Sửa mã/tên học phần + tổng tiết; danh sách sinh viên Moodle chưa có trong EWARS). Lịch sử nạp gắn nhãn "Moodle" cho lô do đồng bộ sinh. Phase 10c: mỗi khóa đang bật có nút "Bật Tự động" / "Về Chạy tay" (xác nhận lần 2, giải thích điều kiện), cột Đồng bộ ghi chế độ; khung trạng thái Tự động (số khóa, sự kiện gần nhất + số sự kiện 24 giờ hoặc cảnh báo thiếu `MOODLE_WEBHOOK_SECRET`, lần dò gần nhất); mỗi lần đồng bộ ghi chế độ + nguồn kích hoạt; lần Tự động nhiều lỗi hiện "Cần Admin xem (lỗi > 10%)" kèm hướng dẫn; lần chờ xác nhận luôn hiện đủ dù có lần tự động mới hơn; danh sách "sinh viên đã rời khóa / bài đã xóa trên Moodle" (bật lên) kèm hướng dẫn đánh dấu Rút học phần.
+- Phase 18 (cập nhật màn hình): 1 lần đồng bộ = 1 đợt nhập / khóa (không còn 3 lô); ký hiệu điểm danh mới → hỏi ở màn xem trước; khóa Moodle nằm ngoài học kỳ đang chọn gấp sau nút "Xem N khóa ngoài học kỳ này"; loại nhập hiển thị là **Dữ liệu lớp học phần**; cột độ mới của "Bài" chỉ ghi ngày, không gắn nhãn "chậm" (bài chỉ xuất hiện khi giảng viên giao). Hồ sơ sinh viên hiện số liệu theo buổi / bài / truy cập bằng chính phép tính của luật.
 
 ## Trạng thái rỗng, lỗi, đang tải
 
@@ -70,8 +71,7 @@ Xem `00-project-context.md` cho glossary và vai trò người dùng.
 
 ## Hiển thị bằng chứng theo nguồn
 
-- MUST: chi tiết cảnh báo cho CVHT nhóm lý do theo 3 nguồn (Điểm danh / Bài kiểm tra LMS / Kết quả học tập), mỗi lý do kèm số liệu cụ thể và ngày dữ liệu (VD: "Vắng không phép 4/20 buổi (20%), số liệu chốt ngày 05/10"; "Chưa làm 2 bài kiểm tra mà phần lớn lớp đã làm: Quiz 3, Quiz 4").
-- MUST: với `COMB-02`, ghi rõ "Đang học lại học phần đã không đạt ở học kỳ …".
+- MUST: chi tiết cảnh báo cho CVHT nhóm lý do theo 3 nguồn (Điểm danh / Bài trên Moodle / Truy cập khóa học), mỗi lý do kèm số liệu cụ thể và ngày dữ liệu (VD: "Vắng 3/15 buổi (20%), tính đến 19/04/2026"; "Bỏ 2 bài liên tiếp: Bài tập 3, Trắc nghiệm 2").
 
 ## Nhất quán thuật ngữ
 

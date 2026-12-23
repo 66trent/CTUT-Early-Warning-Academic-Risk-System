@@ -2,34 +2,24 @@
  * npm run perf:seed — sinh dữ liệu GIẢ quy mô lớn để đo hiệu năng (docs/rules/05, Phase 7).
  * CHỈ chạy trên DB riêng (tên DB phải kết thúc bằng `_perf`), VD:
  *   DATABASE_URL=postgresql://…/ewars_perf npm run perf:seed
- * 5.000 sinh viên · 100 lớp · 50 Cố vấn học tập · 40 học phần · 2 học kỳ. Ngẫu nhiên có seed
- * cố định → chạy lại ra cùng dữ liệu. Không dùng dữ liệu sinh viên thật (docs/rules/04).
+ * 5.000 sinh viên · 100 lớp · 50 Cố vấn học tập · 40 học phần · 1 học kỳ (8/19 tuần đã học): buổi
+ * học, điểm danh từng buổi, bài, tài liệu, truy cập theo ngày. Giá trị "ngẫu nhiên" lấy từ băm mã
+ * → chạy lại ra cùng dữ liệu. Không dùng dữ liệu sinh viên thật (docs/rules/04).
  */
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { type EntityManager } from 'typeorm';
 import { closeDataSource, getDataSource } from '../src/db/data-source';
 import { AdministrativeClass } from '../src/db/entities/administrative-class.entity';
-import { AttendanceSummary } from '../src/db/entities/attendance-summary.entity';
-import { CourseResult } from '../src/db/entities/course-result.entity';
 import { Course } from '../src/db/entities/course.entity';
-import { Enrollment } from '../src/db/entities/enrollment.entity';
 import { ImportBatch } from '../src/db/entities/import-batch.entity';
-import { LmsActivity } from '../src/db/entities/lms-activity.entity';
-import { LmsAssignmentSubmission } from '../src/db/entities/lms-assignment-submission.entity';
-import { LmsQuizAttempt } from '../src/db/entities/lms-quiz-attempt.entity';
 import { Student } from '../src/db/entities/student.entity';
 import { Term } from '../src/db/entities/term.entity';
 import { User } from '../src/db/entities/user.entity';
 import {
-  AttemptOutcome,
-  EnrollmentStatus,
   ImportBatchStatus,
   ImportSource,
-  LmsActivityType,
   OfficialAcademicStatus,
-  QuizAttemptStatus,
-  SubmissionStatus,
   UserAccountStatus,
   UserRole,
 } from '../src/db/enums';
@@ -37,23 +27,8 @@ import { getEnv } from '../src/lib/env';
 import { logger } from '../src/lib/logger';
 import { PERF } from './perf-config';
 
-/** PRNG mulberry32 — cùng seed ra cùng dữ liệu. */
-function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const rand = rng(20261015);
 const vn = (date: string, time = '08:00:00') => new Date(`${date}T${time}+07:00`);
 const pad = (n: number, len: number) => String(n).padStart(len, '0');
-const round1 = (x: number) => Math.round(Math.min(10, Math.max(0, x)) * 10) / 10;
-/** Xấp xỉ phân phối chuẩn (tổng 3 số đều). */
-const normal = (mean: number, sd: number) => mean + sd * ((rand() + rand() + rand()) * 2 - 3);
 
 async function insertChunked<T extends object>(
   em: EntityManager,
@@ -64,21 +39,6 @@ async function insertChunked<T extends object>(
   for (let i = 0; i < rows.length; i += size) {
     await em.insert(entity, rows.slice(i, i + size));
   }
-}
-
-function letterOf(score: number): { letter: string; passed: boolean } {
-  const bands: [number, string][] = [
-    [9.5, 'A+'],
-    [8.5, 'A'],
-    [8, 'B+'],
-    [7, 'B'],
-    [6.5, 'C+'],
-    [5.5, 'C'],
-    [5, 'D+'],
-    [4, 'D'],
-  ];
-  const hit = bands.find(([min]) => score >= min);
-  return hit ? { letter: hit[1], passed: true } : { letter: 'F', passed: false };
 }
 
 async function seedIdentity(em: EntityManager) {
@@ -146,15 +106,6 @@ async function seedTermsAndCourses(em: EntityManager) {
   await em.update(Term, { isCurrent: true }, { isCurrent: false });
   await em.insert(Term, [
     {
-      termId: PERF.previousTerm,
-      termName: 'Học kỳ 2, 2025–2026 (hiệu năng)',
-      academicYear: '2025-2026',
-      startDate: vn('2026-01-05', '00:00:00'),
-      endDate: vn('2026-05-31', '23:59:59'),
-      isCurrent: false,
-      closedAt: null,
-    },
-    {
       termId: PERF.currentTerm,
       termName: 'Học kỳ 1, 2026–2027 (hiệu năng)',
       academicYear: '2026-2027',
@@ -174,7 +125,6 @@ async function seedTermsAndCourses(em: EntityManager) {
     }),
   );
   await insertChunked(em, Course, courses);
-  return courses.map((c) => c.courseId);
 }
 
 function batch(em: EntityManager, dataType: string, termId: string): ImportBatch {
@@ -201,231 +151,140 @@ function batch(em: EntityManager, dataType: string, termId: string): ImportBatch
   });
 }
 
-/** Học kỳ trước: 2 học phần / sinh viên, kết quả cuối kỳ (~8% rớt → có học lại). */
-async function seedPreviousTerm(
-  em: EntityManager,
-  students: { studentId: string; classId: string }[],
-  courseIds: string[],
-  failed: Set<string>,
-) {
-  const b = batch(em, 'COURSE_RESULT', PERF.previousTerm);
-  await em.insert(ImportBatch, b);
-  const enrollments: Enrollment[] = [];
-  const results: CourseResult[] = [];
-  for (const [i, s] of students.entries()) {
-    for (const courseId of [courseIds[i % 10], courseIds[10 + (i % 10)]] as string[]) {
-      const score = round1(normal(6.8, 1.8));
-      const { letter, passed } = letterOf(score);
-      const enrollmentId = randomUUID();
-      if (!passed) failed.add(`${s.studentId}|${courseId}`);
-      enrollments.push(
-        em.create(Enrollment, {
-          enrollmentId,
-          studentId: s.studentId,
-          courseId,
-          termId: PERF.previousTerm,
-          enrollmentStatus: EnrollmentStatus.COMPLETED,
-          attemptNumber: 1,
-          attemptOutcome: passed ? AttemptOutcome.PASSED : AttemptOutcome.FAILED,
-          firstSeenBatchId: b.id,
-        }),
-      );
-      results.push(
-        em.create(CourseResult, {
-          enrollmentId,
-          processScore: round1(score + normal(0, 0.5)),
-          examScore: round1(score + normal(0, 0.8)),
-          letterGrade: letter,
-          passed,
-          importBatchId: b.id,
-          publishedAt: vn('2026-06-10'),
-          importedAt: new Date(),
-        }),
-      );
-    }
-  }
-  await insertChunked(em, Enrollment, enrollments);
-  await insertChunked(em, CourseResult, results);
-}
-
-/** Học kỳ hiện tại: 5 học phần / sinh viên (theo lớp), điểm danh 2 lần chốt (tiết), 4 bài trắc nghiệm. */
-async function seedCurrentTerm(
-  em: EntityManager,
-  students: { studentId: string; classId: string }[],
-  courseIds: string[],
-  failed: Set<string>,
-) {
-  const [attBatch, lmsBatch] = [
-    batch(em, 'ATTENDANCE_SUMMARY', PERF.currentTerm),
-    batch(em, 'LMS_QUIZ', PERF.currentTerm),
-  ];
-  await em.insert(ImportBatch, [attBatch, lmsBatch]);
-  const enrollments: Enrollment[] = [];
-  const attendance: AttendanceSummary[] = [];
-  const attempts: LmsQuizAttempt[] = [];
-  const activities = new Map<string, LmsActivity>();
-  const quizDays = ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05'];
-  /** 1 bài trắc nghiệm / (học phần, lớp học phần = lớp sinh hoạt), hạn nộp 2 ngày sau ngày mở. */
-  const activityOf = (courseId: string, section: string, q: number, day: string) => {
-    const key = `${courseId}|${section}|${q}`;
-    let activity = activities.get(key);
-    if (!activity) {
-      activity = em.create(LmsActivity, {
-        id: randomUUID(),
-        courseId,
-        termId: PERF.currentTerm,
-        sectionCode: section,
-        activityType: LmsActivityType.QUIZ,
-        activityKey: `Q${q + 1}`,
-        activityName: `Kiểm tra ${q + 1}`,
-        dueAt: new Date(vn(day, '23:59:00').getTime() + 2 * 86_400_000),
-        importBatchId: lmsBatch.id,
-      });
-      activities.set(key, activity);
-    }
-    return activity.id;
-  };
-  for (const [i, s] of students.entries()) {
-    const classIndex = Math.floor(i / PERF.classSize);
-    const risky = rand() < 0.15; // ~15% sinh viên có xu hướng rủi ro
-    for (let k = 0; k < PERF.coursesPerStudent; k++) {
-      const courseId = courseIds[(classIndex + k * 7) % courseIds.length] ?? 'PC001';
-      const enrollmentId = randomUUID();
-      enrollments.push(
-        em.create(Enrollment, {
-          enrollmentId,
-          studentId: s.studentId,
-          courseId,
-          termId: PERF.currentTerm,
-          enrollmentStatus: EnrollmentStatus.REGISTERED,
-          attemptNumber: failed.has(`${s.studentId}|${courseId}`) ? 2 : 1,
-          attemptOutcome: AttemptOutcome.PENDING,
-          sectionCode: s.classId,
-          firstSeenBatchId: attBatch.id,
-        }),
-      );
-      // Đơn vị tiết (3 tiết / buổi), học phần 45 tiết.
-      const absent1 = 3 * Math.floor(rand() * (risky ? 4 : 2));
-      const absent2 = absent1 + 3 * Math.floor(rand() * (risky ? 5 : 2));
-      for (const [date, unexcused] of [
-        ['2026-10-02', absent1],
-        ['2026-10-09', absent2],
-      ] as const) {
-        attendance.push(
-          em.create(AttendanceSummary, {
-            enrollmentId,
-            snapshotDate: vn(date, '00:00:00'),
-            totalPeriods: 45,
-            excusedAbsence: 0,
-            unexcusedAbsence: unexcused,
-            sectionCode: s.classId,
-            importBatchId: attBatch.id,
-          }),
-        );
-      }
-      for (const [q, day] of quizDays.entries()) {
-        if (rand() < (risky ? 0.7 : 0.95)) {
-          const startedAt = vn(day, `${pad(8 + Math.floor(rand() * 10), 2)}:00:00`);
-          attempts.push(
-            em.create(LmsQuizAttempt, {
-              enrollmentId,
-              activityId: activityOf(courseId, s.classId, q, day),
-              attemptNumber: 1,
-              startedAt,
-              submittedAt: new Date(startedAt.getTime() + 20 * 60_000),
-              durationMinutes: 20,
-              score: round1(normal(risky ? 5 : 7.5, 1.5)),
-              maxScore: 10,
-              status: QuizAttemptStatus.SUBMITTED,
-              importBatchId: lmsBatch.id,
-            }),
-          );
-        }
-      }
-    }
-  }
-  await insertChunked(em, Enrollment, enrollments);
-  await insertChunked(em, AttendanceSummary, attendance);
-  await insertChunked(em, LmsActivity, [...activities.values()]);
-  await insertChunked(em, LmsQuizAttempt, attempts);
-  return {
-    enrollments: enrollments.length,
-    attendance: attendance.length,
-    attempts: attempts.length,
-    results: 0,
-  };
-}
+/** Số "ngẫu nhiên" ổn định trong [0, 1) từ 1 chuỗi (băm md5) — cùng khóa ra cùng số. */
+const R = (key: string) =>
+  `(('x' || substr(md5(${key}), 1, 8))::bit(32)::bigint & 2147483647) / 2147483648.0`;
 
 /**
- * Học kỳ hiện tại: 2 bài thực hành / (học phần, lớp học phần), mỗi lượt đăng ký 1 dòng trạng thái
- * nộp (đúng hạn / trễ / không nộp) — để lần đo chạy đủ 4 nguồn (LMS-03, LMS-04). Thêm sau Phase 8d
- * nên tách hàm riêng, PRNG riêng: DB `_perf` đã có dữ liệu cũ chỉ cần bổ sung, không sinh lại.
+ * Dữ liệu học kỳ sinh thẳng bằng SQL (~1,3 triệu dòng). 5 học phần / sinh viên theo lớp; mỗi lớp học
+ * phần: 15 buổi / tuần 1 buổi (8 buổi đã học), 6 bài, 15 tài liệu. ~15% sinh viên có xu hướng rủi ro.
  */
-async function seedAssignments(em: EntityManager) {
-  const randA = rng(20261216);
-  const assignBatch = batch(em, 'LMS_ASSIGNMENT', PERF.currentTerm);
-  await em.insert(ImportBatch, assignBatch);
-  const enrollments = await em.find(Enrollment, {
-    where: { termId: PERF.currentTerm },
-    select: { enrollmentId: true, studentId: true, courseId: true, sectionCode: true },
-    order: { studentId: 'ASC', courseId: 'ASC' },
-  });
-  const dueDays = ['2026-09-25', '2026-10-06'];
-  const activities = new Map<string, LmsActivity>();
-  const activityOf = (courseId: string, section: string, a: number) => {
-    const key = `${courseId}|${section}|${a}`;
-    let activity = activities.get(key);
-    if (!activity) {
-      activity = em.create(LmsActivity, {
-        id: randomUUID(),
-        courseId,
-        termId: PERF.currentTerm,
-        sectionCode: section,
-        activityType: LmsActivityType.ASSIGNMENT,
-        activityKey: `TH${a + 1}`,
-        activityName: `Thực hành ${a + 1}`,
-        dueAt: vn(dueDays[a] ?? '2026-10-06', '23:59:00'),
-        importBatchId: assignBatch.id,
-      });
-      activities.set(key, activity);
-    }
-    return activity;
-  };
-  const riskyStudents = new Map<string, boolean>();
-  const submissions: LmsAssignmentSubmission[] = [];
-  for (const e of enrollments) {
-    let risky = riskyStudents.get(e.studentId);
-    if (risky === undefined) riskyStudents.set(e.studentId, (risky = randA() < 0.15));
-    for (let a = 0; a < dueDays.length; a++) {
-      const activity = activityOf(e.courseId, e.sectionCode ?? '', a);
-      const due = activity.dueAt?.getTime() ?? 0;
-      const roll = randA();
-      const [missing, late] = risky ? [0.2, 0.2] : [0.03, 0.04];
-      const status =
-        roll < missing
-          ? SubmissionStatus.NOT_SUBMITTED
-          : roll < missing + late
-            ? SubmissionStatus.LATE
-            : SubmissionStatus.ON_TIME;
-      const offsetHours = status === SubmissionStatus.LATE ? 6 + randA() * 60 : -(2 + randA() * 70);
-      submissions.push(
-        em.create(LmsAssignmentSubmission, {
-          enrollmentId: e.enrollmentId,
-          activityId: activity.id,
-          status,
-          submittedAt:
-            status === SubmissionStatus.NOT_SUBMITTED
-              ? null
-              : new Date(due + offsetHours * 3_600_000),
-          extendedDueAt: null,
-          importBatchId: assignBatch.id,
-        }),
-      );
-    }
+async function seedLearningData(em: EntityManager): Promise<Record<string, number>> {
+  const b = batch(em, 'COURSE_DATASET', PERF.currentTerm);
+  await em.insert(ImportBatch, b);
+  const start = `'2026-08-17 08:00+07'::timestamptz`;
+  const now = `'2026-10-10 23:00+07'::timestamptz`;
+  const steps: [string, string][] = [
+    [
+      'enrollments',
+      `INSERT INTO enrollments (student_id, course_id, term_id, enrollment_status, attempt_number,
+         attempt_outcome, first_seen_batch_id, section_code)
+       SELECT s.student_id, 'PC' || lpad((((c.n - 1 + k * 7) % ${PERF.courses}) + 1)::text, 3, '0'),
+         '${PERF.currentTerm}', 'REGISTERED', 1, 'PENDING', '${b.id}', s.class_id || '-' || k
+       FROM students s
+       JOIN (SELECT class_id, row_number() OVER (ORDER BY class_id) AS n FROM administrative_classes
+             WHERE class_id LIKE 'P%') c ON c.class_id = s.class_id
+       CROSS JOIN generate_series(0, ${PERF.coursesPerStudent - 1}) k`,
+    ],
+    [
+      'risky',
+      `CREATE TEMP TABLE perf_e ON COMMIT DROP AS
+       SELECT e.enrollment_id, e.section_code, ${R("'r' || e.student_id")} < 0.15 AS risky
+       FROM enrollments e WHERE e.term_id = '${PERF.currentTerm}'`,
+    ],
+    [
+      'sections',
+      `CREATE TEMP TABLE perf_s ON COMMIT DROP AS
+       SELECT DISTINCT section_code, course_id, right(section_code, 1)::int AS day
+       FROM enrollments WHERE term_id = '${PERF.currentTerm}'`,
+    ],
+    [
+      'section_source_coverages',
+      `INSERT INTO section_source_coverages (term_id, course_id, section_code, source, log_from,
+         log_until, attendance_exported_at, gradebook_exported_at, import_batch_id)
+       SELECT '${PERF.currentTerm}', course_id, section_code, 'MOODLE_WS', ${start}, ${now}, ${now},
+         ${now}, '${b.id}' FROM perf_s`,
+    ],
+    [
+      'class_sessions',
+      `INSERT INTO class_sessions (term_id, course_id, section_code, session_key, start_at,
+         duration_minutes, source_created_at, import_batch_id)
+       SELECT '${PERF.currentTerm}', course_id, section_code, 'B' || w,
+         ${start} + make_interval(days => 7 * w + day), 150, ${start}, '${b.id}'
+       FROM perf_s CROSS JOIN generate_series(0, 14) w`,
+    ],
+    [
+      'session_attendances',
+      `INSERT INTO session_attendances (enrollment_id, session_id, mark, raw_acronym, recorded_at,
+         import_batch_id)
+       SELECT enrollment_id, id, m::attendance_mark, m, start_at + interval '2 hours', '${b.id}'
+       FROM (SELECT e.enrollment_id, cs.id, cs.start_at,
+               CASE WHEN ${R('e.enrollment_id::text || cs.id')} < CASE WHEN e.risky THEN 0.2 ELSE 0.04 END
+                    THEN 'A' ELSE 'P' END AS m
+             FROM perf_e e JOIN class_sessions cs ON cs.section_code = e.section_code
+             WHERE cs.start_at < ${now}) x`,
+    ],
+    [
+      'lms_activities',
+      `INSERT INTO lms_activities (course_id, term_id, section_code, activity_type, activity_key,
+         activity_name, due_at, opens_at, added_at, max_score, import_batch_id)
+       SELECT course_id, '${PERF.currentTerm}', section_code,
+         (CASE WHEN a <= 4 THEN 'QUIZ' ELSE 'ASSIGNMENT' END)::lms_activity_type, 'A' || a, 'Bài ' || a,
+         ${start} + make_interval(days => 7 * a + day + 5), ${start} + make_interval(days => 7 * a + day),
+         ${start} + make_interval(days => 7 * a + day), 10, '${b.id}'
+       FROM perf_s CROSS JOIN generate_series(1, 6) a`,
+    ],
+    [
+      'lms_quiz_attempts',
+      `INSERT INTO lms_quiz_attempts (enrollment_id, activity_id, attempt_number, started_at,
+         submitted_at, duration_minutes, score, max_score, status, import_batch_id)
+       SELECT e.enrollment_id, a.id, 1, a.due_at - interval '20 hours', a.due_at - interval '19 hours',
+         20, round((CASE WHEN e.risky THEN 3 ELSE 6 END + 4 * ${R('a.id::text || e.enrollment_id')})::numeric, 1),
+         10, 'SUBMITTED', '${b.id}'
+       FROM perf_e e JOIN lms_activities a ON a.section_code = e.section_code AND a.activity_type = 'QUIZ'
+       WHERE a.due_at < ${now} AND ${R('e.enrollment_id::text || a.id')} < CASE WHEN e.risky THEN 0.65 ELSE 0.95 END`,
+    ],
+    [
+      'lms_assignment_submissions',
+      `INSERT INTO lms_assignment_submissions (enrollment_id, activity_id, status, submitted_at,
+         first_submitted_at, import_batch_id)
+       SELECT enrollment_id, id,
+         (CASE WHEN r < late THEN 'LATE' ELSE 'ON_TIME' END)::submission_status, at, at, '${b.id}'
+       FROM (SELECT e.enrollment_id, a.id, r.r, l.late,
+               a.due_at + CASE WHEN r.r < l.late THEN interval '6 hours' ELSE interval '-10 hours' END AS at
+             FROM perf_e e
+             JOIN lms_activities a ON a.section_code = e.section_code AND a.activity_type = 'ASSIGNMENT'
+             CROSS JOIN LATERAL (SELECT ${R('e.enrollment_id::text || a.id')} AS r) r
+             CROSS JOIN LATERAL (SELECT CASE WHEN e.risky THEN 0.2 ELSE 0.04 END AS late) l
+             WHERE a.due_at < ${now} AND r.r < CASE WHEN e.risky THEN 0.7 ELSE 0.96 END) x
+       WHERE at < ${now}`,
+    ],
+    [
+      'learning_resources',
+      `INSERT INTO learning_resources (term_id, course_id, section_code, resource_key, resource_type,
+         name, posted_at, import_batch_id)
+       SELECT '${PERF.currentTerm}', course_id, section_code, 'T' || w, 'FILE', 'Tài liệu tuần ' || w,
+         ${start} + make_interval(days => 7 * (w - 1) + day), '${b.id}'
+       FROM perf_s CROSS JOIN generate_series(1, 8) w`,
+    ],
+    [
+      'resource_views',
+      `INSERT INTO resource_views (enrollment_id, resource_id, first_viewed_at, import_batch_id)
+       SELECT e.enrollment_id, r.id, r.posted_at + interval '30 hours', '${b.id}'
+       FROM perf_e e JOIN learning_resources r ON r.section_code = e.section_code
+       WHERE r.posted_at + interval '30 hours' < ${now}
+         AND ${R('r.id::text || e.enrollment_id')} < CASE WHEN e.risky THEN 0.35 ELSE 0.8 END`,
+    ],
+    [
+      'daily_activities',
+      `INSERT INTO daily_activities (enrollment_id, activity_date, learning_actions, course_views,
+         attendance_actions, total_events, first_learning_at, last_learning_at, import_batch_id)
+       SELECT e.enrollment_id, (cs.start_at + make_interval(days => d))::date, 6, 2, 0, 8,
+         cs.start_at + make_interval(days => d), cs.start_at + make_interval(days => d, hours => 2), '${b.id}'
+       FROM perf_e e JOIN class_sessions cs ON cs.section_code = e.section_code
+       CROSS JOIN unnest(ARRAY[0, 2, 5]) d
+       WHERE cs.start_at + make_interval(days => d, hours => 2) < ${now}
+         AND ${R('d || e.enrollment_id::text || cs.id')} < CASE WHEN e.risky THEN 0.35 ELSE 0.8 END`,
+    ],
+  ];
+  const counts: Record<string, number> = {};
+  for (const [name, sql] of steps) {
+    await em.query(sql);
+    if (name === 'risky' || name === 'sections') continue;
+    const [row] = await em.query<{ n: string }[]>(`SELECT COUNT(*) AS n FROM ${name}`);
+    counts[name] = Number(row?.n ?? 0);
   }
-  await insertChunked(em, LmsActivity, [...activities.values()]);
-  await insertChunked(em, LmsAssignmentSubmission, submissions);
-  return { assignments: activities.size, submissions: submissions.length };
+  return counts;
 }
 
 async function main() {
@@ -436,31 +295,17 @@ async function main() {
   }
   const ds = await getDataSource();
   if (await ds.getRepository(Term).existsBy({ termId: PERF.currentTerm })) {
-    const hasAssignments = await ds.getRepository(LmsActivity).existsBy({
-      termId: PERF.currentTerm,
-      activityType: LmsActivityType.ASSIGNMENT,
-    });
-    if (hasAssignments) {
-      logger.info('dữ liệu hiệu năng đã có — bỏ qua');
-      return;
-    }
-    const added = await ds.transaction((em) => seedAssignments(em));
-    logger.info(added, 'perf:seed — đã bổ sung bài thực hành cho dữ liệu cũ');
+    logger.info('dữ liệu hiệu năng đã có — bỏ qua');
     return;
   }
   const started = Date.now();
   const counts = await ds.transaction(async (em) => {
     const { students } = await seedIdentity(em);
-    const courseIds = await seedTermsAndCourses(em);
-    const failed = new Set<string>();
-    await seedPreviousTerm(em, students, courseIds, failed);
-    return {
-      students: students.length,
-      failed: failed.size,
-      ...(await seedCurrentTerm(em, students, courseIds, failed)),
-      ...(await seedAssignments(em)),
-    };
+    await seedTermsAndCourses(em);
+    return { students: students.length, ...(await seedLearningData(em)) };
   });
+  // Thống kê cho bộ tối ưu truy vấn — nạp hàng loạt xong autovacuum chưa kịp chạy.
+  await ds.query('ANALYZE');
   logger.info({ ...counts, seconds: (Date.now() - started) / 1000 }, 'perf:seed xong');
 }
 

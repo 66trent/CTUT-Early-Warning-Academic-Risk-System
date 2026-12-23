@@ -10,11 +10,9 @@ const SEEDED: SetupCounts = {
   classesWithoutAdvisor: 0,
   students: 0,
   currentTerm: null,
-  activeRules: 12,
-  attendanceRows: 0,
-  lmsRows: 0,
-  assignmentRows: 0,
-  finalResults: 0,
+  activeRules: 14,
+  attendanceSessions: 0,
+  activities: 0,
   completedRuns: 0,
   alerts: 0,
   waitingAlerts: 0,
@@ -78,9 +76,8 @@ describe('Trang "Bắt đầu" — checklist theo Quy trình vận hành (docs/r
     expect(stepOf(base, 'evaluation').blockedReason).toMatch(/dữ liệu học tập/);
     const evaluated = {
       ...base,
-      attendanceRows: 30,
-      lmsRows: 40,
-      assignmentRows: 12,
+      attendanceSessions: 5,
+      activities: 4,
       completedRuns: 1,
       alerts: 10,
       waitingAlerts: 3,
@@ -88,7 +85,6 @@ describe('Trang "Bắt đầu" — checklist theo Quy trình vận hành (docs/r
     expect(stepOf(evaluated, 'evaluation').done).toBe(true);
     expect(stepOf(evaluated, 'advisor-handling')).toMatchObject({ done: false, next: true });
     expect(stepOf({ ...evaluated, waitingAlerts: 0 }, 'advisor-handling').done).toBe(true);
-    // Kết quả học phần ngừng nhập (2026-12-20) → chốt học kỳ không chờ kết quả.
     expect(stepOf(evaluated, 'close-term').blockedReason).toBeNull();
   });
 
@@ -99,7 +95,6 @@ describe('Trang "Bắt đầu" — checklist theo Quy trình vận hành (docs/r
       classes: 2,
       students: 13,
       currentTerm: { termId: 'HK2_2025', termName: 'Học kỳ 2', closed: true },
-      finalResults: 30,
     };
     expect(stepOf(closed, 'close-term').done).toBe(true);
     expect(stepOf(closed, 'attendance').blockedReason).toMatch(/đã chốt/);

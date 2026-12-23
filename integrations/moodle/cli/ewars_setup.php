@@ -3,10 +3,9 @@
 // Chạy trong container: php /var/www/html/ewars-cli/ewars_setup.php [--rotate] [--events-url=<url> < khóa]
 // Idempotent: chạy lại không tạo trùng. Dòng cuối in `TOKEN=<token>` cho scripts/moodle-setup.ts.
 //
-// Tài khoản dịch vụ `ewars_sync` có vai trò hệ thống `ewarssync`. Một số hàm đọc của Moodle đòi quyền
-// rộng hơn đọc (VD `mod_attendance_get_sessions` cần `mod/attendance:takeattendances`,
-// `mod_assign_get_user_flags` cần `mod/assign:grade`) — token vẫn CHỈ gọi được các hàm loại `read`
-// liệt kê ở EWARS_FUNCTIONS vì external service bị giới hạn hàm.
+// Tài khoản dịch vụ `ewars_sync` có vai trò hệ thống `ewarssync`: chỉ được vào khóa học và quyền riêng
+// `local/ewars:read` của plugin local_ewars (Phase 18) — không còn quyền ghi nào của Moodle. Token chỉ
+// gọi được các hàm loại `read` liệt kê ở EWARS_FUNCTIONS vì external service bị giới hạn hàm.
 
 define('CLI_SCRIPT', true);
 
@@ -28,40 +27,17 @@ const EWARS_ROLE = 'ewarssync';
 /** Hàm web service EWARS được gọi — CHỈ loại `read` (kiểm ở dưới). */
 const EWARS_FUNCTIONS = [
     'core_webservice_get_site_info',
-    'core_course_get_courses_by_field',
-    'core_course_get_contents',
-    'core_enrol_get_enrolled_users',
-    'mod_quiz_get_quizzes_by_courses',
-    'mod_quiz_get_user_quiz_attempts',
-    'gradereport_user_get_grade_items',
-    'mod_assign_get_assignments',
-    'mod_assign_get_submissions',
-    'mod_assign_get_user_flags',
-    'mod_attendance_get_sessions',
+    'local_ewars_get_courses',
+    'local_ewars_get_course_snapshot',
+    'local_ewars_get_course_logs',
 ];
 
-/** Quyền tối thiểu để các hàm trên trả dữ liệu mọi sinh viên của mọi khóa học. */
+/** Quyền tối thiểu: vào mọi khóa (không cần ghi danh) + quyền đọc của plugin. */
 const EWARS_CAPABILITIES = [
     'webservice/rest:use',
     'moodle/course:view',
     'moodle/course:viewhiddencourses',
-    // Moodle chỉ trả Course ID number (= mã lớp học phần) trong core_course_get_courses_by_field cho
-    // người có quyền này (phát hiện ở Phase 10b). Token vẫn chỉ gọi được các hàm loại read ở trên.
-    'moodle/course:update',
-    'moodle/course:viewparticipants',
-    'moodle/course:enrolreview',
-    'moodle/user:viewdetails',
-    'moodle/site:viewuseridentity',
-    'moodle/site:accessallgroups',
-    'moodle/grade:viewall',
-    'gradereport/user:view',
-    'mod/quiz:view',
-    'mod/quiz:viewreports',
-    'mod/assign:view',
-    'mod/assign:viewgrades',
-    'mod/assign:grade',
-    'mod/attendance:view',
-    'mod/attendance:takeattendances',
+    'local/ewars:read',
 ];
 
 \core\session\manager::set_user(get_admin());
@@ -101,6 +77,14 @@ if (!$roleid) {
     set_role_contextlevels($roleid, [CONTEXT_SYSTEM]);
     cli_writeln('+ vai trò ' . EWARS_ROLE);
 }
+// Bản trước cấp nhiều quyền hơn → thu hồi quyền không còn trong danh sách.
+foreach ($DB->get_fieldset_select('role_capabilities', 'capability', 'roleid = ? AND contextid = ?',
+        [$roleid, $syscontext->id]) as $cap) {
+    if (!in_array($cap, EWARS_CAPABILITIES, true)) {
+        unassign_capability($cap, $roleid, $syscontext->id);
+        cli_writeln("- quyền {$cap} (không còn cần)");
+    }
+}
 foreach (EWARS_CAPABILITIES as $cap) {
     if (!get_capability_info($cap)) {
         cli_error("Moodle không có quyền {$cap} (thiếu plugin?)");
@@ -126,10 +110,17 @@ if (!$service) {
     $service = $DB->get_record('external_services', ['id' => $serviceid], '*', MUST_EXIST);
     cli_writeln('+ external service ' . EWARS_SERVICE);
 }
+foreach ($DB->get_fieldset_select('external_services_functions', 'functionname', 'externalserviceid = ?',
+        [$service->id]) as $fn) {
+    if (!in_array($fn, EWARS_FUNCTIONS, true)) {
+        $ws->remove_external_function_from_service($fn, $service->id);
+        cli_writeln("- hàm {$fn} (không còn dùng)");
+    }
+}
 foreach (EWARS_FUNCTIONS as $fn) {
     $info = $DB->get_record('external_functions', ['name' => $fn]);
     if (!$info) {
-        cli_error("Moodle không có hàm {$fn}");
+        cli_error("Moodle không có hàm {$fn} — plugin local_ewars chưa nâng cấp? Khởi động lại container moodle.");
     }
     $type = \core_external\external_api::external_function_info($fn)->type;
     if ($type !== 'read') {

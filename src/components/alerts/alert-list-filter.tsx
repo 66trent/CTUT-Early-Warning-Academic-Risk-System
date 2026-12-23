@@ -15,13 +15,13 @@ import {
 import { SEVERITY_ORDER } from '@/db/enums';
 import { SEVERITY_LABELS } from '@/lib/labels';
 import {
-  ALL_SOURCES,
+  SIGNAL_SOURCES,
   SOURCE_LABELS,
   type SignalSource,
 } from '@/modules/alerts/services/alert-presentation';
 
 const ALL = 'ALL';
-const SOURCES: SignalSource[] = ALL_SOURCES;
+const SOURCES: readonly SignalSource[] = SIGNAL_SOURCES;
 const STATUS_OPTIONS = [
   { value: 'waiting', label: 'Chờ xác nhận' },
   { value: 'following', label: 'Đang theo dõi' },

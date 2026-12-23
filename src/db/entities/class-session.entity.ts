@@ -13,8 +13,7 @@ import { SectionGroup } from './section-group.entity';
 import { Term } from './term.entity';
 
 /**
- * 1 buổi học của 1 lớp học phần (bản 3 — docs/rules/10), thay mẫu số theo tiết của
- * `AttendanceSummary`. Buổi chờ / bỏ sót / nghi lỗi KHÔNG lưu cờ — rule-engine suy ra tại `asOf`.
+ * 1 buổi học của 1 lớp học phần (docs/rules/10). Buổi chờ / bỏ sót / nghi lỗi KHÔNG lưu cờ — rule-engine suy ra tại `asOf`.
  */
 @Entity('class_sessions')
 @Index(['termId', 'sectionCode', 'sessionKey'], { unique: true })

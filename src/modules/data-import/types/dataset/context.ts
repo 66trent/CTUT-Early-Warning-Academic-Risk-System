@@ -169,12 +169,12 @@ export async function checkDatasetRows<T extends SectionRow>(
   return errors;
 }
 
-/** Thẻ nhận diện học phần cho dòng có sinh viên (số sinh viên, lớp sinh hoạt — docs/rules/12). */
 /** Thẻ học phần cho dòng không gắn sinh viên (buổi, bài, nhóm…) — để bảng file ghi đúng học phần. */
 export function describeSectionRow(row: SectionRow, ctx: DatasetContext): CardInput | null {
   return describeStudentRow({ ...row, studentId: '' }, ctx);
 }
 
+/** Thẻ nhận diện học phần cho dòng có sinh viên (số sinh viên, lớp sinh hoạt — docs/rules/12). */
 export function describeStudentRow(row: StudentRow, ctx: DatasetContext): CardInput | null {
   const section = ctx.sections.get(row.sectionCode);
   if (!section) return null;
@@ -204,11 +204,8 @@ export async function enrollmentsFor(
           {
             studentId: p.studentId,
             courseId: section.courseId,
-            derivedCode: section.derivedCode,
             sectionCode: p.sectionCode,
             courseName: section.courseName,
-            givenName: null,
-            termCode: null,
           },
         ]
       : [];

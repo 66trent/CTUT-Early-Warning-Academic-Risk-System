@@ -32,15 +32,26 @@ import {
   processEvaluationRun,
   requestAutoEvaluation,
 } from '@/modules/rule-engine/services/evaluation-run.service';
-import { cleanupDemo, DEMO, endOf, evaluate, loadCsv, setupDemo } from '../helpers/demo-setup';
 import {
-  demoStudentsCsv,
+  cleanupDemo,
+  DEMO,
+  endOf,
+  evaluate,
+  filesOf,
+  loadCsv,
+  SECTIONS,
+  setupDemo,
+  sv,
+} from '../helpers/demo-setup';
+import {
   IMPORT_ACTOR,
+  loadDataset,
   noEnqueue,
+  testStudentsCsv,
   useMemoryStorage,
 } from '../helpers/import-helpers';
 
-/** Bảng "Cảnh báo mong đợi — sau chạy 1" trong docs/demo-data/_luu-tru-v2/KET_QUA_MONG_DOI.md (fixture bộ v2). */
+/** Vòng đời cảnh báo trên học kỳ thử (tests/helpers/demo-setup.ts, bảng `EXPECTED_1010`). */
 let ds: DataSource;
 const sent: string[] = [];
 
@@ -91,20 +102,21 @@ afterAll(async () => {
 describe('Nghiệm thu: cảnh báo mong đợi — 1 cảnh báo / sinh viên / học kỳ', () => {
   const EXPECTED: [string, string, string[]][] = [
     ['TSTK2411902', 'MEDIUM', ['ATT-01']],
-    ['TSTK2411903', 'CRITICAL', ['ATT-01', 'ATT-02']],
-    ['TSTK2411904', 'HIGH', ['ATT-01']],
-    ['TSTK2411905', 'HIGH', ['LMS-01']],
+    ['TSTK2411903', 'CRITICAL', ['ATT-01', 'ATT-04']],
+    ['TSTK2411904', 'HIGH', ['ATT-01', 'ATT-05']],
+    ['TSTK2411905', 'HIGH', ['LMS-05']],
     ['TSTK2411906', 'MEDIUM', ['LMS-02']],
-    ['TSTK2411908', 'HIGH', ['LMS-03']],
+    ['TSTK2411908', 'HIGH', ['LMS-05']],
     ['TSTK2411909', 'LOW', ['LMS-04']],
-    ['TSTK2411910', 'CRITICAL', ['ATT-01', 'COMB-01', 'LMS-03']],
+    ['TSTK2411910', 'HIGH', ['ATT-01', 'ATT-05', 'COMB-01', 'LMS-05']],
     ['TSTK2411911', 'MEDIUM', ['ATT-01', 'LMS-04']],
-    ['TSTK2411913', 'CRITICAL', ['ATT-01', 'ATT-02']],
+    ['TSTK2411913', 'CRITICAL', ['ATT-01']],
+    ['TSTK2411914', 'MEDIUM', ['ENG-01']],
   ];
 
-  it('đúng và đủ 10 cảnh báo OPEN, đúng mức, đúng dấu hiệu, đúng Cố vấn học tập; luôn chỉ tham khảo', async () => {
+  it('đúng và đủ 11 cảnh báo OPEN, đúng mức, đúng dấu hiệu, đúng Cố vấn học tập; luôn chỉ tham khảo', async () => {
     const alerts = await ds.getRepository(Alert).find({ where: { termId: DEMO.hk1 } });
-    expect(alerts).toHaveLength(10);
+    expect(alerts).toHaveLength(11);
     for (const [studentId, severity, rules] of EXPECTED) {
       const alert = await alertOf(studentId);
       expect(alert, studentId).toMatchObject({
@@ -117,16 +129,16 @@ describe('Nghiệm thu: cảnh báo mong đợi — 1 cảnh báo / sinh viên /
     }
   });
 
-  it('thông báo khi tạo: 10 trong ứng dụng + 9 email (mức Thấp không gửi email)', async () => {
+  it('thông báo khi tạo: 11 trong ứng dụng + 10 email (mức Thấp không gửi email)', async () => {
     const notes = await ds
       .getRepository(Notification)
       .createQueryBuilder('n')
       .innerJoin(Alert, 'a', 'a.alertId = n.alertId')
       .where(`a.studentId LIKE 'TST%'`)
       .getMany();
-    expect(notes.filter((n) => n.channel === NotificationChannel.IN_APP)).toHaveLength(10);
-    expect(notes.filter((n) => n.channel === NotificationChannel.EMAIL)).toHaveLength(9);
-    expect(sent).toHaveLength(9);
+    expect(notes.filter((n) => n.channel === NotificationChannel.IN_APP)).toHaveLength(11);
+    expect(notes.filter((n) => n.channel === NotificationChannel.EMAIL)).toHaveLength(10);
+    expect(sent).toHaveLength(10);
   });
 
   it('chạy lại cùng mốc → không thêm cảnh báo, không thông báo mới, chỉ thêm bằng chứng', async () => {
@@ -135,9 +147,9 @@ describe('Nghiệm thu: cảnh báo mong đợi — 1 cảnh báo / sinh viên /
     const runId = await evaluate(DEMO.hk1, endOf('2025-10-10'), again);
     expect(await ds.getRepository(EvaluationRun).findOneByOrFail({ id: runId })).toMatchObject({
       alertsCreated: 0,
-      alertsUpdated: 10,
+      alertsUpdated: 11,
     });
-    expect(await ds.getRepository(Alert).countBy({ termId: DEMO.hk1 })).toBe(10);
+    expect(await ds.getRepository(Alert).countBy({ termId: DEMO.hk1 })).toBe(11);
     expect(await ds.getRepository(Notification).count()).toBe(before);
     expect(again).toEqual([]);
   });
@@ -170,17 +182,17 @@ describe('Phân quyền (DoD): Admin chỉ đọc, CVHT khác và sinh viên kh�
     });
   });
 
-  it('danh sách CVHT suy ra qua lớp: A thấy 10, B (lớp không có sinh viên) không thấy gì; sắp mức giảm dần', async () => {
+  it('danh sách CVHT suy ra qua lớp: A thấy 11, B (lớp không có sinh viên) không thấy gì; sắp mức giảm dần', async () => {
     const page = await listAdvisorAlerts(DEMO.advisorA, DEMO.hk1, 'TODO');
     const a = page.items;
-    expect(page.total).toBe(10);
-    expect(a).toHaveLength(10);
+    expect(page.total).toBe(11);
+    expect(a).toHaveLength(11);
     expect(a[0]?.severity).toBe('CRITICAL');
     expect(a.at(-1)?.severity).toBe('LOW');
     expect(Object.getPrototypeOf(a[0])).toBe(Object.prototype);
     expect((await listAdvisorAlerts(DEMO.advisorB, DEMO.hk1, 'TODO')).items).toEqual([]);
     // Cột lý do = câu lý do của dấu hiệu nặng nhất + số dấu hiệu còn lại (Phase 8e).
-    expect(a.find((x) => x.studentId === 'TSTK2411910')?.summary).toMatch(/· và 2 dấu hiệu khác$/);
+    expect(a.find((x) => x.studentId === 'TSTK2411910')?.summary).toMatch(/· và 3 dấu hiệu khác$/);
   });
 });
 
@@ -263,18 +275,24 @@ describe('Mở lại theo dấu hiệu mới/nặng hơn, tăng mức', () => {
     expect((await alertOf('TSTK2411903')).status).toBe(AlertStatus.RESOLVED);
   });
 
-  it('dữ liệu mới 16/10: KTPM2411904 tăng HIGH → CRITICAL (có thông báo); KTPM2411903 vắng thêm môn khác → mở lại', async () => {
-    await loadCsv(
-      ds,
-      'tst-p5-diem-danh-1016.csv',
-      [
-        'mssv,ma_lop_hoc_phan,ten_hoc_phan,ngay_chot,tong_so_tiet,vang_co_phep,vang_khong_phep',
-        'TSTK2411904,TST010239401,Ngôn ngữ lập trình 1,2025-10-16,45,0,11',
-        'TSTK2411903,TST010241001,Cơ sở dữ liệu,2025-10-16,45,2,4',
-      ].join('\n'),
-      'ATTENDANCE_SUMMARY',
-      DEMO.hk1,
-    );
+  it('dữ liệu mới 16/10: 904 vắng buổi 9, tăng HIGH → CRITICAL (có thông báo); 903 vắng thêm môn khác → mở lại', async () => {
+    // Buổi 9: Logic học 15/10, Ngôn ngữ lập trình 1 16/10.
+    await loadDataset(ds, DEMO.hk1, [
+      ...filesOf({
+        ...SECTIONS.nnlt,
+        taken: 9,
+        students: {
+          ...SECTIONS.nnlt.students,
+          [sv(903)]: { marks: 'PPAPPAAAA' },
+          [sv(904)]: { marks: 'PAPAPAPPA' },
+        },
+      }),
+      ...filesOf({
+        ...SECTIONS.log,
+        taken: 9,
+        students: { ...SECTIONS.log.students, [sv(903)]: { marks: 'PPPPPPPPA' } },
+      }),
+    ]);
     const emails: string[] = [];
     await evaluate(DEMO.hk1, endOf('2025-10-16'), emails);
 
@@ -282,7 +300,7 @@ describe('Mở lại theo dấu hiệu mới/nặng hơn, tăng mức', () => {
     expect(a904).toMatchObject({ severity: 'CRITICAL', status: AlertStatus.OPEN });
     const a903 = await alertOf('TSTK2411903');
     expect(a903.status).toBe(AlertStatus.REOPENED);
-    expect(await signalsOf(a903)).toEqual(['ATT-01', 'ATT-01', 'ATT-02']);
+    expect(await signalsOf(a903)).toEqual(['ATT-01', 'ATT-01', 'ATT-04']);
     const events = await ds.getRepository(Notification).findBy({
       channel: NotificationChannel.EMAIL,
       alertId: a904.alertId,
@@ -295,7 +313,7 @@ describe('Mở lại theo dấu hiệu mới/nặng hơn, tăng mức', () => {
     expect(emails.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('lần chạy mốc cũ hơn (demo chạy lại 10/10) → chỉ thêm bằng chứng, không hạ mức', async () => {
+  it('lần chạy mốc cũ hơn (chạy lại 10/10) → chỉ thêm bằng chứng, không hạ mức', async () => {
     await evaluate(DEMO.hk1, endOf('2025-10-10'));
     expect((await alertOf('TSTK2411904')).severity).toBe('CRITICAL');
     expect((await alertOf('TSTK2411903')).status).toBe(AlertStatus.REOPENED);
@@ -323,8 +341,8 @@ describe('Chuyển người phụ trách và hoàn tác lô', () => {
   });
 
   it('sinh viên đổi lớp qua nhập danh sách → cảnh báo đang mở chuyển sang CVHT lớp mới', async () => {
-    const moved = demoStudentsCsv().replace(/^(TSTK2411905,[^\r\n]*,)TSTK2411,/m, '$1TSTH2411,');
-    expect(moved).not.toBe(demoStudentsCsv());
+    const moved = testStudentsCsv().replace(/^(TSTK2411905,[^\r\n]*,)TSTK2411,/m, '$1TSTH2411,');
+    expect(moved).not.toBe(testStudentsCsv());
     await loadCsv(ds, 'tst-p5-doi-lop.csv', moved, 'STUDENT', null);
     expect((await alertOf('TSTK2411905')).assignedAdvisorId).toBe(DEMO.advisorB);
     expect(
@@ -333,15 +351,18 @@ describe('Chuyển người phụ trách và hoàn tác lô', () => {
   });
 
   it('hoàn tác lô làm phát sinh cảnh báo → lần chạy lại chuyển cảnh báo "không còn hiệu lực"', async () => {
-    const batch = await loadCsv(
+    const batch = await loadDataset(
       ds,
-      'tst-p5-sai.csv',
-      [
-        'mssv,ma_lop_hoc_phan,ten_hoc_phan,ngay_chot,tong_so_tiet,vang_co_phep,vang_khong_phep',
-        'TSTK2411920,TST010299901,Thực tập chuyên ngành,2025-10-12,15,0,5',
-      ].join('\n'),
-      'ATTENDANCE_SUMMARY',
       DEMO.hk1,
+      filesOf({
+        code: 'TST010299901',
+        name: 'Thực tập chuyên ngành',
+        firstSession: '2025-09-01T07:00',
+        sessionCount: 5,
+        taken: 5,
+        works: [],
+        students: { [sv(920)]: { marks: 'PAPAP' }, [sv(901)]: {} },
+      }),
     );
     await evaluate(DEMO.hk1, endOf('2025-10-16'));
     expect((await alertOf('TSTK2411920')).status).toBe(AlertStatus.OPEN);

@@ -23,8 +23,9 @@ import { logger } from '@/lib/logger';
 import { type EvaluationEnqueuer } from '@/modules/rule-engine/services/evaluation-queue';
 import { requestEvaluation } from '@/modules/rule-engine/services/evaluation-run.service';
 import { type MoodleClient } from '../moodle/client';
-import { courseFingerprint, fetchGradeItems, fetchMoodleCourseBase } from '../moodle/fetch-course';
-import { type StudentResolver } from '../moodle/mappers';
+import { type StudentResolver } from '../moodle/dataset';
+import { courseFingerprint, fetchCourseSnapshot } from '../moodle/fetch-course';
+import { listBatchStatusMaps } from './attendance-status-map.service';
 import { confirmImportBatch } from './import-batch.service';
 import { enqueueImportJob, type ImportEnqueuer } from './import-queue';
 import { HIGH_ERROR_RATE, readSummary } from './import-summary';
@@ -165,7 +166,7 @@ async function evaluateTerm(termId: string, deps: MoodleAutoDeps): Promise<strin
 
 // ── Lịch 10 phút (dò dấu vân tay) + mỗi đêm ───────────────────────────────────────────
 
-/** Dò 1 khóa: chỉ gọi phần rẻ + sổ điểm. Trả `true` khi khác lần kéo đủ gần nhất. */
+/** Dò 1 khóa: chỉ gọi ảnh chụp (không kéo nhật ký). Trả `true` khi khác lần kéo đủ gần nhất. */
 async function probeCourse(
   link: MoodleCourseLink,
   client: MoodleClient,
@@ -174,10 +175,9 @@ async function probeCourse(
 ): Promise<boolean> {
   const repo = (await getDataSource()).getRepository(MoodleCourseLink);
   try {
-    const base = await fetchMoodleCourseBase(client, link.moodleCourseId);
-    const grades = await fetchGradeItems(client, link.moodleCourseId);
-    const resolved = base.students.flatMap((u) => resolver(u) ?? []);
-    const fingerprint = courseFingerprint(base, grades, resolved);
+    const snapshot = await fetchCourseSnapshot(client, link.moodleCourseId);
+    const resolved = [...new Set(snapshot.students.flatMap((u) => resolver(u) ?? []))];
+    const fingerprint = courseFingerprint(snapshot, resolved);
     await repo.update({ id: link.id }, { lastCheckedAt: now });
     return fingerprint !== link.fingerprint;
   } catch (error) {
@@ -256,7 +256,7 @@ export async function runMoodleDueJob(
 
 /**
  * Sau bước kiểm tra (lô `STAGED`): lô Moodle của lần đồng bộ Tự động, tỷ lệ lỗi ≤ 10% → hệ thống tự
- * xác nhận. > 10% → giữ chờ, trang Kết nối báo "Cần Admin xem" (người dùng chốt 2026-11-08).
+ * xác nhận. > 10% hoặc có ký hiệu điểm danh chưa ghép → giữ chờ, trang Kết nối báo "Cần Admin xem".
  */
 export async function autoConfirmMoodleBatch(
   batchId: string,
@@ -283,6 +283,8 @@ export async function autoConfirmMoodleBatch(
   if (!run) return 'NOT_AUTO';
   const errorRate = batch.totalRows === 0 ? 0 : batch.errorRows / batch.totalRows;
   if (errorRate > HIGH_ERROR_RATE) return 'NEEDS_REVIEW';
+  // Giảng viên thêm ký hiệu điểm danh mới: hệ thống không tự đoán nghĩa, chờ Admin ghép.
+  if ((await listBatchStatusMaps(batch)).some((m) => !m.confirmedMark)) return 'NEEDS_REVIEW';
   await confirmImportBatch(batchId, await ensureMoodleSystemUser(), enqueue);
   return 'CONFIRMED';
 }
@@ -335,11 +337,12 @@ async function hasLoadedMoodleData(link: MoodleCourseLink): Promise<boolean> {
     .createQueryBuilder(ImportBatch, 'b')
     .innerJoin('import_batch_files', 'f', 'f.import_batch_id = b.id')
     .where('b.source = :source', { source: ImportSource.MOODLE })
+    .andWhere("b.data_type = 'COURSE_DATASET'")
     .andWhere('b.term_id = :termId', { termId: link.termId })
     .andWhere('b.status IN (:...done)', {
       done: [ImportBatchStatus.LOADED, ImportBatchStatus.RECONCILED],
     })
-    .andWhere('f.file_name LIKE :name', { name: `%moodle-${link.sectionCode}-%` })
+    .andWhere('f.file_name LIKE :name', { name: `%${link.sectionCode}\\_%` })
     .getExists();
 }
 

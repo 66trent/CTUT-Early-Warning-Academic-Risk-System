@@ -43,7 +43,6 @@ function EditLinkDialog({
   const [pending, setPending] = useState(false);
   const [courseId, setCourseId] = useState(link.courseId);
   const [courseName, setCourseName] = useState(link.courseName);
-  const [periods, setPeriods] = useState(link.totalPeriodsOverride?.toString() ?? '');
 
   async function save() {
     setPending(true);
@@ -53,7 +52,6 @@ function EditLinkDialog({
       enabled: link.enabled,
       courseId,
       courseName,
-      totalPeriodsOverride: periods.trim() === '' ? null : Number(periods),
     });
     setPending(false);
     if (!result.ok) {
@@ -95,18 +93,6 @@ function EditLinkDialog({
               id="moodle-course-name"
               value={courseName}
               onChange={(e) => setCourseName(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="moodle-periods">
-              Tổng số tiết (để trống = tính từ lịch buổi học trên Moodle)
-            </Label>
-            <Input
-              id="moodle-periods"
-              inputMode="numeric"
-              value={periods}
-              onChange={(e) => setPeriods(e.target.value.replace(/\D/g, ''))}
-              placeholder="VD 45"
             />
           </div>
         </div>
@@ -271,7 +257,7 @@ function RowActions({
         description={
           enabled
             ? 'Lần đồng bộ sau không đọc khóa học này nữa. Dữ liệu đã nhập vẫn giữ nguyên.'
-            : `Từ lần "Đồng bộ ngay" tới, điểm danh, trắc nghiệm, bài thực hành của khóa học này được đưa vào học kỳ đang chọn (mã lớp học phần ${row.idnumber}).${startWarning}`
+            : `Từ lần "Đồng bộ ngay" tới, điểm danh, bài, điểm và truy cập của khóa học này được đưa vào học kỳ đang chọn (mã lớp học phần ${row.idnumber}).${startWarning}`
         }
         confirmLabel={enabled ? 'Tắt' : 'Bật'}
         successMessage={enabled ? 'Đã tắt đồng bộ khóa học' : 'Đã bật đồng bộ khóa học'}
@@ -325,10 +311,7 @@ function buildColumns(termId: string, canEdit: boolean): ColumnDef<MoodleCourseR
         return (
           <div className="flex flex-col">
             <span>{link.courseName}</span>
-            <span className="text-muted-foreground">
-              {link.courseId}
-              {link.totalPeriodsOverride ? ` · ${link.totalPeriodsOverride} tiết (ghi đè)` : ''}
-            </span>
+            <span className="text-muted-foreground">{link.courseId}</span>
           </div>
         );
       },
@@ -375,18 +358,33 @@ export function CourseLinkTable({
   rows: MoodleCourseRowDto[];
   canEdit: boolean;
 }) {
+  const [showAll, setShowAll] = useState(false);
+  // Khóa của học kỳ khác chỉ hiện khi cần, trừ khóa đã nối với học kỳ này.
+  const inTerm = rows.filter((r) => !r.startOutsideTerm || r.link);
+  const hidden = rows.length - inTerm.length;
   return (
-    <DataTable
-      columns={buildColumns(termId, canEdit)}
-      data={rows}
-      getRowId={(r) => String(r.moodleCourseId)}
-      emptyMessage={
-        <EmptyState
-          icon={BookOpen}
-          title="Moodle chưa có khóa học nào"
-          description="Tạo khóa học trên Moodle, ghi mã lớp học phần (12 chữ số) vào ô Course ID number, rồi tải lại trang."
+    <div className="flex flex-col items-start gap-3">
+      <div className="w-full">
+        <DataTable
+          columns={buildColumns(termId, canEdit)}
+          data={showAll ? rows : inTerm}
+          getRowId={(r) => String(r.moodleCourseId)}
+          emptyMessage={
+            <EmptyState
+              icon={BookOpen}
+              title={
+                hidden > 0 ? 'Chưa có khóa học nào trong học kỳ này' : 'Moodle chưa có khóa học nào'
+              }
+              description="Tạo khóa học trên Moodle, ghi mã lớp học phần (12 chữ số) vào ô Course ID number, rồi tải lại trang."
+            />
+          }
         />
-      }
-    />
+      </div>
+      {hidden > 0 && (
+        <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Ẩn khóa ngoài học kỳ này' : `Xem ${hidden} khóa ngoài học kỳ này`}
+        </Button>
+      )}
+    </div>
   );
 }

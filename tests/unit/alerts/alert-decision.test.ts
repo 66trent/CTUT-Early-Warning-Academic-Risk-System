@@ -27,7 +27,7 @@ const decide = (e: ExistingAlertState | null, signals: Signal[], cooldownHours =
 
 describe('Gộp dấu hiệu vào cảnh báo (docs/rules/08 bước 7–9)', () => {
   it('chưa có cảnh báo → tạo mới, mức = cao nhất các dấu hiệu, thông báo CREATED', () => {
-    expect(decide(null, [sig('ATT-01', Severity.MEDIUM), sig('ATT-02', Severity.HIGH)])).toEqual({
+    expect(decide(null, [sig('ATT-01', Severity.MEDIUM), sig('ATT-04', Severity.HIGH)])).toEqual({
       action: 'CREATE',
       severity: Severity.HIGH,
       event: 'CREATED',
@@ -56,7 +56,7 @@ describe('Gộp dấu hiệu vào cảnh báo (docs/rules/08 bước 7–9)', ()
 
   it('đã đóng: dấu hiệu MỚI (luật hoặc học phần khác) hoặc NẶNG HƠN → mở lại', () => {
     const closed = existing({ status: AlertStatus.DISMISSED, closedAt: now });
-    expect(decide(closed, [sig('ACA-01', Severity.HIGH)])).toMatchObject({ action: 'REOPEN' });
+    expect(decide(closed, [sig('ENG-01', Severity.HIGH)])).toMatchObject({ action: 'REOPEN' });
     expect(decide(closed, [sig('ATT-01', Severity.MEDIUM, 'KTPM103')])).toMatchObject({
       action: 'REOPEN',
     });
@@ -72,8 +72,8 @@ describe('Gộp dấu hiệu vào cảnh báo (docs/rules/08 bước 7–9)', ()
       status: AlertStatus.RESOLVED,
       closedAt: new Date(now.getTime() - 2 * 3600 * 1000),
     });
-    expect(decide(closed, [sig('ACA-01', Severity.HIGH)], 3)).toEqual({ action: 'EVIDENCE_ONLY' });
-    expect(decide(closed, [sig('ACA-01', Severity.HIGH)], 1)).toMatchObject({ action: 'REOPEN' });
+    expect(decide(closed, [sig('ENG-01', Severity.HIGH)], 3)).toEqual({ action: 'EVIDENCE_ONLY' });
+    expect(decide(closed, [sig('ENG-01', Severity.HIGH)], 1)).toMatchObject({ action: 'REOPEN' });
   });
 
   it('lần chạy mốc CŨ hơn dữ liệu đã áp dụng → chỉ thêm bằng chứng, kể cả khi nặng hơn', () => {
@@ -83,17 +83,17 @@ describe('Gộp dấu hiệu vào cảnh báo (docs/rules/08 bước 7–9)', ()
 
   it('INVALIDATED là trạng thái cuối — không mở lại (cảnh báo mới do tầng gọi tạo)', () => {
     expect(
-      decide(existing({ status: AlertStatus.INVALIDATED }), [sig('ACA-01', Severity.HIGH)]),
+      decide(existing({ status: AlertStatus.INVALIDATED }), [sig('ENG-01', Severity.HIGH)]),
     ).toEqual({ action: 'EVIDENCE_ONLY' });
   });
 });
 
 describe('Hiển thị dấu hiệu cho Cố vấn học tập', () => {
-  it('nhóm theo 3 nguồn theo mã luật', () => {
-    expect(['ATT-02', 'LMS-01', 'ACA-03', 'COMB-02'].map(sourceOf)).toEqual([
+  it('nhóm theo nguồn theo mã luật', () => {
+    expect(['ATT-04', 'LMS-05', 'ENG-01', 'COMB-01'].map(sourceOf)).toEqual([
       'ATTENDANCE',
       'LMS',
-      'ACADEMIC',
+      'ENGAGEMENT',
       'COMBINED',
     ]);
   });
@@ -101,18 +101,16 @@ describe('Hiển thị dấu hiệu cho Cố vấn học tập', () => {
   it('bằng chứng chi tiết có nhãn tiếng Việt, tỷ lệ dạng %, thứ tự cố định (jsonb không giữ thứ tự)', () => {
     expect(
       evidenceRows({
-        snapshotDate: '2025-10-09',
+        total: 15,
         rate: 0.2333,
-        totalPeriods: 45,
-        quiz1: 'Bài Q03',
-        eligibleForExam: false,
+        lastLearningDate: null,
+        absentSessions: 3,
       }),
     ).toEqual([
-      { label: 'Ngày chốt số liệu', value: '2025-10-09' },
-      { label: 'Tổng số tiết học phần', value: '45' },
       { label: 'Tỷ lệ vắng', value: '23,3%' },
-      { label: 'Được dự thi', value: 'Không' },
-      { label: 'Bài 1', value: 'Bài Q03' },
+      { label: 'Tổng số buổi của học phần', value: '15' },
+      { label: 'Số buổi vắng', value: '3' },
+      { label: 'Lần cuối có hoạt động học', value: '—' },
     ]);
   });
 });

@@ -57,7 +57,7 @@ export interface EvaluationRunDetailDto extends EvaluationRunListItemDto {
     code: string;
     studentId: string | null;
     courseId: string | null;
-    /** Lớp học phần (bộ 3) — hiển thị thay mã học phần khi có. */
+    /** Lớp học phần — hiển thị thay mã học phần khi có. */
     sectionCode: string | null;
     message: string;
   }[];
@@ -284,7 +284,7 @@ export async function getEvaluationRunDetail(
   ]);
   const counts = new Map(severityRows.map((r) => [r.severity, Number(r.count)]));
   const warningCounts = new Map<string, number>();
-  // Bộ 3 gom 1 dòng / lớp học phần kèm `count`; bộ 2 mỗi dòng là 1 trường hợp.
+  // Mỗi cảnh báo chất lượng gom 1 dòng / lớp học phần kèm `count`.
   for (const w of run.dataWarnings ?? [])
     warningCounts.set(w.code, (warningCounts.get(w.code) ?? 0) + (w.count ?? 1));
 

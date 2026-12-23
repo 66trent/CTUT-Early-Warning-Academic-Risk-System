@@ -419,7 +419,7 @@ export async function validateImportBatch(batchId: string): Promise<void> {
       columns: pass.columns,
       preview: pass.preview,
       errorRate: pass.totalRows === 0 ? 0 : pass.errorRows / pass.totalRows,
-      courses: await buildCourseCards(dataSource.manager, batch, pass.cards),
+      courses: await buildCourseCards(dataSource.manager, pass.cards),
       ...(pass.dataset ? { dataset: pass.dataset } : {}),
     };
     await dataSource.getRepository(ImportBatch).update(batchId, {

@@ -12,7 +12,6 @@ import { Term } from '@/db/entities/term.entity';
 import {
   DataCompletenessLevel,
   DataStatus,
-  EnrollmentStatus,
   EvaluationRunStatus,
   EvaluationTrigger,
   ImportBatchStatus,
@@ -50,12 +49,11 @@ const snapshotSchema = z.record(
 );
 const componentsSchema = z.array(
   z.object({
-    group: z.enum(['ATTENDANCE', 'LMS', 'ACADEMIC', 'ENGAGEMENT']),
+    group: z.enum(['ATTENDANCE', 'LMS', 'ENGAGEMENT']),
     status: z.enum(DataStatus),
     weight: z.number(),
     rawValue: z.number().nullable(),
     normalized: z.number().min(0).max(1).nullable(),
-    basis: z.enum(['CURRENT_TERM', 'PREVIOUS_TERM']).optional(),
   }),
 );
 const warningsSchema = z
@@ -298,50 +296,9 @@ export async function prepareReplayEvaluation(input: ReplayEvaluationInput): Pro
   });
 }
 
-/** Sinh viên còn học phần chưa có kết quả trong học kỳ — hộp thoại "Chốt học kỳ" (docs/rules/08). */
-export interface MissingResultDto {
-  studentId: string;
-  fullName: string;
-  classId: string;
-  courses: { courseId: string; courseName: string }[];
-}
-
-export async function listTermMissingResults(termId: string): Promise<MissingResultDto[]> {
-  const rows: {
-    student_id: string;
-    full_name: string;
-    class_id: string;
-    course_id: string;
-    course_name: string;
-  }[] = await (
-    await getDataSource()
-  ).query(
-    `SELECT s.student_id, s.full_name, s.class_id, c.course_id, c.course_name
-       FROM enrollments e
-       JOIN students s ON s.student_id = e.student_id
-       JOIN courses c ON c.course_id = e.course_id
-      WHERE e.term_id = $1 AND e.enrollment_status <> $2
-        AND NOT EXISTS (SELECT 1 FROM course_results r WHERE r.enrollment_id = e.enrollment_id)
-      ORDER BY s.student_id, c.course_id`,
-    [termId, EnrollmentStatus.WITHDRAWN],
-  );
-  const byStudent = new Map<string, MissingResultDto>();
-  for (const r of rows) {
-    const item = byStudent.get(r.student_id) ?? {
-      studentId: r.student_id,
-      fullName: r.full_name,
-      classId: r.class_id,
-      courses: [],
-    };
-    item.courses.push({ courseId: r.course_id, courseName: r.course_name });
-    byStudent.set(r.student_id, item);
-  }
-  return [...byStudent.values()];
-}
-
 /**
- * Chốt học kỳ (docs/rules/08, chốt 2026-10-18): tạo lần chạy cuối `TERM_CLOSING` cho cả học kỳ —
- * ACA-02/03/04 tính trên học phần đã có kết quả; chạy xong thì đặt `Term.closedAt`.
+ * Chốt học kỳ (docs/rules/08, chốt 2026-10-18): tạo lần chạy cuối `TERM_CLOSING` cho cả học kỳ,
+ * chạy xong thì đặt `Term.closedAt`.
  */
 export async function requestTermClosing(
   input: { termId: string; asOf: Date; actorId: string },
@@ -436,7 +393,7 @@ async function persistChunk(
         triggerId: t.id,
       })),
       staleScopes: r.staleScopes,
-      staleEngagementScopes: r.staleEngagementScopes ?? [],
+      staleEngagementScopes: r.staleEngagementScopes,
     })),
   );
   const triggers = withIds.flatMap((r) =>
@@ -468,12 +425,10 @@ async function executeRun(run: EvaluationRun): Promise<void> {
   await em.delete(RuleTrigger, { evaluationRunId: run.id });
   await em.delete(RiskScoreLog, { evaluationRunId: run.id });
   const term = await em.findOneByOrFail(Term, { termId: run.termId });
-  // Học kỳ chạy lại → bộ luật 3, học kỳ thường → bộ luật 2 (docs/rules/08, chạy song song).
   const evaluator = await prepareTermEvaluator(em, {
     term,
     asOf: run.asOf,
     courseId: run.courseId,
-    termClosing: run.trigger === EvaluationTrigger.TERM_CLOSING,
   });
   const students = await listTermStudents(em, run.termId, run.courseId);
   await em.update(EvaluationRun, { id: run.id }, { totalStudents: students.length });
@@ -489,9 +444,6 @@ async function executeRun(run: EvaluationRun): Promise<void> {
     const results = await evaluator.evaluate(ids);
     for (const r of results) {
       if (r.riskScore.level === DataCompletenessLevel.INSUFFICIENT) insufficient += 1;
-      for (const w of r.warnings) {
-        if (warnings.length < MAX_WARNINGS) warnings.push({ ...w, studentId: r.studentId });
-      }
     }
     await dataSource.transaction(async (tx) => {
       const counts = await persistChunk(tx, run, evaluator.configVersionId, results, rollback);

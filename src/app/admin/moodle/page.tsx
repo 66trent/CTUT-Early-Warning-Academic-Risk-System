@@ -28,8 +28,8 @@ export const metadata: Metadata = { title: 'Kết nối Moodle' };
 
 /**
  * Kết nối Moodle (Phase 10b–10c — docs/tich-hop-moodle.md, docs/huong-dan-moodle.md): trạng thái web
- * service chỉ đọc, bật khóa học Moodle cho 1 học kỳ, chế độ Chạy tay ("Đồng bộ ngay" → 3 lô chờ "Xác
- * nhận nạp cả 3") / Tự động (sự kiện, dò định kỳ, mỗi đêm, hạn nộp → tự nạp + tự đánh giá).
+ * service chỉ đọc, bật khóa học Moodle cho 1 học kỳ, chế độ Chạy tay ("Đồng bộ ngay" → 1 đợt nhập / khóa
+ * học, chờ xác nhận) / Tự động (sự kiện, dò định kỳ, mỗi đêm, hạn nộp → tự nạp + tự đánh giá).
  */
 function AutoStatus({ status }: { status: MoodleAutoStatusDto }) {
   const events = status.webhookConfigured
@@ -93,7 +93,7 @@ export default async function MoodlePage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Kết nối Moodle"
-        description="Đồng bộ chỉ đọc điểm danh, bài trắc nghiệm, bài thực hành từ Moodle. Kết quả học phần vẫn nhập file."
+        description="Đồng bộ chỉ đọc điểm danh từng buổi, bài trắc nghiệm, bài nộp và truy cập khóa học từ Moodle."
       />
 
       <Card
@@ -174,7 +174,6 @@ export default async function MoodlePage({
               <CardTitle>Khóa học trên Moodle</CardTitle>
               <CardDescription>
                 Chỉ khóa có mã lớp học phần 12 chữ số (ô Course ID number trên Moodle) mới bật được.
-                Điểm danh quy đổi thời lượng buổi học ra tiết (1 tiết = 50 phút).
               </CardDescription>
             </CardHeader>
             <CardContent>

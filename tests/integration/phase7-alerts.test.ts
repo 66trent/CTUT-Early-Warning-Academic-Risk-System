@@ -59,7 +59,7 @@ async function insertCourseRun(em: EntityManager, courseId: string): Promise<Eva
 beforeAll(async () => {
   ds = await getDataSource();
   useMemoryStorage();
-  await setupDemo(ds, { withResults: false });
+  await setupDemo(ds);
   await evaluate(DEMO.hk1, endOf('2025-10-10'));
 });
 
@@ -100,7 +100,7 @@ describe('Chạy theo 1 học phần không hạ mức cảnh báo', () => {
     await inRollback(async (em) => {
       const base = await loadCurrentTriggers(em, [alert]);
       const baseRules = (base.get(alert.alertId) ?? []).map((t) => t.ruleCode).sort();
-      expect(baseRules).toEqual(['ATT-01', 'ATT-02']);
+      expect(baseRules).toEqual(['ATT-01', 'ATT-04']);
 
       const run = await insertCourseRun(em, 'TST0102394');
       const version = await em.findOneByOrFail(RuleVersion, {
@@ -141,7 +141,7 @@ describe('Chạy theo 1 học phần không hạ mức cảnh báo', () => {
 
 describe('Hết dấu hiệu → giữ cảnh báo, ghi nhận "không còn dấu hiệu"', () => {
   it('rút học phần duy nhất có dấu hiệu → lần chạy cả học kỳ đánh dấu; có lại dấu hiệu → bỏ đánh dấu', async () => {
-    const before = await alertOf('TSTK2411904'); // chỉ ATT-01 ở NNLT 1
+    const before = await alertOf('TSTK2411904'); // chỉ có dấu hiệu ở NNLT 1
     expect(before.signalsClearedAt).toBeNull();
     const e = await ds
       .getRepository(Enrollment)
@@ -211,19 +211,19 @@ describe('Lọc theo Khoa', () => {
   });
 });
 
-// Chạy SAU CÙNG: mốc 30/10 làm `lastAsOf` của cảnh báo mới hơn các lần chạy mốc 10/10 ở trên.
+// Chạy SAU CÙNG: mốc 14/11 làm `lastAsOf` của cảnh báo mới hơn các lần chạy mốc 10/10 ở trên.
 describe('Điểm danh quá hạn → giữ dấu hiệu điểm danh, không hạ mức, không gắn "không còn dấu hiệu"', () => {
-  it('mốc 30/10 (điểm danh chốt 09/10 đã quá 14 ngày): cảnh báo dựa trên điểm danh giữ nguyên', async () => {
-    const before = await alertOf('TSTK2411903'); // ATT-01 CRITICAL + ATT-02 HIGH ở NNLT 1
-    await evaluate(DEMO.hk1, endOf('2025-10-30'));
+  it('mốc 14/11 (5/13 buổi đã qua chưa điểm danh): cảnh báo dựa trên điểm danh giữ nguyên', async () => {
+    const before = await alertOf('TSTK2411903'); // ATT-01 CRITICAL + ATT-04 HIGH ở NNLT 1
+    await evaluate(DEMO.hk1, endOf('2025-11-14'));
     const after = await alertOf('TSTK2411903');
     expect(after.severity).toBe(before.severity);
     expect(after.signalsClearedAt).toBeNull();
     const current = await loadCurrentTriggers(ds.manager, [after]);
     expect((current.get(after.alertId) ?? []).map((t) => t.ruleCode).sort()).toEqual([
       'ATT-01',
-      'ATT-02',
+      'ATT-04',
     ]);
-    expect(after.lastAsOf.getTime()).toBe(endOf('2025-10-30').getTime());
+    expect(after.lastAsOf.getTime()).toBe(endOf('2025-11-14').getTime());
   });
 });

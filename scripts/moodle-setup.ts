@@ -1,36 +1,24 @@
 /**
- * `npm run moodle:setup` — chuẩn bị Moodle demo cho Phase 10 (docs/tich-hop-moodle.md, docs/huong-dan-moodle.md).
- * Cần Moodle đang chạy: `npm run moodle:up` (http://localhost:8080). Idempotent — chạy lại an toàn.
- *   1. Cấu hình web service CHỈ ĐỌC trên Moodle, ghi token vào `.env` (MOODLE_BASE_URL, MOODLE_WS_TOKEN).
- *   2. Tạo học kỳ demo theo ngày thật trong EWARS (HK1_2026, KHÔNG đặt làm học kỳ hiện tại — bộ v3 giữ HK1_2025).
- *   3. Dựng dữ liệu demo trên Moodle theo ngày chốt (`--cutoff=YYYY-MM-DD`, mặc định HÔM QUA): sinh
- *      docs/demo-data/moodle/moodle-demo.local.json (không commit) từ scripts/lib/moodle-demo-spec.ts.
- *   4. Gọi thử web service bằng token.
- * Tùy chọn: `--manual` chỉ tạo tài khoản (tự làm khóa học, bài, điểm danh trên Moodle) ·
- * `--reset` xóa 2 khóa học demo rồi dựng lại (BẮT BUỘC sát buổi trình diễn để bài "chương 3" còn hạn) ·
- * `--rotate-token` thu hồi token cũ, tạo token mới.
+ * `npm run moodle:setup` — nối Moodle chạy ở máy với EWARS (docs/tich-hop-moodle.md,
+ * docs/huong-dan-moodle.md). Cần Moodle đang chạy: `npm run moodle:up` (http://localhost:8080).
+ * Idempotent — chạy lại an toàn.
+ *   1. Cấu hình web service CHỈ ĐỌC trên Moodle, ghi token vào `.env` (MOODLE_BASE_URL, MOODLE_WS_TOKEN)
+ *      + khóa HMAC của plugin `local_ewars` (MOODLE_WEBHOOK_SECRET).
+ *   2. Gọi thử web service bằng token.
+ * `--rotate-token` thu hồi token cũ, tạo token mới. Dữ liệu 5 lớp học phần: `npm run moodle:hoc-ky`.
  */
 import 'dotenv/config';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { closeDataSource, getDataSource } from '../src/db/data-source';
-import { Term } from '../src/db/entities/term.entity';
-import { vnEndOfDay, vnStartOfDay } from '../src/lib/dates';
 import { createMoodleClient } from '../src/modules/data-import/moodle/client';
-import { buildMoodleDemoSpec, type MoodleDemoSpec, yesterdayVn } from './lib/moodle-demo-spec';
 
-/** Bản theo ngày chốt của lần dựng này (gitignore) — thư mục gắn vào container ở /var/www/html/ewars-demo. */
-const LOCAL_SPEC = 'docs/demo-data/moodle/moodle-demo.local.json';
-const LOCAL_SPEC_IN_CONTAINER = '/var/www/html/ewars-demo/moodle-demo.local.json';
 const ENV_PATH = '.env';
 const BASE_URL = process.env.MOODLE_BASE_URL || 'http://localhost:8080';
 /** Moodle (trong Docker) gọi EWARS: app chạy ở máy → host.docker.internal; app Docker → http://app:3000. */
 const EVENTS_BASE_URL = 'http://host.docker.internal:3000';
 
-const argv = process.argv.slice(2);
-const args = new Set(argv);
-const cutoff = argv.find((a) => a.startsWith('--cutoff='))?.split('=')[1] ?? yesterdayVn();
+const args = new Set(process.argv.slice(2));
 
 function moodlePhp(script: string, extra: string[] = [], input?: string): string {
   const result = spawnSync(
@@ -67,31 +55,7 @@ function setEnvVar(content: string, key: string, value: string): string {
     : `${content.replace(/\n?$/, '\n')}${line}\n`;
 }
 
-async function ensureTerm(spec: MoodleDemoSpec): Promise<void> {
-  const repo = (await getDataSource()).getRepository(Term);
-  const existing = await repo.findOneBy({ termId: spec.term.termId });
-  if (existing) {
-    process.stdout.write(`  học kỳ ${spec.term.termId} đã có trong EWARS — giữ nguyên\n`);
-    return;
-  }
-  await repo.insert({
-    termId: spec.term.termId,
-    termName: spec.term.termName,
-    academicYear: spec.term.academicYear,
-    startDate: vnStartOfDay(spec.term.startDate),
-    endDate: vnEndOfDay(spec.term.endDate),
-    isCurrent: false,
-    closedAt: null,
-  });
-  process.stdout.write(
-    `  + học kỳ ${spec.term.termId} (${spec.term.startDate} → ${spec.term.endDate}), không phải học kỳ hiện tại\n`,
-  );
-}
-
 async function main(): Promise<void> {
-  const spec = buildMoodleDemoSpec(cutoff);
-  writeFileSync(LOCAL_SPEC, `${JSON.stringify(spec, null, 2)}\n`);
-
   process.stdout.write('\n▶ 1. Web service chỉ đọc trên Moodle\n');
   // Phase 10c: khóa HMAC cho plugin local_ewars (giữ khóa cũ nếu đã có) — truyền qua STDIN.
   let env = readFileSync(ENV_PATH, 'utf8');
@@ -114,21 +78,7 @@ async function main(): Promise<void> {
   env = setEnvVar(env, 'MOODLE_WS_TOKEN', token);
   writeFileSync(ENV_PATH, env);
 
-  process.stdout.write('\n▶ 2. Học kỳ demo trong EWARS\n');
-  await ensureTerm(spec);
-  await closeDataSource();
-
-  process.stdout.write(
-    `\n▶ 3. Dữ liệu demo trên Moodle${args.has('--manual') ? ' (chỉ tài khoản — tự làm tay)' : ` (ngày chốt ${cutoff})`}\n`,
-  );
-  const seedArgs = [
-    `--spec=${LOCAL_SPEC_IN_CONTAINER}`,
-    args.has('--manual') ? '--accounts-only' : '',
-    args.has('--reset') ? '--reset' : '',
-  ].filter(Boolean);
-  process.stdout.write(moodlePhp('ewars_seed_demo.php', seedArgs));
-
-  process.stdout.write('\n▶ 4. Gọi thử web service\n');
+  process.stdout.write('\n▶ 2. Gọi thử web service\n');
   const client = createMoodleClient({ baseUrl: BASE_URL, token });
   const info = await client.call<{
     sitename: string;
@@ -140,7 +90,7 @@ async function main(): Promise<void> {
     `  ${info.sitename} — Moodle ${info.release}, tài khoản ${info.username}, ${info.functions.length} hàm được cấp\n`,
   );
   process.stdout.write(
-    `\n✔ Xong. Moodle: ${BASE_URL} (admin / MOODLE_ADMIN_PASSWORD; giảng viên gv.moodle, sinh viên = MSSV viết thường / MOODLE_DEMO_PASSWORD)\n`,
+    `\n✔ Xong. Moodle: ${BASE_URL} (tài khoản admin, mật khẩu MOODLE_ADMIN_PASSWORD trong .env)\n`,
   );
 }
 

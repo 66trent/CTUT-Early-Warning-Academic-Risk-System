@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import { Severity, SEVERITY_ORDER } from '@/db/enums';
-import { SEVERITY_LABELS } from '@/lib/labels';
-import type { SignalSource } from './types';
 
 export const severitySchema = z.enum(Severity);
 
@@ -14,7 +12,7 @@ export function maxSeverity(values: readonly Severity[]): Severity | null {
   );
 }
 
-/** Dải phần trăm nguyên; `gt` = vượt quá (VD > 20%). Dùng chung cho ATT-01 (bản 2, bản 3), ACA-02. */
+/** Dải phần trăm nguyên; `gt` = vượt quá (VD > 20%). Dùng cho ATT-01. */
 export const percentBandsSchema = z
   .array(
     z.object({
@@ -37,38 +35,6 @@ export function matchPercentBands(
   const severity = maxSeverity(matched.map((b) => b.severity));
   const top = matched.find((b) => b.op === 'gt' && b.severity === severity);
   return { severity, exceeded: top?.percent ?? null };
-}
-
-/** Nâng `steps` bậc, tối đa CRITICAL. */
-export function bumpSeverity(s: Severity, steps: number): Severity {
-  const index = Math.min(SEVERITY_ORDER.length - 1, severityRank(s) + steps);
-  return SEVERITY_ORDER[index] ?? Severity.CRITICAL;
-}
-
-const SIGNAL_NAMES: Record<SignalSource, string> = {
-  ATTENDANCE: 'điểm danh',
-  QUIZ: 'bài trắc nghiệm',
-  ASSIGNMENT: 'bài thực hành',
-  ACADEMIC: 'kết quả học tập',
-};
-
-/**
- * Câu lý do của luật kết hợp: tên nguồn + mức cao nhất của nguồn đó, nặng trước (VD "điểm danh
- * (Cao), bài thực hành (Trung bình)"). Không đưa mã luật vào lý do — người đọc là Cố vấn học tập.
- */
-export function describeSignals(
-  hits: readonly { signal: SignalSource | null; severity: Severity }[],
-): string {
-  const highest = new Map<SignalSource, Severity>();
-  for (const { signal, severity } of hits) {
-    if (!signal) continue;
-    const current = highest.get(signal);
-    if (!current || severityRank(severity) > severityRank(current)) highest.set(signal, severity);
-  }
-  return [...highest]
-    .sort(([, a], [, b]) => severityRank(b) - severityRank(a))
-    .map(([signal, severity]) => `${SIGNAL_NAMES[signal]} (${SEVERITY_LABELS[severity]})`)
-    .join(', ');
 }
 
 export const DAY_MS = 24 * 3600 * 1000;
@@ -97,6 +63,3 @@ export function formatVnDate(date: Date): string {
 export function vnDateKey(date: Date): string {
   return new Date(date.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 }
-
-/** Điểm thang 10 → số nguyên phần mười để so sánh ổn định (5,0 → 50). */
-export const tenths = (score: number) => Math.round(score * 10);

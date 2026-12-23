@@ -36,7 +36,7 @@ import {
   type SetupPhase,
   type SetupStep,
 } from '@/modules/admin/services/setup-steps';
-import { availableImportTypes } from '@/modules/data-import/types/registry';
+import { allImportTypes } from '@/modules/data-import/types/registry';
 
 export const metadata: Metadata = { title: 'Bắt đầu' };
 
@@ -197,7 +197,7 @@ export default async function GettingStartedPage() {
   const done = steps.filter((s) => s.done).length;
   const next = steps.find((s) => s.next) ?? null;
   const templates: Templates = new Map(
-    availableImportTypes().map((t) => [
+    allImportTypes().map((t) => [
       t.dataType,
       { label: t.label, csv: t.templatePath, xlsx: t.templatePath.replace(/\.csv$/, '.xlsx') },
     ]),

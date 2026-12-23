@@ -13,7 +13,7 @@ import { Course } from './course.entity';
 import { Term } from './term.entity';
 import { User } from './user.entity';
 
-/** Cảnh báo không chặn nạp (VD điểm chữ lệch điểm số) — validate bằng Zod trước khi ghi. */
+/** Cảnh báo không chặn nạp (VD buổi học trùng giờ) — validate bằng Zod trước khi ghi. */
 export interface ImportWarning {
   row: number;
   /** Tên file chứa dòng (chỉ lô nhiều file — Phase 8f). */
@@ -36,18 +36,8 @@ export interface ImportCourseCard {
   warningRows: number;
   studentCount: number;
   classes: { classId: string; departmentId: string; count: number }[];
-  /** Điểm danh: tổng số tiết, các ngày chốt trong file, ngày chốt gần nhất đã có trước đó. */
-  totalPeriods?: number | null;
-  snapshotDates?: string[];
-  previousSnapshotDate?: string | null;
-  /** LMS: các bài trong file. */
-  activities?: { key: string; name: string; dueAt: string | null }[];
-  /** Kết quả: số tín chỉ, ngày công bố. */
-  credits?: number | null;
-  publishedDates?: string[];
 }
 
-/** Cột `summary` — validate bằng Zod (`importSummarySchema`) trước khi ghi. */
 /** Tóm tắt lô bộ dữ liệu chuẩn (`COURSE_DATASET`, docs/rules/12). */
 export interface ImportDatasetSummary {
   sections: {
@@ -66,6 +56,7 @@ export interface ImportDatasetSummary {
   }[];
 }
 
+/** Cột `summary` — validate bằng Zod (`importSummarySchema`) trước khi ghi. */
 export interface ImportBatchSummary {
   /** Header gốc theo đúng thứ tự trong file (jsonb không giữ thứ tự khóa). */
   columns?: string[];

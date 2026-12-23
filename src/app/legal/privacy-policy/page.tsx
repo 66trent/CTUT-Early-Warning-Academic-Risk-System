@@ -45,15 +45,15 @@ export default function PrivacyPolicyPage() {
         <Section n={2} title="Loại dữ liệu xử lý">
           <p>
             <strong>Dữ liệu cơ bản:</strong> mã số sinh viên, họ tên, email sinh viên, lớp sinh hoạt
-            và khoa, số liệu điểm danh tổng hợp (số buổi có mặt, đi trễ, vắng có phép, vắng không
-            phép), kết quả bài kiểm tra trên LMS (lượt làm, thời điểm, điểm), kết quả học phần (điểm
-            quá trình, điểm thi, điểm tổng kết).
+            và khoa, điểm danh từng buổi học (có mặt, đi trễ, vắng có phép, vắng không phép), bài
+            trên Moodle (lượt làm, thời điểm nộp, điểm), truy cập khóa học (tài liệu đã mở, số thao
+            tác mỗi ngày; không lưu địa chỉ IP).
           </p>
           <p>
-            <strong>Dữ liệu nhạy cảm:</strong> hệ thống không lưu lý do vắng (chỉ lưu số buổi). Ghi
-            chú can thiệp của Cố vấn học tập có thể chứa thông tin sức khỏe, khi đó được đánh dấu
-            “nhạy cảm”, chỉ Cố vấn học tập phụ trách trực tiếp xem được; quản trị viên và các trang
-            tổng hợp không hiển thị nội dung này.
+            <strong>Dữ liệu nhạy cảm:</strong> hệ thống không lưu lý do vắng (chỉ lưu trạng thái
+            từng buổi). Ghi chú can thiệp của Cố vấn học tập có thể chứa thông tin sức khỏe, khi đó
+            được đánh dấu “nhạy cảm”, chỉ Cố vấn học tập phụ trách trực tiếp xem được; quản trị viên
+            và các trang tổng hợp không hiển thị nội dung này.
           </p>
         </Section>
 

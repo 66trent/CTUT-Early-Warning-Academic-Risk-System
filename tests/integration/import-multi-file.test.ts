@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type DataSource } from 'typeorm';
 import { closeDataSource, getDataSource } from '@/db/data-source';
 import { AdministrativeClass } from '@/db/entities/administrative-class.entity';
-import { AttendanceSummary } from '@/db/entities/attendance-summary.entity';
 import { ImportBatchFile } from '@/db/entities/import-batch-file.entity';
 import { ImportBatch } from '@/db/entities/import-batch.entity';
+import { SessionAttendance } from '@/db/entities/session-attendance.entity';
 import { Term } from '@/db/entities/term.entity';
 import { ImportBatchStatus } from '@/db/enums';
 import { firstPage } from '@/lib/list-params';
@@ -25,14 +25,15 @@ import {
   listImportBatches,
 } from '@/modules/data-import/services/import-query.service';
 import { getDataFreshness } from '@/modules/admin/services/overview.service';
-import { cleanupDemo, DEMO, vn } from '../helpers/demo-setup';
+import { cleanupDemo, DEMO, filesOf, SECTIONS, vn } from '../helpers/demo-setup';
 import {
   confirmAndLoad,
-  demoAcademicCsv,
-  demoStudentsCsv,
+  confirmGuessedMarks,
   IMPORT_ACTOR,
   noEnqueue,
+  stageDataset,
   TEST_CLASSES,
+  testStudentsCsv,
   uploadAndValidate,
   useMemoryStorage,
 } from '../helpers/import-helpers';
@@ -40,21 +41,15 @@ import {
 /** Nạp nhiều file 1 lần (Phase 8f, docs/rules/12): 1 lô, xem trước từng file, trùng xuyên file. */
 let ds: DataSource;
 const HK1: string = DEMO.hk1;
-const ATTENDANCE = 'ATTENDANCE_SUMMARY';
-const meta = { dataType: ATTENDANCE, termId: HK1, parentBatchId: null };
+const meta = { dataType: 'STUDENT', termId: null, parentBatchId: null };
 
-/** File điểm danh demo tách theo lớp học phần (trường xuất 1 file / lớp học phần / lần). */
-function attendanceBySection(): Map<string, string[]> {
-  const [header, ...rows] = demoAcademicCsv('02_HK1_2025_diem_danh.csv')
-    .replace(/^﻿/, '')
+/** Danh sách 20 sinh viên chia thành nhiều file, mỗi file 5 em (thêm ghi chú để khác nội dung). */
+function studentChunks(): string[][] {
+  const [header = '', ...rows] = testStudentsCsv()
+    .replace(/^\uFEFF/, '')
     .trim()
     .split(/\r?\n/);
-  const bySection = new Map<string, string[]>();
-  for (const row of rows) {
-    const section = row.split(',')[3] ?? '';
-    bySection.set(section, [...(bySection.get(section) ?? []), row]);
-  }
-  return new Map([...bySection].map(([k, v]) => [k, [header ?? '', ...v]]));
+  return [0, 5, 10, 15].map((i) => [header, ...rows.slice(i, i + 5)]);
 }
 
 const toFile = (name: string, lines: string[]) => ({
@@ -93,7 +88,7 @@ beforeAll(async () => {
     endDate: vn('2025-12-28', '23:59:59'),
     isCurrent: false,
   });
-  const students = await uploadAndValidate(ds, 'tst-01_sinh_vien.csv', demoStudentsCsv());
+  const students = await uploadAndValidate(ds, 'tst-01_sinh_vien.csv', testStudentsCsv());
   await confirmAndLoad(ds, students.id);
 });
 
@@ -102,58 +97,48 @@ afterAll(async () => {
   await closeDataSource();
 });
 
-describe('Nạp 3 file điểm danh 1 lần → 1 lô', () => {
+describe('Nhập 3 lớp học phần 1 lần → 1 đợt', () => {
   let batchId = '';
+  const files = Object.values(SECTIONS).flatMap(filesOf);
 
-  it('xem trước: 120 dòng / 3 file, bảng từng file có học phần, thẻ học phần gộp cả lô', async () => {
-    const files = [...attendanceBySection()].map(([section, lines]) =>
-      toFile(`tst-diem-danh-${section}.csv`, lines),
-    );
-    expect(files).toHaveLength(3);
-    ({ batchId } = await createImportBatch({ ...meta, files }, IMPORT_ACTOR, noEnqueue));
-    await validateImportBatch(batchId);
-    const staged = await batchOf(batchId);
-    expect(staged).toMatchObject({
-      status: ImportBatchStatus.STAGED,
-      totalRows: 120,
-      successRows: 120,
-      errorRows: 0,
-      fileName: files[0]?.fileName,
-    });
-    // Cảnh báo sai tên vẫn có, kèm tên file.
-    expect(staged.warnings?.[0]).toMatchObject({ code: 'NAME_MISMATCH' });
-    expect(staged.warnings?.[0]?.file).toMatch(/^tst-diem-danh-/);
+  it('xem trước: bảng từng file có học phần và số dòng, thẻ học phần gộp cả đợt', async () => {
+    const staged = await stageDataset(ds, HK1, files);
+    batchId = staged.id;
+    expect(staged).toMatchObject({ status: ImportBatchStatus.STAGED, errorRows: 0 });
+    expect(staged.totalRows).toBe(staged.successRows);
 
     const detail = await getImportBatchDetail(batchId);
-    expect(detail?.fileCount).toBe(3);
+    expect(detail?.fileCount).toBe(files.length);
     expect(detail?.courses).toHaveLength(3);
-    expect(detail?.files.map((f) => [f.totalRows, f.successRows, f.errorRows])).toEqual([
-      [40, 40, 0],
-      [40, 40, 0],
-      [40, 40, 0],
+    const marks = (detail?.files ?? []).filter((f) => f.fileName.includes('diem-danh-buoi'));
+    // 20 sinh viên × 8 buổi đã điểm danh.
+    expect(marks.map((f) => [f.totalRows, f.successRows, f.errorRows])).toEqual([
+      [160, 160, 0],
+      [160, 160, 0],
+      [160, 160, 0],
     ]);
-    for (const f of detail?.files ?? []) expect(f.courseIds).toHaveLength(1);
     expectPlain(detail?.files[0]);
   });
 
-  it('xác nhận: nạp cả lô 1 lần; hoàn tác cả lô', async () => {
-    const loaded = await confirmAndLoad(ds, batchId);
-    expect(loaded).toMatchObject({ status: ImportBatchStatus.RECONCILED, successRows: 120 });
-    expect(await ds.getRepository(AttendanceSummary).countBy({ importBatchId: batchId })).toBe(120);
+  it('xác nhận: nhập cả đợt 1 lần; hoàn tác cả đợt', async () => {
+    await confirmGuessedMarks(await batchOf(batchId));
+    expect((await confirmAndLoad(ds, batchId)).status).toBe(ImportBatchStatus.RECONCILED);
+    const marks = () => ds.getRepository(SessionAttendance).countBy({ importBatchId: batchId });
+    expect(await marks()).toBe(480);
     await rollbackImportBatch(batchId, IMPORT_ACTOR, noEnqueue);
     expect((await batchOf(batchId)).status).toBe(ImportBatchStatus.ROLLED_BACK);
-    expect(await ds.getRepository(AttendanceSummary).countBy({ importBatchId: batchId })).toBe(0);
+    expect(await marks()).toBe(0);
   });
 });
 
 describe('Dòng lỗi và trùng xuyên file', () => {
   it('trùng dòng của file trước → DUPLICATE ghi tên file; file lỗi tải về có cột ten_file', async () => {
-    const [first] = [...attendanceBySection().values()];
+    const [first] = studentChunks();
     const lines = first ?? [];
     const copy = [
       lines[0] ?? '',
       lines[1] ?? '',
-      'TSTK2411999,Không,Có,TST010240802,,Logic học,2025-10-02,30,0,0,0',
+      'TSTK2411999,Lê Văn Thử,thu.tstk2411999@student.ctuet.edu.vn,TSTKHONGCO,ACTIVE',
     ];
     const { batchId } = await createImportBatch(
       {
@@ -167,7 +152,7 @@ describe('Dòng lỗi và trùng xuyên file', () => {
     const errors = await listErrorRows(batchId, firstPage({ size: 50 }));
     expect(errors.items.map((e) => [e.sourceFileName, e.sourceRowNumber, e.errorReason])).toEqual([
       ['tst-b.csv', 2, 'DUPLICATE'],
-      ['tst-b.csv', 3, 'STUDENT_NOT_FOUND'],
+      ['tst-b.csv', 3, 'CLASS_NOT_FOUND'],
     ]);
     expect(errors.items[0]?.errorDetail).toBe('Trùng với dòng 2 của file tst-a.csv.');
     const csv = await buildErrorCsv(batchId);
@@ -177,7 +162,7 @@ describe('Dòng lỗi và trùng xuyên file', () => {
   });
 
   it('1 file thiếu cột → từ chối cả lô, lời nhắn có tên file', async () => {
-    const [first] = [...attendanceBySection().values()];
+    const [first] = studentChunks();
     const { batchId } = await createImportBatch(
       {
         ...meta,
@@ -195,7 +180,7 @@ describe('Dòng lỗi và trùng xuyên file', () => {
 
 describe('Tải lên từng file (lô UPLOADING)', () => {
   it('chặn file trùng nội dung / trùng tên trong lô và file đã nằm trong lô khác', async () => {
-    const [a, b] = [...attendanceBySection().values()];
+    const [a, b] = studentChunks();
     const { batchId } = await beginImportUpload(meta, toFile('tst-u1.csv', a ?? []), IMPORT_ACTOR);
     await expect(
       addImportFile(batchId, toFile('tst-u2.csv', a ?? []), IMPORT_ACTOR),
@@ -228,7 +213,7 @@ describe('Tải lên từng file (lô UPLOADING)', () => {
     await expect(
       createImportBatch({ ...meta, files }, IMPORT_ACTOR, noEnqueue),
     ).rejects.toMatchObject({ code: 'TOO_MANY_FILES' });
-    const [a] = [...attendanceBySection().values()];
+    const [a] = studentChunks();
     const { batchId } = await beginImportUpload(meta, toFile('tst-do.csv', a ?? []), IMPORT_ACTOR);
     await expireStagedBatches(new Date(Date.now() + 2 * 24 * 3600 * 1000));
     expect((await batchOf(batchId)).status).toBe(ImportBatchStatus.DISCARDED);
@@ -237,24 +222,24 @@ describe('Tải lên từng file (lô UPLOADING)', () => {
 
 describe('Lịch sử nạp lọc theo học phần / khoa; độ mới theo học phần', () => {
   it('lọc học phần nhận diện trong file và khoa của lớp sinh hoạt', async () => {
-    const lines = [...attendanceBySection().values()][0] ?? [];
-    const staged = await uploadAndValidate(ds, 'tst-loc.csv', lines.join('\n'), ATTENDANCE, HK1);
+    const staged = await stageDataset(ds, HK1, filesOf(SECTIONS.csdl));
     const courseId = staged.summary?.courses?.[0]?.courseId ?? '';
     expect(courseId).toMatch(/^TST/);
     const byCourse = await listImportBatches({ courseId });
     expect(byCourse.items.map((b) => b.id)).toContain(staged.id);
-    expect(byCourse.items.every((b) => b.dataType === ATTENDANCE)).toBe(true);
-    const byDept = await listImportBatches({ departmentId: 'K.CNTT', dataType: ATTENDANCE });
+    expect(byCourse.items.every((b) => b.dataType === 'COURSE_DATASET')).toBe(true);
+    const byDept = await listImportBatches({ departmentId: 'K.CNTT', dataType: 'COURSE_DATASET' });
     expect(byDept.items.map((b) => b.id)).toContain(staged.id);
     const otherDept = await listImportBatches({ departmentId: 'K.KTCK' });
     expect(otherDept.items.map((b) => b.id)).not.toContain(staged.id);
     expectPlain(byCourse.items[0]);
 
+    await confirmGuessedMarks(staged);
     await confirmAndLoad(ds, staged.id);
     const freshness = await getDataFreshness({ termId: HK1 });
     const row = freshness.courses.find((c) => c.courseId === courseId);
     expect(row?.sources.ATTENDANCE.latest).not.toBeNull();
-    expect(row?.sources.LMS_QUIZ).toEqual({ latest: null, stale: false });
+    expect(row?.sources.ENGAGEMENT.latest).not.toBeNull();
     expect(row?.needsAttention).toBe(false);
   });
 });

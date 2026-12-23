@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { isLocalMailCatcher } from '@/lib/mail-safety';
-import { packReplayBatches, parseDatasetCsv } from '@/modules/data-import/replay/dataset-folder';
+import {
+  packReplayBatches,
+  parseDatasetCsv,
+  readDatasetFolders,
+} from '@/modules/data-import/replay/dataset-folder';
 import { sliceDataset } from '@/modules/data-import/replay/slice';
 import { parseStatusMapOverride, resolveStatusMaps } from '@/modules/data-import/replay/status-map';
 import { replayWeek, replayWeekCount, weeksToRun } from '@/modules/data-import/replay/weeks';
@@ -196,6 +200,16 @@ describe('Cắt bộ dữ liệu chuẩn tới hết tuần k (bảng ở docs/r
 });
 
 describe('Đọc + chia lô bộ dữ liệu', () => {
+  it('thư mục cha chứa nhiều lớp học phần = liệt kê từng thư mục con', async () => {
+    const root = 'docs/du-lieu/HK2_2025/bo-du-lieu';
+    const all = await readDatasetFolders([root]);
+    expect(all.files).toHaveLength(5 * 14);
+    expect(new Set(all.tables['lop-hoc-phan'].map((r) => r.ma_lop_hoc_phan)).size).toBe(5);
+    const one = await readDatasetFolders([`${root}/010100089102`]);
+    expect(one.files).toHaveLength(14);
+    await expect(readDatasetFolders(['docs/bao-cao'])).rejects.toThrow('Không thấy file');
+  });
+
   it('CSV có BOM đọc lại được đúng như khi ghi', () => {
     const rows = [row({ mssv: 'SV1', ma_buoi: 'B1', ky_hieu: 'P', ghi_luc: '', tu_bam: '1' })];
     expect(parseDatasetCsv(toCsv('diem-danh-buoi', rows))).toEqual([

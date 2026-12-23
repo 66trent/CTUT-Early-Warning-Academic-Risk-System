@@ -1,9 +1,7 @@
 /**
  * npm run screenshots — chụp màn hình cho báo cáo + kiểm tra responsive (Phase 7, cập nhật 9c).
- * Cần app ở http://localhost:3000 (DEMO_MODE=true) và bộ demo v4 đã chạy 2 mốc (học kỳ còn mở):
- *   npm run demo:reset -- --yes --evaluate=2 && npm run screenshots
- * Bộ ảnh sau chốt học kỳ (luật học lực ACA-02/03/04 — chỉ có sau chốt, bẫy #31):
- *   npm run demo:reset -- --yes --evaluate && npm run screenshots -- --closed
+ * Cần app ở http://localhost:3000 (DEMO_MODE=true) và học kỳ HK2_2025 đã đánh giá 3 mốc (còn mở):
+ *   npm run demo:reset -- --yes --evaluate=3 && npm run screenshots
  * Ảnh lưu `docs/screenshots/<chủ đề>-<khổ màn hình>-<tên>.jpg`; báo trang nào bị tràn ngang.
  */
 import { mkdirSync } from 'node:fs';
@@ -43,11 +41,10 @@ const openAlert = (studentId: string) => async (page: Page) => {
   await page.waitForTimeout(800);
 };
 
-/** Sinh viên demo có nhiều dấu hiệu nhất (bộ demo v4, KET_QUA_MONG_DOI.md). */
-const DEMO_STUDENT = 'KTPM2411903';
+/** Sinh viên có dấu hiệu ở nhiều nguồn, lớp do GV002 phụ trách. */
+const DEMO_STUDENT = 'CNTT2411903';
 const ADMIN = 'Quản trị viên';
-const GV001 = 'Cố vấn học tập GV001';
-const GV003 = 'Cố vấn học tập GV003';
+const ADVISOR = 'Cố vấn học tập GV002';
 
 const SHOTS: Shot[] = [
   { name: '01-dang-nhap', account: null, url: '/login', viewports: ALL },
@@ -57,7 +54,7 @@ const SHOTS: Shot[] = [
   {
     name: '05-xem-truoc-lo-nhap',
     account: ADMIN,
-    url: '/admin/imports?type=ATTENDANCE_SUMMARY',
+    url: '/admin/imports?type=COURSE_DATASET',
     before: async (page) => {
       await page
         .getByRole('link', { name: /\.(csv|xlsx)$/ })
@@ -86,33 +83,20 @@ const SHOTS: Shot[] = [
   { name: '12-khoa-va-lop', account: ADMIN, url: '/admin/classes' },
   { name: '13-tai-khoan', account: ADMIN, url: '/admin/users' },
   { name: '14-nhat-ky', account: ADMIN, url: '/admin/audit-logs' },
-  { name: '15-cvht-tong-quan', account: GV001, url: '/advisor', viewports: ALL },
-  { name: '16-cvht-danh-sach', account: GV001, url: '/advisor/alerts', viewports: ALL },
+  { name: '15-cvht-tong-quan', account: ADVISOR, url: '/advisor', viewports: ALL },
+  { name: '16-cvht-danh-sach', account: ADVISOR, url: '/advisor/alerts', viewports: ALL },
   {
     name: '17-cvht-chi-tiet',
-    account: GV001,
-    url: '/advisor/alerts',
+    account: ADVISOR,
+    url: `/advisor/alerts?q=${DEMO_STUDENT}`,
     before: openAlert(DEMO_STUDENT),
     viewports: ALL,
   },
-  { name: '18-cvht-ma-tran', account: GV001, url: '/advisor/matrix', viewports: ALL },
-  { name: '19-cvht-ho-so', account: GV001, url: `/advisor/students/${DEMO_STUDENT}` },
-  { name: '20-cvht-thong-bao', account: GV001, url: '/advisor/notifications' },
+  { name: '18-cvht-ma-tran', account: ADVISOR, url: '/advisor/matrix', viewports: ALL },
+  { name: '19-cvht-ho-so', account: ADVISOR, url: `/advisor/students/${DEMO_STUDENT}` },
+  { name: '20-cvht-thong-bao', account: ADVISOR, url: '/advisor/notifications' },
   { name: '21-sinh-vien', account: `Sinh viên ${DEMO_STUDENT}`, url: '/student', viewports: ALL },
   { name: '22-chinh-sach', account: null, url: '/legal/privacy-policy' },
-];
-
-/** Sau chốt học kỳ: luật học lực của lớp HTTT (học lại, sa sút qua học kỳ) và KTPM (A = 3,8). */
-const CLOSED_SHOTS: Shot[] = [
-  { name: '30-canh-bao-nganh-httt', account: ADMIN, url: '/admin/alerts?major=HTTT' },
-  {
-    name: '31-cvht-chi-tiet-hoc-luc',
-    account: GV003,
-    url: '/advisor/alerts',
-    before: openAlert('HTTT2411908'),
-  },
-  { name: '32-ho-so-sa-sut', account: GV003, url: '/advisor/students/HTTT2411908' },
-  { name: '33-ho-so-diem-a', account: ADMIN, url: '/admin/students/KTPM2411918' },
 ];
 
 async function login(page: Page, account: string): Promise<void> {
@@ -180,12 +164,8 @@ async function main(): Promise<void> {
   const browser = await chromium.launch();
   const overflow: string[] = [];
   try {
-    if (process.argv.includes('--closed')) {
-      await capture(browser, CLOSED_SHOTS, 'light', overflow);
-    } else {
-      await capture(browser, SHOTS, 'light', overflow);
-      await capture(browser, SHOTS, 'dark', overflow);
-    }
+    await capture(browser, SHOTS, 'light', overflow);
+    await capture(browser, SHOTS, 'dark', overflow);
   } finally {
     await browser.close();
   }

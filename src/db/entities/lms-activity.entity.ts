@@ -42,7 +42,7 @@ export class LmsActivity {
   @Column({ type: 'varchar', length: 200 })
   activityName!: string;
 
-  /** Hạn nộp chung — bản 2 bắt buộc với bài thực hành; bản 3 cho phép trống (bài không có hạn). */
+  /** Hạn nộp chung — trống = bài không có hạn. */
   @Column({ type: 'timestamptz', nullable: true })
   dueAt!: Date | null;
 

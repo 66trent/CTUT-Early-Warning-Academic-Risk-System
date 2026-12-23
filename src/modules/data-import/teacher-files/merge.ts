@@ -6,9 +6,9 @@
 import type { AttendanceExport } from './attendance';
 import type { CourseBackup } from './backup';
 import { CheckList } from './checks';
-import { type DatasetTables, emptyTables, formatNumber } from './dataset-files';
+import { type DatasetRow, type DatasetTables, emptyTables, formatNumber } from './dataset-files';
 import type { GradebookExport } from './gradebook';
-import type { ParsedLogs } from './logs';
+import type { LogEvent, ParsedLogs } from './logs';
 import { type Roster, resolveRoster, teacherIds } from './roster';
 import * as S from './student-rows';
 import {
@@ -19,6 +19,7 @@ import {
   formatAudience,
   moduleTimeline,
   plausibleAdded,
+  type SessionInfo,
   type StructureContext,
 } from './structure';
 import { vnIso } from './time';
@@ -233,6 +234,69 @@ function structureRows(
   }));
 }
 
+/** Phần lõi dùng chung 2 đường (4 file giảng viên / web service Moodle — `../moodle/dataset.ts`). */
+export interface DatasetSource {
+  section: string;
+  backup: CourseBackup;
+  events: LogEvent[];
+  roster: Roster;
+  checks: CheckList;
+  guessGroups: boolean;
+}
+
+export function datasetContext(src: DatasetSource): {
+  ctx: StructureContext;
+  sc: S.StudentContext;
+} {
+  const { section, backup, events, roster, checks } = src;
+  const groups = buildGroups(backup, checks);
+  const ctx: StructureContext = {
+    backup,
+    groups,
+    checks,
+    timeline: moduleTimeline(events),
+    guessGroups: src.guessGroups,
+  };
+  const sc: S.StudentContext = {
+    section,
+    backup,
+    roster,
+    events,
+    groups,
+    sessions: buildSessions(backup, groups, checks),
+    activities: buildActivities(ctx),
+    resources: buildResources(ctx),
+    checks,
+  };
+  return { ctx, sc };
+}
+
+/** 13 bảng (trừ `lop-hoc-phan`) từ ngữ cảnh đã dựng. */
+export function buildTables(
+  ctx: StructureContext,
+  sc: S.StudentContext,
+  parts: {
+    members: Map<string, Set<number>>;
+    columns: readonly (SessionInfo | null)[];
+    grades: DatasetRow[];
+    /** Lúc ghi danh khi nhật ký không còn sự kiện ghi danh (web service). */
+    enrolledFallback?: Map<string, number>;
+  },
+): DatasetTables {
+  const tables = emptyTables();
+  structureRows(ctx, sc.section, tables, sc);
+  tables.nhom = S.groupRows(sc, parts.members);
+  tables['ghi-danh'] = S.enrolmentRows(sc, parts.enrolledFallback).rows;
+  tables['diem-danh-buoi'] = S.attendanceRows(sc, parts.columns, S.selfMarks(sc, parts.members));
+  tables['han-rieng'] = S.dueOverrideRows(sc);
+  tables['luot-trac-nghiem'] = S.quizAttemptRows(sc);
+  tables['nop-bai'] = S.submissionRows(sc);
+  tables['diem-bai'] = parts.grades;
+  tables['mo-tai-lieu'] = S.resourceViewRows(sc);
+  tables['truy-cap-ngay'] = S.dailyRows(sc);
+  return tables;
+}
+
 /** Ghép 4 file → bộ dữ liệu chuẩn + kiểm tra chéo. */
 export function mergeTeacherFiles(input: MergeInput, options: MergeOptions = {}): MergeResult {
   const checks = new CheckList();
@@ -251,38 +315,19 @@ export function mergeTeacherFiles(input: MergeInput, options: MergeOptions = {})
       `${logs.badTimeRows} dòng`,
     ]);
   const roster = resolveRoster(attendance, gradebook, logs.events, checks, options.idColumn);
-  const groups = buildGroups(backup, checks);
-  const ctx: StructureContext = {
-    backup,
-    groups,
-    checks,
-    timeline: moduleTimeline(logs.events),
-    guessGroups: options.guessGroups ?? true,
-  };
-  const sc: S.StudentContext = {
+  const { ctx, sc } = datasetContext({
     section,
     backup,
-    roster,
     events: logs.events,
-    groups,
-    sessions: buildSessions(backup, groups, checks),
-    activities: buildActivities(ctx),
-    resources: buildResources(ctx),
+    roster,
     checks,
-  };
-  const tables = emptyTables();
-  structureRows(ctx, section, tables, sc);
-  const members = S.membership(sc, attendance);
-  tables.nhom = S.groupRows(sc, members);
-  tables['ghi-danh'] = S.enrolmentRows(sc).rows;
-  const columns = S.mapSessionColumns(attendance, sc.sessions, checks);
-  tables['diem-danh-buoi'] = S.attendanceRows(sc, columns, S.selfMarks(sc, members));
-  tables['han-rieng'] = S.dueOverrideRows(sc);
-  tables['luot-trac-nghiem'] = S.quizAttemptRows(sc);
-  tables['nop-bai'] = S.submissionRows(sc);
-  tables['diem-bai'] = S.gradeRows(sc, gradebook);
-  tables['mo-tai-lieu'] = S.resourceViewRows(sc);
-  tables['truy-cap-ngay'] = S.dailyRows(sc);
+    guessGroups: options.guessGroups ?? true,
+  });
+  const tables = buildTables(ctx, sc, {
+    members: S.membership(sc, attendance),
+    columns: S.mapSessionColumns(attendance, sc.sessions, checks),
+    grades: S.gradeRows(sc, gradebook),
+  });
   S.extensionChecks(sc);
   logOnlyPeople(input, roster, checks);
   studentSetChecks(roster, checks);
@@ -321,7 +366,7 @@ export function mergeTeacherFiles(input: MergeInput, options: MergeOptions = {})
       attendanceColumns: attendance.sessionHeaders.length,
       activities: sc.activities.length,
       resources: sc.resources.length,
-      groups: groups.length,
+      groups: sc.groups.length,
       logEvents: logs.events.length,
       idSource: roster.idSource,
       internalIdSource: roster.internalIdSource,

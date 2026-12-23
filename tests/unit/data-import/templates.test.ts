@@ -33,7 +33,6 @@ async function parseFile(parseRow: ParseRow, file: string, required: readonly st
   return values;
 }
 
-// Cả loại đã ngừng tự tải lên: file mẫu vẫn nằm trong repo tới khi xóa hẳn (sau Phase 18).
 const simpleTypes = allImportTypes().filter((t) => t.templatePath.endsWith('.csv'));
 
 describe('File mẫu tải về — CSV (có BOM) và Excel cho cùng kết quả', () => {

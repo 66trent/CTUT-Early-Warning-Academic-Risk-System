@@ -8,7 +8,7 @@ Route `/legal/privacy-policy` MUST trình bày đủ 7 mục:
 
 1. **Bên kiểm soát dữ liệu**: tên đơn vị đào tạo triển khai, thông tin liên hệ bộ phận phụ trách bảo vệ dữ liệu.
 2. **Loại dữ liệu xử lý**, phân theo 2 nhóm:
-   - Dữ liệu cơ bản: mã số sinh viên, họ tên, lớp/khoa, điểm danh, kết quả học tập, log LMS.
+   - Dữ liệu cơ bản: mã số sinh viên, họ tên, lớp/khoa, điểm danh từng buổi, bài và điểm bài trên Moodle, truy cập khóa học theo ngày (không lưu địa chỉ IP).
    - Dữ liệu nhạy cảm (nếu có): lý do vắng có phép liên quan sức khỏe — phải nêu rõ nếu hệ thống lưu, kèm biện pháp bảo vệ tăng cường.
 3. **Mục đích xử lý**: phát hiện dấu hiệu rủi ro học tập, hỗ trợ cố vấn học tập can thiệp sớm. Nêu rõ KHÔNG dùng cho mục đích khác (không chia sẻ bên thứ ba ngoài phạm vi đào tạo, không dùng cho quảng cáo/thương mại).
 4. **Căn cứ xử lý dữ liệu**: theo quy chế đào tạo đã công bố của trường.

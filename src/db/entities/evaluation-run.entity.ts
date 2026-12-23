@@ -19,9 +19,9 @@ export interface EvaluationDataWarning {
   code: string;
   studentId?: string;
   courseId?: string;
-  /** Bộ luật 3: kiểm tra chất lượng theo lớp học phần (docs/rules/08, 11). */
+  /** Kiểm tra chất lượng theo lớp học phần (docs/rules/08, 11). */
   sectionCode?: string;
-  /** Bộ luật 3: số mục (buổi, bài, sinh viên…) bị ảnh hưởng. */
+  /** Số mục (buổi, bài, sinh viên…) bị ảnh hưởng. */
   count?: number;
   message: string;
 }

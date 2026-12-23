@@ -13,7 +13,7 @@ import type {
 
 const shortDate = (iso: string) => formatVnDate(iso).slice(0, 5);
 
-/** 1 ô: ngày mới nhất; "Chậm" (vàng); "Chưa có" — điểm danh vàng, LMS / kết quả trung tính. */
+/** 1 ô: ngày mới nhất; "Chậm" (vàng); "Chưa có" — điểm danh, truy cập vàng; bài trung tính. */
 function FreshnessCell({
   source,
   cell,
@@ -22,13 +22,8 @@ function FreshnessCell({
   cell: CourseSourceFreshnessDto;
 }) {
   if (cell.latest === null) {
-    const warn = source === 'ATTENDANCE';
-    const hint =
-      source === 'COURSE_RESULT'
-        ? 'Chưa khóa điểm'
-        : source === 'ATTENDANCE'
-          ? 'Chưa có'
-          : 'Chưa có (có thể không dùng LMS)';
+    const warn = source !== 'ACTIVITY';
+    const hint = warn ? 'Chưa có' : 'Chưa có (có thể không giao bài)';
     return (
       <span
         className={
@@ -53,9 +48,8 @@ function FreshnessCell({
 
 const SOURCES: { source: FreshnessSource; header: string }[] = [
   { source: 'ATTENDANCE', header: 'Điểm danh' },
-  { source: 'LMS_QUIZ', header: 'Trắc nghiệm' },
-  { source: 'LMS_ASSIGNMENT', header: 'Thực hành' },
-  { source: 'COURSE_RESULT', header: 'Kết quả' },
+  { source: 'ACTIVITY', header: 'Bài' },
+  { source: 'ENGAGEMENT', header: 'Truy cập' },
 ];
 
 const columns: ColumnDef<CourseFreshnessDto>[] = [
@@ -112,7 +106,7 @@ export function CourseFreshnessTable({ courses }: { courses: CourseFreshnessDto[
         getRowId={(c) => c.courseId}
         emptyMessage={
           onlyAttention
-            ? 'Mọi học phần đều đã có dữ liệu điểm danh và LMS đều đặn.'
+            ? 'Mọi học phần đều đã có dữ liệu điểm danh, bài và truy cập đều đặn.'
             : 'Học kỳ chưa có học phần nào, học phần tự tạo khi nhập dữ liệu học tập đầu tiên.'
         }
       />

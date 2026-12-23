@@ -31,7 +31,7 @@ export interface StudentRunSignals {
   signals: RunSignal[];
   /** Học phần có điểm danh quá hạn ở lần chạy này — giữ dấu hiệu điểm danh cũ (docs/rules/08). */
   staleScopes?: string[];
-  /** Bộ luật 3: học phần có nhật ký truy cập quá hạn — giữ dấu hiệu truy cập (ENG-*) cũ. */
+  /** Học phần có nhật ký truy cập quá hạn — giữ dấu hiệu truy cập (ENG-*) cũ. */
   staleEngagementScopes?: string[];
 }
 
@@ -65,7 +65,7 @@ interface RunInfo {
 const dependsOnAttendance = (ruleCode: string) =>
   ruleCode.startsWith('ATT-') || ruleCode.startsWith('COMB-');
 
-/** Dấu hiệu dựa trên nhật ký truy cập (bộ luật 3) — được giữ khi nhật ký của học phần quá hạn. */
+/** Dấu hiệu dựa trên nhật ký truy cập — được giữ khi nhật ký của học phần quá hạn. */
 const dependsOnEngagement = (ruleCode: string) =>
   ruleCode.startsWith('ENG-') || ruleCode.startsWith('COMB-');
 

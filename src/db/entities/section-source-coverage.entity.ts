@@ -13,7 +13,7 @@ import { ImportBatch } from './import-batch.entity';
 import { Term } from './term.entity';
 
 /**
- * Nguồn của 1 lớp học phần phủ tới đâu (bản 3 — docs/rules/10): lúc sao lưu / xuất file, nhật ký
+ * Nguồn của 1 lớp học phần phủ tới đâu (docs/rules/10): lúc sao lưu / xuất file, nhật ký
  * phủ từ – tới (độ mới nhóm truy cập), số bài cả học kỳ (chỉ để xét "khóa ít bài").
  */
 @Entity('section_source_coverages')

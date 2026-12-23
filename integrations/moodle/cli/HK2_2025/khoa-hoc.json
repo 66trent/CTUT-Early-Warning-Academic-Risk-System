@@ -1,0 +1,108 @@
+{
+  "hoc_ky": { "ma": "HK2_2025", "ten": "Học kỳ 2, 2025–2026", "bat_dau": "2026-01-05", "ket_thuc": "2026-05-17", "nghi": ["2026-02-09", "2026-02-22"] },
+  "danh_muc": { "ma": "HK2_2025", "ten": "Học kỳ 2, 2025–2026" },
+  "khoa": [
+    {
+      "ma": "010100089202", "ten": "Mạng máy tính", "ten_ngan": "MMT-02-HK2-2526", "lop": "CNTT2411",
+      "gv": { "ten_dang_nhap": "lvthanh", "ho_dem": "Lâm Văn", "ten": "Thành" },
+      "thu": 2, "gio": "07:00", "phut": 150, "so_buoi": 15, "diem_danh": "tu_bam",
+      "nhom": { "tu_tuan": 4, "den_tuan": 11, "thu": 5, "gio": ["07:00", "13:00"], "phut": 150, "gioi_han": true },
+      "hoc_lai": ["KHMT2411907", "KHMT2411931", "HTTT2411922"], "dang_ky_muon": 3,
+      "tai_lieu": ["Tổng quan mạng máy tính", "Mô hình OSI và TCP/IP", "Tầng ứng dụng: HTTP, DNS", "Tầng vận chuyển: TCP, UDP", "Kiểm soát tắc nghẽn", "Địa chỉ IPv4", "Chia mạng con", "Định tuyến tĩnh", "Định tuyến động: RIP, OSPF", "Tầng liên kết dữ liệu", "Chuyển mạch và VLAN", "Mạng không dây", "NAT và DHCP", "An toàn mạng cơ bản", "Ôn tập cuối kỳ"],
+      "bai_nop": [
+        { "ten": "Bài tập 1: Phân tích gói tin HTTP", "tuan": 2, "han": 7 },
+        { "ten": "Bài tập 2: Chia mạng con", "tuan": 7, "han": 7 },
+        { "ten": "Bài tập 3: Bảng định tuyến", "tuan": 9, "han": 7 },
+        { "ten": "Báo cáo thiết kế mạng doanh nghiệp", "tuan": 12, "han": 14 }
+      ],
+      "bai_nhom": [
+        { "ten": "Thực hành 1: Cấu hình router", "tuan": 5, "han": 6 },
+        { "ten": "Thực hành 2: Định tuyến tĩnh", "tuan": 8, "han": 6 },
+        { "ten": "Thực hành 3: VLAN", "tuan": 10, "han": 6 }
+      ],
+      "trac_nghiem": [
+        { "ten": "Trắc nghiệm chương 1–2", "tuan": 4, "phut": 20, "cau": 10, "mo_ngay": 3 },
+        { "ten": "Kiểm tra giữa kỳ", "tuan": 8, "phut": 45, "cau": 20, "mo_ngay": 0 },
+        { "ten": "Trắc nghiệm chương 5–6", "tuan": 13, "phut": 20, "cau": 10, "mo_ngay": 3 }
+      ]
+    },
+    {
+      "ma": "010100089102", "ten": "Hệ điều hành", "ten_ngan": "HDH-02-HK2-2526", "lop": "KTPM2411",
+      "gv": { "ten_dang_nhap": "ntphuong", "ho_dem": "Ngô Thị", "ten": "Phương" },
+      "thu": 3, "gio": "13:00", "phut": 150, "so_buoi": 15, "diem_danh": "tu_bam",
+      "hoc_lai": ["CNTT2411918", "KHDL2411940"], "dang_ky_muon": 2,
+      "quen_mo_diem_danh": [7], "quen_diem_danh": [12],
+      "tai_lieu": ["Tổng quan hệ điều hành", "Cấu trúc hệ điều hành", "Tiến trình", "Luồng", "Điều phối CPU", "Đồng bộ hóa tiến trình", "Bế tắc", "Quản lý bộ nhớ chính", "Bộ nhớ ảo", "Hệ thống tập tin", "Quản lý thiết bị lưu trữ", "Quản lý nhập xuất", "Bảo vệ và an toàn", "Hệ điều hành Linux", "Ôn tập cuối kỳ"],
+      "bai_nop": [
+        { "ten": "Bài tập Linux: Lệnh cơ bản", "tuan": 3, "han": 6 },
+        { "ten": "Bài tập điều phối CPU", "tuan": 6, "han": 6 },
+        { "ten": "Bài tập đồng bộ hóa", "tuan": 8, "han": 6 },
+        { "ten": "Bài tập thay trang", "tuan": 11, "han": 6 },
+        { "ten": "Báo cáo tìm hiểu nhân Linux", "tuan": 13, "han": 13 }
+      ],
+      "trac_nghiem": [
+        { "ten": "Trắc nghiệm buổi 2", "tuan": 2, "phut": 15, "cau": 10, "mo_ngay": 1 },
+        { "ten": "Trắc nghiệm buổi 4", "tuan": 4, "phut": 15, "cau": 10, "mo_ngay": 1 },
+        { "ten": "Trắc nghiệm buổi 5", "tuan": 5, "phut": 15, "cau": 10, "mo_ngay": 1 },
+        { "ten": "Trắc nghiệm buổi 7", "tuan": 7, "phut": 15, "cau": 10, "mo_ngay": 1 },
+        { "ten": "Trắc nghiệm buổi 9", "tuan": 9, "phut": 15, "cau": 10, "mo_ngay": 1 },
+        { "ten": "Trắc nghiệm buổi 10", "tuan": 10, "phut": 15, "cau": 10, "mo_ngay": 1 },
+        { "ten": "Trắc nghiệm buổi 12", "tuan": 12, "phut": 15, "cau": 10, "mo_ngay": 1 },
+        { "ten": "Trắc nghiệm buổi 14", "tuan": 14, "phut": 15, "cau": 10, "mo_ngay": 1 }
+      ]
+    },
+    {
+      "ma": "010100090201", "ten": "Phân tích và thiết kế hệ thống thông tin", "ten_ngan": "PTTK-01-HK2-2526", "lop": "HTTT2411",
+      "gv": { "ten_dang_nhap": "tqviet", "ho_dem": "Trịnh Quốc", "ten": "Việt" },
+      "thu": 4, "gio": "07:00", "phut": 150, "so_buoi": 15, "diem_danh": "gv",
+      "hoc_lai": ["CNTT2411925"], "dang_ky_muon": 2,
+      "tai_lieu": ["Tổng quan hệ thống thông tin", "Vòng đời phát triển hệ thống", "Khảo sát yêu cầu", "Mô hình chức năng", "Sơ đồ luồng dữ liệu", "Mô hình thực thể kết hợp", "Chuẩn hóa dữ liệu", "Biểu đồ ca sử dụng", "Biểu đồ lớp", "Biểu đồ tuần tự", "Thiết kế kiến trúc", "Thiết kế giao diện", "Thiết kế cơ sở dữ liệu", "Kiểm thử và triển khai", "Ôn tập cuối kỳ"],
+      "bai_nop": [
+        { "ten": "Phiếu khảo sát yêu cầu", "tuan": 4, "han": 10 },
+        { "ten": "Sơ đồ luồng dữ liệu và mô hình dữ liệu", "tuan": 8, "han": 10 },
+        { "ten": "Báo cáo phân tích thiết kế", "tuan": 12, "han": 16 },
+        { "ten": "Góp ý chéo giữa các nhóm", "tuan": 14, "han": 0 }
+      ],
+      "trac_nghiem": []
+    },
+    {
+      "ma": "010100089601", "ten": "Trí tuệ nhân tạo", "ten_ngan": "TTNT-01-HK2-2526", "lop": "KHMT2411",
+      "gv": { "ten_dang_nhap": "pmhang", "ho_dem": "Phùng Mỹ", "ten": "Hằng" },
+      "thu": 5, "gio": "13:00", "phut": 150, "so_buoi": 15, "diem_danh": "tu_bam",
+      "nhom": { "tu_tuan": 0, "den_tuan": 0, "gioi_han": false },
+      "hoc_lai": ["KTPM2411916", "KTPM2411944", "CNTT2411950"], "dang_ky_muon": 5, "gia_han": 3,
+      "tai_lieu": ["Tổng quan trí tuệ nhân tạo", "Không gian trạng thái", "Tìm kiếm mù", "Tìm kiếm có thông tin", "Thuật toán A*", "Trò chơi đối kháng", "Biểu diễn tri thức", "Logic mệnh đề", "Logic vị từ", "Suy diễn", "Tập mờ", "Học máy cơ bản", "Cây quyết định", "Mạng nơ-ron", "Ôn tập cuối kỳ"],
+      "bai_nop": [
+        { "ten": "Bài tập 1: Tìm kiếm theo chiều rộng và chiều sâu", "tuan": 3, "han": 7 },
+        { "ten": "Bài tập 2: Thuật toán A*", "tuan": 6, "han": 7, "nhom2_them": 3 },
+        { "ten": "Bài tập 3: Cờ ca-rô với cắt tỉa alpha-beta", "tuan": 8, "han": 10 },
+        { "ten": "Bài tập 4: Hệ luật chẩn đoán", "tuan": 11, "han": 7 },
+        { "ten": "Đồ án: Phân lớp với cây quyết định", "tuan": 13, "han": 14 }
+      ],
+      "trac_nghiem": [
+        { "ten": "Trắc nghiệm tìm kiếm", "tuan": 5, "phut": 20, "cau": 10, "mo_ngay": 2 },
+        { "ten": "Kiểm tra giữa kỳ", "tuan": 9, "phut": 45, "cau": 20, "mo_ngay": 0 },
+        { "ten": "Trắc nghiệm logic", "tuan": 12, "phut": 20, "cau": 10, "mo_ngay": 2 }
+      ]
+    },
+    {
+      "ma": "010100229901", "ten": "Phân tích cơ sở dữ liệu lớn", "ten_ngan": "PTDLL-01-HK2-2526", "lop": "KHDL2411",
+      "gv": { "ten_dang_nhap": "dhson", "ho_dem": "Đoàn Hồng", "ten": "Sơn" },
+      "thu": 6, "gio": "07:00", "phut": 150, "so_buoi": 15, "diem_danh": "tu_bam",
+      "hoc_lai": ["HTTT2411935", "KHMT2411914"], "dang_ky_muon": 1, "rut_giua_ky": 2, "gia_han": 1,
+      "tai_lieu": ["Tổng quan dữ liệu lớn", "Hệ sinh thái Hadoop", "HDFS", "MapReduce", "Apache Hive", "Apache Spark", "Spark SQL", "Tiền xử lý dữ liệu", "Phân tích mô tả", "Gom cụm", "Phân lớp", "Luật kết hợp", "Dữ liệu dòng", "Trực quan hóa dữ liệu", "Ôn tập cuối kỳ"],
+      "bai_nop": [
+        { "ten": "Cài đặt môi trường Hadoop", "tuan": 3, "han": 7 },
+        { "ten": "Đếm từ với MapReduce", "tuan": 5, "han": 7 },
+        { "ten": "Truy vấn dữ liệu với Hive", "tuan": 7, "han": 7 },
+        { "ten": "Xử lý dữ liệu với Spark", "tuan": 9, "han": 7 },
+        { "ten": "Nộp tệp cấu hình cụm máy", "tuan": 10, "han": 5, "khong_ai_nop": true },
+        { "ten": "Đồ án phân tích dữ liệu", "tuan": 12, "han": 16 }
+      ],
+      "trac_nghiem": [
+        { "ten": "Trắc nghiệm Hadoop", "tuan": 6, "phut": 20, "cau": 10, "mo_ngay": 2 },
+        { "ten": "Trắc nghiệm Spark", "tuan": 11, "phut": 20, "cau": 10, "mo_ngay": 2 }
+      ]
+    }
+  ]
+}

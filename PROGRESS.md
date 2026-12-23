@@ -363,3 +363,35 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Agent sửa theo nguyên tắc sẵn có: `ATT-05` + hồ sơ sinh viên lấy ngưỡng cấm thi / cách đếm vắng có phép theo `ATT-01` (bỏ 2 trường riêng của `ATT-05`); `OVERRIDE_TIME_UNKNOWN` đếm cả hạn nhóm; trung vị `LMS-08` bỏ em đã rút; hồ sơ nạp dữ liệu lớp học phần 1 lần thay vì 1 lần / học phần.
 - Test: thêm ca cho LMS-06 (Cao, MISSING), LMS-07 (không báo, lấy lúc thêm bài, nộp trễ loại), ATT-03, LMS-04, ENG-03, ATT-05 theo ATT-01, bài nghi lỗi (4 ca); `tests/helpers/v3-oracle.ts` tính lại ATT-01/04/05, LMS-05/06 thẳng từ bộ dữ liệu → khớp DB của lệnh chạy lại ở tuần 6/10/15/21 (224 dấu hiệu, kể cả số "Vắng V/T buổi").
 - Chạy lại bản diễn tập `CL1_2025` (sao lưu `backups/ewars-20261221-102951.dump`): không có bài nghi lỗi, kết quả giữ 40/59 em. Rules sửa: `06`, `08`, `11`, `implement.md`.
+
+## Phase 18 — Dữ liệu HK2_2025, đồng bộ Moodle mới, 1 bộ luật (2026-12-22, nhánh `phase-18`)
+
+- Chốt đầu phase: cấu trúc lớp mô phỏng dùng được cho học máy, dữ liệu hiển thị không có chữ "demo / mẫu / dựng lại" (tài liệu đi kèm ghi rõ là mô phỏng); sao lưu rồi xóa 2 bảng cũ (`backups/do-an-3-truoc-phase-18-20261222.dump`, giữ lâu dài); DB máy dựng lại.
+- Dữ liệu: `npm run moodle:hoc-ky` dựng 5 lớp học phần trên Moodle (326 sinh viên, 335 lượt đăng ký, 19 tuần), xuất 4 file, ghép. Kết quả mong đợi do `tinh_ket_qua.py` tính độc lập, khớp hệ thống 100% ở 19 tuần.
+- Đồng bộ Moodle: 3 hàm đọc của plugin `local_ewars` + bộ ghép dùng chung với `npm run ghep` → cùng dữ liệu với đường 4 file; 1 lô / khóa; token hết cần quyền ghi. Migration `Phase18OneRuleSet`: 1 bộ 14 luật, xóa bảng điểm danh theo tiết + kết quả học phần.
+- Gỡ: 8 luật cũ, 4 loại nhập + file mẫu, test bộ v2–v4, 2 script số liệu bài báo (`weight-sensitivity`, `explanation-audit`) — chạy lại ở tag `v1-do-an-3`.
+- Lỗi tìm được và sửa: sự kiện Moodle nghẽn ~20 phút sau khi EWARS tắt; hồ sơ sinh viên 2,4 giây ở quy mô 5.000 SV (nay 75 ms); `chay-lai` không nhận thư mục cha.
+- Kiểm tra: 510 test, typecheck, lint, format, migration:check, build, e2e 2/2 xanh; độ phủ rule-engine 92,1%, data-import 84,8%. Thử thật: điểm danh vắng trên Moodle, 1–2 phút sau cảnh báo tăng mức + chuông.
+- Cần bàn với GVHD: ngưỡng báo rộng (tuần 15: 208/326 em có dấu hiệu, nhãn nguy cơ 31,3%). Chưa có: danh sách lớp thật, 4 file thật, phiên bản Moodle trường.
+- Tự kiểm tra: `docs/demo-script.md` (GV001 → KTPM2411911; Admin → Kết nối Moodle; `npm run chay-lai`).
+
+### Sửa ATT-01 / ATT-05 sau rà soát (2026-12-22, nhánh `phase-18`, trước khi gộp PR #31)
+
+- Lỗi: buổi nghi lỗi (quên mở điểm danh) bị trừ khỏi tổng số buổi `T` → em vắng 3/15 (đúng 20%) thành 3/14 = 21,4% và bị ghi "đã vượt ngưỡng cấm thi". Tuần 15 có 7/14 em Rất cao của khóa Hệ điều hành bị như vậy.
+- Sửa (người dùng duyệt): buổi nghi lỗi vẫn nằm trong `T`, không vào `H`, `V`. Kéo theo `ATT-05` phải dự báo trên số buổi còn lại, nếu không cuối kỳ vẫn báo "giữ nhịp này sẽ vượt" khi đã hết buổi.
+- Kết quả HK2_2025: chỉ khóa Hệ điều hành đổi; tuần 15 Rất cao 56 → 49, Cao 58 → 65, tổng 208 em giữ nguyên; `ATT-05` tuần 10: 83 → 90, tuần 15: 20 → 27, tuần 19: 0.
+- Sửa thêm: nhãn tiếng Việt cho cảnh báo chất lượng `ACTIVITY_SUSPECT` (trước đây hiện mã). Ca trình diễn Rất cao đổi sang `KTPM2411911` (4/15).
+- Test chạy lại theo tuần mở rộng từ 1 lên đủ 5 lớp; gỡ bảng AUC (không có script), tỷ lệ nhãn ghi theo từng cách hiểu Đ3 (29,9–34,9%), chờ GVHD chốt.
+- File: `08`, `tinh_ket_qua.py` + kết quả mong đợi, `evaluator/{facts,types,quality}.ts`, `rules/att-05.ts`, `rule-oracle.ts`. 512 test xanh. Máy trình diễn phải build lại image và chạy lại `demo:reset`.
+
+## Tài liệu cho thành viên mới + kiểm tra cài từ đầu (2026-12-23, nhánh `phase-18`)
+
+- Tài liệu: `docs/tai-lieu-du-an/` (10 file, viết cho người chưa biết dự án), `docs/huong-dan-cai-dat.md` (Windows, từng bước, có mục xử lý lỗi). `README.md` trỏ tới hai tài liệu này.
+- Thử cài từ bản tải mới trên GitHub, DB riêng: `npm ci` → `env:init` → Docker → `demo:reset --evaluate=3` ra 81 / 73 / 66 cảnh báo mới; `ghep`, `chay-lai` tuần 6 khớp bảng mong đợi; chế độ `npm run dev` + `worker:dev` chạy được.
+- Thêm `npm run env:init` (`scripts/create-env.mjs`): tạo `.env` với mật khẩu ngẫu nhiên, không ghi đè file đã có.
+- Vá lỗ hổng: `npm audit` có 2 lỗi mức high (better-auth, es-toolkit) sẽ làm CI đỏ → `npm audit fix` (không `--force`); còn 7 moderate cần đổi phiên bản lớn, chưa xử lý.
+- Sửa chữ cũ ở trang đăng nhập (4 nguồn / 12 luật → 3 nhóm / 14 luật); chụp lại `docs/screenshots/` theo số liệu sau bản sửa ATT-01.
+- Kiểm tra: 512 test, typecheck, lint, format, build image xanh.
+- Moodle trên bản tải mới: `moodle:up` → `moodle:setup` → `moodle:hoc-ky -- --dung` (5 khóa, 2 phút 28), app nhận kết nối. Bổ sung vào hướng dẫn: khởi động lại app sau `moodle:setup`; lần đầu phải dựng đủ 5 khóa.
+- Chưa kiểm: máy Windows hoàn toàn mới (chưa cài Docker / WSL), macOS, Linux.
+- Trước khi người khác tải về: gộp PR #31 vào `main` (nhánh `main` còn ở Phase 17).

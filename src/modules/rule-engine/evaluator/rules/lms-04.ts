@@ -1,52 +1,54 @@
 import { z } from 'zod';
-import { RuleGroup, Severity } from '@/db/enums';
-import { severitySchema } from '../helpers';
-import { type CourseRule, type EnrollmentFacts } from '../types';
+import { LmsActivityType, RuleGroup, Severity } from '@/db/enums';
+import { severitySchema, vnDateKey } from '../helpers';
+import { type RuleDefinition } from '../types';
 
 const conditionSchema = z.object({
-  /** Số bài nộp trễ trong 1 học phần từ mức này trở lên. */
+  /** Số bài nộp trễ từ mức này… */
   minLate: z.number().int().min(1).max(50),
+  /** …và chiếm từ tỷ lệ này (%) số bài đã nộp. */
+  percent: z.number().int().min(1).max(100),
   severity: severitySchema,
 });
 export type Lms04Condition = z.infer<typeof conditionSchema>;
 
-/** Bài thực hành đã nộp (tại asOf) sau hạn nộp (hạn riêng nếu được gia hạn). */
-export function lateAssignments(facts: EnrollmentFacts): number {
-  let late = 0;
-  for (const [activityId, submittedAt] of facts.assignment.submittedAt) {
-    const dueAt =
-      facts.assignment.extendedDueAt.get(activityId) ?? facts.assignment.dueAt.get(activityId);
-    if (dueAt && submittedAt > dueAt) late += 1;
-  }
-  return late;
-}
-
-/** LMS-04 — Nộp trễ nhiều (docs/rules/08): nhắc nhẹ, mặc định LOW (chỉ trong ứng dụng). */
-export const lms04: CourseRule<Lms04Condition> = {
-  kind: 'PER_COURSE',
+/**
+ * LMS-04 — Nộp trễ nhiều (docs/rules/08): chỉ nộp bài (trắc nghiệm đóng đúng giờ). Trong `N`
+ * bài em đã nộp tại asOf, `S` bài nộp sau hạn của em.
+ */
+export const lms04: RuleDefinition<Lms04Condition> = {
   stage: 'BASE',
-  appliesTo: 'REGISTERED',
   meta: {
     ruleCode: 'LMS-04',
-    ruleName: 'Nộp trễ bài thực hành nhiều',
+    ruleName: 'Nộp trễ nhiều',
     ruleGroup: RuleGroup.LMS,
     scope: 'PER_COURSE',
-    priority: 57,
-    signal: 'ASSIGNMENT',
-    requires: 'LMS_ASSIGNMENT',
+    priority: 24,
+    signal: null,
+    requires: 'LMS',
   },
   conditionSchema,
-  defaultCondition: { minLate: 2, severity: Severity.LOW },
+  defaultCondition: { minLate: 2, percent: 30, severity: Severity.LOW },
   maxSeverity: (c) => c.severity,
 
-  evaluate({ facts }, c) {
-    const late = lateAssignments(facts);
-    if (late < c.minLate) return { hit: null };
+  evaluate({ facts, asOf }, c) {
+    const submitted = facts.lms.activities.filter(
+      (a) => a.activity.activityType === LmsActivityType.ASSIGNMENT && a.submittedAt !== null,
+    );
+    const late = submitted.filter((a) => a.dueAt && a.submittedAt && a.submittedAt > a.dueAt);
+    const s = late.length;
+    const n = submitted.length;
+    if (s < c.minLate || s * 100 < c.percent * n) return { hit: null };
     return {
       hit: {
         severity: c.severity,
-        reason: `Nộp trễ ${late} bài thực hành.`,
-        inputSnapshot: { lateCount: late },
+        reason: `Nộp trễ ${s}/${n} bài đã nộp.`,
+        inputSnapshot: {
+          asOf: vnDateKey(asOf),
+          lateCount: s,
+          submitted: n,
+          lateActivities: late.map((a) => a.activity.activityKey).join(' ; '),
+        },
       },
     };
   },

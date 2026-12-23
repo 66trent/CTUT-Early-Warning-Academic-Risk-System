@@ -1,6 +1,6 @@
 /**
- * Bộ demo Khoa CNTT (bản v4, docs/demo-data/KET_QUA_MONG_DOI.md): 6 lớp, mỗi lớp 1 Cố vấn học tập
- * + 1 sinh viên tiêu biểu (`<lớp>903`) đăng nhập nhanh. Họ tên cố vấn là giả.
+ * Tài khoản của chế độ trình diễn (docs/du-lieu/HK2_2025/README.md): 5 lớp sinh hoạt Khoa CNTT, mỗi
+ * lớp 1 Cố vấn học tập + 1 sinh viên đăng nhập nhanh. Họ tên là giả.
  * File không import thư viện server — dùng chung cho seed, Better Auth và màn đăng nhập.
  */
 export const DEMO_CLASS_ACCOUNTS = [
@@ -39,42 +39,33 @@ export const DEMO_CLASS_ACCOUNTS = [
     advisorId: 'GV005',
     cohortYear: '2024',
   },
-  {
-    classId: 'KTPM2511',
-    majorId: 'KTPM',
-    majorName: 'Kỹ thuật phần mềm',
-    advisorId: 'GV006',
-    cohortYear: '2025',
-  },
 ] as const;
 
-/** Mã sinh viên tiêu biểu của 1 lớp demo. */
+/** Mã sinh viên đăng nhập nhanh của 1 lớp. */
 export const demoStudentOf = (classId: string) => `${classId}903`;
 
-/** Cố vấn học tập demo GV001–GV006 (theo thứ tự mã). */
-export const DEMO_ADVISOR_IDS = ['GV001', 'GV002', 'GV003', 'GV004', 'GV005', 'GV006'] as const;
+/** Cố vấn học tập GV001–GV005 (theo thứ tự mã). */
+export const DEMO_ADVISOR_IDS = ['GV001', 'GV002', 'GV003', 'GV004', 'GV005'] as const;
 
-/** Họ tên (giả) của Cố vấn học tập demo. */
+/** Họ tên (giả) của Cố vấn học tập. */
 export const DEMO_ADVISOR_NAMES: Record<(typeof DEMO_ADVISOR_IDS)[number], string> = {
   GV001: 'Nguyễn Hoàng Anh',
   GV002: 'Trần Thị Mỹ Duyên',
   GV003: 'Lê Quốc Bảo',
   GV004: 'Phạm Ngọc Hân',
   GV005: 'Võ Minh Trí',
-  GV006: 'Đỗ Thanh Tâm',
 };
 
 /** Cố vấn học tập ở trạng thái chờ duyệt, để trình diễn màn hình duyệt tài khoản. */
 export const DEMO_PENDING_ADVISOR = { userId: 'GV007', fullName: 'Bùi Anh Khoa' } as const;
 
-/** Sinh viên demo đăng nhập không cần Google — chỉ khi đã có hồ sơ (docs/rules/06). */
+/** Sinh viên đăng nhập nhanh không cần Google — chỉ khi đã có hồ sơ (docs/rules/06). */
 export const DEMO_STUDENT_ACCOUNTS = [
   'CNTT2411903',
   'KTPM2411903',
   'HTTT2411903',
   'KHMT2411903',
   'KHDL2411903',
-  'KTPM2511903',
 ] as const;
 
 export const DEMO_ACCOUNTS = ['ADMIN', ...DEMO_ADVISOR_IDS, ...DEMO_STUDENT_ACCOUNTS] as const;

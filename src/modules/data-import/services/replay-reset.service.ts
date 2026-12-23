@@ -35,8 +35,6 @@ const RESET_STEPS: readonly (readonly [table: string, where: string])[] = [
   ['resource_views', BY_ENROLLMENT],
   ['daily_activities', BY_ENROLLMENT],
   ['section_group_members', BY_ENROLLMENT],
-  ['attendance_summaries', BY_ENROLLMENT],
-  ['course_results', BY_ENROLLMENT],
   [
     'content_audiences',
     `${BY_ENROLLMENT} OR activity_id IN (${ACTIVITIES}) OR resource_id IN (${RESOURCES}) OR group_id IN (${GROUPS})`,

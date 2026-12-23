@@ -11,32 +11,34 @@ import {
 import { type MoodleSyncMode, type MoodleSyncStatus, type MoodleSyncTrigger } from '../enums';
 import { Term } from './term.entity';
 
-/** Kết quả đọc 1 khóa học trong 1 lần đồng bộ (Zod: `moodleSyncStatsSchema`). */
+/** Kết quả đọc 1 khóa học trong 1 lần đồng bộ. */
 export interface MoodleSyncCourseStats {
   linkId: string;
   sectionCode: string;
   courseId: string;
-  /** Số dòng sinh ra theo loại (trước kiểm tra). */
-  rows: { attendance: number; quiz: number; assignment: number };
+  /** Số dòng bộ dữ liệu chuẩn sinh ra (trước kiểm tra) + vài số để Admin đối chiếu với Moodle. */
+  rows: number;
+  students: number;
+  sessions: number;
+  activities: number;
   unknownStudents: number;
-  /** Ghi chú không chặn (VD bài thực hành không có hạn nộp bị bỏ qua). */
+  /** Mục cần xem của kiểm tra chéo (VD bài không đặt hạn nộp). */
   notes: string[];
+  /** true = dữ liệu y hệt đợt nhập gần nhất của khóa → không tạo đợt nhập. */
+  unchanged: boolean;
   error: string | null;
 }
 
 export interface MoodleSyncStats {
   courses: MoodleSyncCourseStats[];
-  /** Loại dữ liệu → số file bỏ qua vì không đổi so với lô đã nạp. */
-  unchangedFiles: Partial<Record<'ATTENDANCE_SUMMARY' | 'LMS_QUIZ' | 'LMS_ASSIGNMENT', number>>;
 }
 
-export type MoodleSyncBatchIds = Partial<
-  Record<'ATTENDANCE_SUMMARY' | 'LMS_QUIZ' | 'LMS_ASSIGNMENT', string>
->;
+/** Mã lớp học phần → đợt nhập (mỗi khóa 1 đợt `COURSE_DATASET`). */
+export type MoodleSyncBatchIds = Record<string, string>;
 
 /**
- * 1 lần đồng bộ Moodle (Phase 10b — docs/rules/12): đọc các khóa đã bật của 1 học kỳ → tối đa 3 lô
- * nhập nguồn `MOODLE` (điểm danh / trắc nghiệm / thực hành). Chạy tay: 3 lô chờ "Xác nhận nạp cả 3".
+ * 1 lần đồng bộ Moodle (Phase 10b — docs/rules/12): đọc các khóa đã bật của 1 học kỳ → mỗi khóa 1
+ * đợt nhập `COURSE_DATASET` nguồn `MOODLE` (Phase 18). Chạy tay: các đợt nhập chờ Admin xác nhận.
  */
 @Entity('moodle_sync_runs')
 @Index(['termId', 'createdAt'])

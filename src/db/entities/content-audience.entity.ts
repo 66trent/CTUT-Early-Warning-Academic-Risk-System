@@ -15,7 +15,7 @@ import { LmsActivity } from './lms-activity.entity';
 import { SectionGroup } from './section-group.entity';
 
 /**
- * Bài / tài liệu áp dụng cho ai (bản 3 — docs/rules/10). Không có dòng = cả lớp học phần; có =
+ * Bài / tài liệu áp dụng cho ai (docs/rules/10). Không có dòng = cả lớp học phần; có =
  * chỉ nhóm / sinh viên được liệt kê (`restricted = true` ở bài / tài liệu). Buổi học dùng
  * `ClassSession.groupId`, không dùng bảng này.
  */

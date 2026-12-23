@@ -33,7 +33,8 @@ const HIGH_ERROR_RATE = 0.1;
 const RECENT_BATCHES = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type FreshnessSource = 'ATTENDANCE' | 'LMS_QUIZ' | 'LMS_ASSIGNMENT' | 'COURSE_RESULT';
+/** Điểm danh theo buổi · bài (lượt làm, bài nộp) · truy cập (nhật ký khóa). */
+export type FreshnessSource = 'ATTENDANCE' | 'ACTIVITY' | 'ENGAGEMENT';
 
 export interface SourceFreshnessDto {
   source: FreshnessSource;
@@ -42,7 +43,7 @@ export interface SourceFreshnessDto {
   coursesWithData: number;
   /** Học phần có dữ liệu nhưng trễ hơn ngày mới nhất quá STALE_DAYS ngày. */
   stale: { courseId: string; courseName: string; latest: string }[];
-  /** Học phần chưa có dữ liệu nguồn này (LMS: có thể là học phần không dùng LMS). */
+  /** Học phần chưa có dữ liệu nguồn này (bài: có thể là lớp không giao bài trên Moodle). */
   missing: { courseId: string; courseName: string }[];
 }
 
@@ -58,14 +59,14 @@ export interface CourseFreshnessDto {
   courseId: string;
   courseName: string;
   sources: Record<FreshnessSource, CourseSourceFreshnessDto>;
-  /** Cần nhắc: điểm danh chậm / chưa có, hoặc LMS chậm (cùng tiêu chí `countStaleCourses`). */
+  /** Cần nhắc: điểm danh hoặc truy cập chậm / chưa có, hoặc bài chậm (cùng `countStaleCourses`). */
   needsAttention: boolean;
 }
 
 export interface DataFreshnessDto {
   totalCourses: number;
   sources: SourceFreshnessDto[];
-  /** Từng học phần × 4 nguồn. */
+  /** Từng học phần × 3 nguồn. */
   courses: CourseFreshnessDto[];
 }
 
@@ -90,19 +91,19 @@ export interface AdminOverviewDto {
 }
 
 const FRESHNESS_SQL: Record<FreshnessSource, string> = {
-  ATTENDANCE: `SELECT e.course_id, MAX(x.snapshot_date) AS d FROM attendance_summaries x
+  ATTENDANCE: `SELECT e.course_id, MAX(cs.start_at) AS d FROM session_attendances x
+    JOIN class_sessions cs ON cs.id = x.session_id
     JOIN enrollments e ON e.enrollment_id = x.enrollment_id`,
-  LMS_QUIZ: `SELECT e.course_id, MAX(x.started_at) AS d FROM lms_quiz_attempts x
-    JOIN enrollments e ON e.enrollment_id = x.enrollment_id`,
-  LMS_ASSIGNMENT: `SELECT e.course_id, COALESCE(MAX(act.due_at), MAX(x.submitted_at)) AS d
-    FROM lms_assignment_submissions x JOIN lms_activities act ON act.id = x.activity_id
-    JOIN enrollments e ON e.enrollment_id = x.enrollment_id`,
-  COURSE_RESULT: `SELECT e.course_id, MAX(x.published_at) AS d FROM course_results x
+  ACTIVITY: `SELECT e.course_id, MAX(x.d) AS d FROM (
+      SELECT enrollment_id, submitted_at AS d FROM lms_assignment_submissions
+      UNION ALL SELECT enrollment_id, started_at FROM lms_quiz_attempts
+    ) x JOIN enrollments e ON e.enrollment_id = x.enrollment_id`,
+  ENGAGEMENT: `SELECT e.course_id, MAX(x.last_learning_at) AS d FROM daily_activities x
     JOIN enrollments e ON e.enrollment_id = x.enrollment_id`,
 };
 
 /**
- * Độ mới dữ liệu 4 nguồn theo học phần (người dùng chốt: so với ngày dữ liệu mới nhất của học kỳ,
+ * Độ mới dữ liệu 3 nguồn theo học phần (người dùng chốt: so với ngày dữ liệu mới nhất của học kỳ,
  * KHÔNG so với hôm nay). Học phần của học kỳ = học phần có sinh viên trong phạm vi.
  */
 export async function getDataFreshness(scope: DashboardScope): Promise<DataFreshnessDto> {
@@ -116,21 +117,27 @@ export async function getDataFreshness(scope: DashboardScope): Promise<DataFresh
     [scope.termId, ...sc.args],
   );
   const name = new Map(courses.map((c) => [c.course_id, c.course_name ?? c.course_id]));
-  const order: FreshnessSource[] = ['ATTENDANCE', 'LMS_QUIZ', 'LMS_ASSIGNMENT', 'COURSE_RESULT'];
+  const order: FreshnessSource[] = ['ATTENDANCE', 'ACTIVITY', 'ENGAGEMENT'];
   const perSource = await Promise.all(
     order.map((source) =>
-      ds.query<{ course_id: string; d: Date }[]>(
+      ds.query<{ course_id: string; d: Date | null }[]>(
         `${FRESHNESS_SQL[source]} ${studentJoin} ${where} GROUP BY e.course_id`,
         [scope.termId, ...sc.args],
       ),
     ),
   );
   const dates = order.map(
-    (_, i) => new Map((perSource[i] ?? []).map((r) => [r.course_id, new Date(r.d).getTime()])),
+    (_, i) =>
+      new Map(
+        (perSource[i] ?? []).flatMap((r): [string, number][] =>
+          r.d ? [[r.course_id, new Date(r.d).getTime()]] : [],
+        ),
+      ),
   );
   const latestOf = (m: Map<string, number>) => (m.size ? Math.max(...m.values()) : null);
+  // Bài nộp thưa theo hạn nộp nên không xét "chậm"; điểm danh và truy cập đều đặn mỗi tuần.
   const isStale = (source: FreshnessSource, latest: number | null, d: number) =>
-    source !== 'COURSE_RESULT' && latest !== null && latest - d > STALE_DAYS * DAY_MS;
+    source !== 'ACTIVITY' && latest !== null && latest - d > STALE_DAYS * DAY_MS;
   const sources = order.map((source, i): SourceFreshnessDto => {
     const byCourse = dates[i] ?? new Map<string, number>();
     const latest = latestOf(byCourse);
@@ -167,21 +174,15 @@ export async function getDataFreshness(scope: DashboardScope): Promise<DataFresh
       courseName: name.get(c.course_id) ?? c.course_id,
       sources: s,
       needsAttention:
-        s.ATTENDANCE.stale || !s.ATTENDANCE.latest || s.LMS_QUIZ.stale || s.LMS_ASSIGNMENT.stale,
+        !s.ATTENDANCE.latest || !s.ENGAGEMENT.latest || s.ATTENDANCE.stale || s.ENGAGEMENT.stale,
     };
   });
   return { totalCourses: courses.length, sources, courses: perCourse };
 }
 
-/** Học phần cần nhắc: điểm danh cũ hoặc chưa có + LMS cũ (LMS chưa có có thể là không dùng LMS). */
+/** Học phần cần nhắc: nguồn cũ, hoặc chưa có điểm danh / truy cập (chưa có bài có thể là không giao bài). */
 export function countStaleCourses(f: DataFreshnessDto): number {
-  const ids = new Set<string>();
-  for (const s of f.sources) {
-    if (s.source === 'COURSE_RESULT') continue;
-    for (const c of s.stale) ids.add(c.courseId);
-    if (s.source === 'ATTENDANCE') for (const c of s.missing) ids.add(c.courseId);
-  }
-  return ids.size;
+  return f.courses.filter((c) => c.needsAttention).length;
 }
 
 async function countHighErrorBatches(termId: string): Promise<number> {

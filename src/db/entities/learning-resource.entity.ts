@@ -12,7 +12,7 @@ import { Course } from './course.entity';
 import { ImportBatch } from './import-batch.entity';
 import { Term } from './term.entity';
 
-/** Tài liệu đăng trên khóa (bản 3 — docs/rules/10). Tài liệu ẩn với sinh viên không nạp. */
+/** Tài liệu đăng trên khóa (docs/rules/10). Tài liệu ẩn với sinh viên không nạp. */
 @Entity('learning_resources')
 @Index(['termId', 'sectionCode', 'resourceKey'], { unique: true })
 @Index(['importBatchId'])

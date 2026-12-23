@@ -11,7 +11,7 @@ export const STUDENT_EMAIL_DOMAIN = '@student.ctuet.edu.vn';
  */
 export const ANY_STAFF_DOMAIN = '*';
 
-/** Đuôi email cán bộ của trường — dùng cho tài khoản demo (docs/demo-data) khi cấu hình là `*`. */
+/** Đuôi email cán bộ của trường — dùng cho tài khoản demo khi cấu hình là `*`. */
 export const SCHOOL_STAFF_DOMAIN = '@ctuet.edu.vn';
 
 export function isStudentEmail(email: string): boolean {

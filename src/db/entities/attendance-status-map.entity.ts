@@ -12,7 +12,7 @@ import { Term } from './term.entity';
 import { User } from './user.entity';
 
 /**
- * Ghép ký hiệu điểm danh của 1 khóa (lớp học phần) về `P`/`L`/`E`/`A` (bản 3 — docs/rules/10).
+ * Ghép ký hiệu điểm danh của 1 khóa (lớp học phần) về `P`/`L`/`E`/`A` (docs/rules/10).
  * Chỉ có dòng khi Admin ĐÃ xác nhận; điểm danh có ký hiệu chưa xác nhận → `UNMAPPED_STATUS`.
  * Là cấu hình (có Audit Log), không thuộc lô nhập — hoàn tác lô không xóa.
  */

@@ -23,7 +23,7 @@ if [ "$installed" != "t" ]; then
   echo "[moodle] cài đặt lần đầu (vài phút)…"
   : "${MOODLE_ADMIN_PASSWORD:?Thiếu MOODLE_ADMIN_PASSWORD}"
   as_www php admin/cli/install_database.php --agree-license \
-    --fullname="Moodle demo CTUT-EWARS" --shortname="moodle-ewars" \
+    --fullname="Moodle CTUT-EWARS" --shortname="moodle-ewars" \
     --summary="Moodle 5.3 giả lập Moodle của trường để thử đồng bộ dữ liệu" \
     --adminuser=admin --adminpass="$MOODLE_ADMIN_PASSWORD" \
     --adminemail="${MOODLE_ADMIN_EMAIL:-admin@moodle.local}"

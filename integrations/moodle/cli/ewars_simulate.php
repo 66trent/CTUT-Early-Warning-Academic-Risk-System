@@ -1,12 +1,12 @@
 <?php
-// CTUT-EWARS — mô phỏng thao tác của giảng viên trên Moodle demo (Phase 10c) để thử / trình diễn chế độ
+// CTUT-EWARS — mô phỏng thao tác của giảng viên trên Moodle của nhóm (Phase 10c) để thử / trình diễn chế độ
 // Tự động mà không cần mở giao diện Moodle. Đi qua ĐÚNG mã của Moodle → phát sự kiện thật → plugin
 // local_ewars gửi sang EWARS ở lần cron kế tiếp (≤ 1 phút).
 // Chạy trong container:
-//   php ewars_simulate.php --course=010100089201 --absent=KTPM2411905 [--status=A] [--session=1]
+//   php ewars_simulate.php --course=010100089102 --absent=KTPM2411901 [--status=A] [--session=1]
 //       Điểm danh sinh viên ở buổi đã điểm danh gần nhất (--session=2 = buổi liền trước…; mặc định
 //       A = vắng không phép).
-//   php ewars_simulate.php --course=010100089201 --due-in=3 [--assign="Bài thực hành 3"]
+//   php ewars_simulate.php --course=010100089102 --due-in=3 [--assign="Bài tập 3"]
 //       Đổi hạn nộp 1 bài thực hành thành "N phút nữa" (như giảng viên sửa hạn) — để thử job hạn nộp.
 
 define('CLI_SCRIPT', true);
@@ -70,7 +70,7 @@ if ($options['absent'] !== '') {
         'OK: %s = %s ở buổi %s (%s)',
         $options['absent'],
         $options['status'],
-        userdate($session->sessdate, '%d/%m/%Y %H:%M'),
+        userdate($session->sessdate, '%d/%m/%Y %H:%M', 'Asia/Ho_Chi_Minh'),
         $course->fullname
     ));
 }
@@ -102,5 +102,5 @@ if ($options['due-in'] !== '') {
     $cm = get_coursemodule_from_instance('assign', $assign->id, $course->id, false, MUST_EXIST);
     rebuild_course_cache($course->id, true);
     \core\event\course_module_updated::create_from_cm($cm)->trigger();
-    cli_writeln(sprintf('OK: hạn nộp "%s" = %s', $assign->name, userdate($due, '%d/%m/%Y %H:%M')));
+    cli_writeln(sprintf('OK: hạn nộp "%s" = %s', $assign->name, userdate($due, '%d/%m/%Y %H:%M', 'Asia/Ho_Chi_Minh')));
 }

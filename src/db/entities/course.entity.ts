@@ -13,7 +13,7 @@ export class Course {
   @Column({ type: 'varchar', length: 150 })
   courseName!: string;
 
-  /** NULL → học phần không được tính vào ACA-03. */
+  /** Chỉ hiển thị; NULL khi nguồn dữ liệu không có số tín chỉ. */
   @Column({ type: 'int', nullable: true })
   credits!: number | null;
 

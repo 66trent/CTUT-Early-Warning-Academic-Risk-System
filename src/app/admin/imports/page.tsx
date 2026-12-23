@@ -25,7 +25,6 @@ import {
   listImportBatches,
   listPendingBatches,
 } from '@/modules/data-import/services/import-query.service';
-import { isRetiredImportType } from '@/modules/data-import/types/registry';
 
 export const metadata: Metadata = { title: 'Nhập dữ liệu' };
 
@@ -49,10 +48,7 @@ export default async function ImportsPage({ searchParams }: ImportsPageProps) {
   const tab = tabOf(params);
   const list = parseListParams(params, BATCH_SORT_KEYS, BATCH_DEFAULT_SORT);
   const parent = typeof params.parent === 'string' ? params.parent : null;
-  const parentBatch = parent ? await getImportBatchDetail(parent).catch(() => null) : null;
-  // Lô loại đã ngừng (docs/rules/12) không nhập lại bằng file được → mở form nhập mới.
-  const parentDetail =
-    parentBatch && !isRetiredImportType(parentBatch.dataType) ? parentBatch : null;
+  const parentDetail = parent ? await getImportBatchDetail(parent).catch(() => null) : null;
   const text = (key: string) => (typeof params[key] === 'string' ? params[key] : undefined);
   const filter = {
     dataType: text('type'),
@@ -76,7 +72,7 @@ export default async function ImportsPage({ searchParams }: ImportsPageProps) {
       <PageHeader
         helpHref={HELP_LINKS.imports}
         title="Nhập dữ liệu"
-        description="Nhập danh sách sinh viên, và bộ dữ liệu chuẩn của lớp học phần khi đồng bộ Moodle lỗi."
+        description="Nhập danh sách sinh viên, và bộ dữ liệu của lớp học phần khi đồng bộ Moodle lỗi."
       />
 
       {pending.total > 0 && (
@@ -164,8 +160,8 @@ export default async function ImportsPage({ searchParams }: ImportsPageProps) {
             <CardHeader>
               <CardTitle>Học phần nào cần nhập dữ liệu · {currentTerm.termName}</CardTitle>
               <CardDescription>
-                “Chậm” = cũ hơn {STALE_DAYS} ngày so với ngày dữ liệu mới nhất của cả học kỳ. Học
-                phần không dùng LMS sẽ luôn “chưa có” bài trắc nghiệm / thực hành, không cần nhập.
+                “Chậm” = cũ hơn {STALE_DAYS} ngày so với ngày dữ liệu mới nhất của cả học kỳ. Lớp
+                học phần không dùng bài trên Moodle sẽ luôn “chưa có” bài, không cần nhập.
               </CardDescription>
             </CardHeader>
             <CardContent>

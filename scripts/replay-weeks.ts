@@ -59,8 +59,13 @@ function args() {
       'ket-thuc': { type: 'string' },
       'ky-hieu': { type: 'string', multiple: true },
       co: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
     },
   });
+  if (values.help) {
+    out(USAGE);
+    process.exit(0);
+  }
   const termId = values['hoc-ky']?.trim().toUpperCase();
   if (!termId) throw new Error(USAGE);
   if (values.tuan !== undefined && values['tuan-ke-tiep']) {

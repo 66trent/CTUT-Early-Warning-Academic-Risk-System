@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { RULES } from '@/modules/rule-engine/evaluator/rules';
-import { RULES_V3 } from '@/modules/rule-engine/evaluator/v3/rules';
 import {
   composeStudentEmail,
   defaultStudentMessage,
@@ -18,15 +17,13 @@ import {
 const ALERT_ID = '00000000-0000-4000-8000-000000000001';
 
 describe('Phase 12: lời nhắn tự điền theo dấu hiệu', () => {
-  it('mỗi luật của cả 2 bộ có đúng 1 câu gợi ý, trừ luật thử nghiệm', () => {
-    const codes = new Set(
-      [...RULES, ...RULES_V3].map((r) => r.meta.ruleCode).filter(shownInStudentEmail),
-    );
-    expect(Object.keys(RULE_ADVICE).sort()).toEqual([...codes].sort());
+  it('mỗi luật có đúng 1 câu gợi ý, trừ luật thử nghiệm', () => {
+    const codes = RULES.map((r) => r.meta.ruleCode).filter(shownInStudentEmail);
+    expect(Object.keys(RULE_ADVICE).sort()).toEqual(codes.sort());
   });
 
   it('luật thử nghiệm (meta.experimental) không vào email: không câu gợi ý', () => {
-    const experimental = RULES_V3.filter((r) => r.meta.experimental).map((r) => r.meta.ruleCode);
+    const experimental = RULES.filter((r) => r.meta.experimental).map((r) => r.meta.ruleCode);
     expect([...EXPERIMENTAL_RULE_CODES].sort()).toEqual(experimental.sort());
     expect(experimental.sort()).toEqual(['ATT-03', 'ENG-03', 'LMS-07', 'LMS-08']);
     const text = defaultStudentMessage('Học kỳ 1', ['LMS-08', 'ENG-03']);
@@ -35,11 +32,11 @@ describe('Phase 12: lời nhắn tự điền theo dấu hiệu', () => {
   });
 
   it('ghép câu theo thứ tự cố định, mỗi luật 1 lần dù nhiều học phần cùng dấu hiệu', () => {
-    const text = defaultStudentMessage('Học kỳ 1', ['LMS-03', 'ATT-01', 'ATT-01', 'COMB-01']);
+    const text = defaultStudentMessage('Học kỳ 1', ['LMS-05', 'ATT-01', 'ATT-01', 'COMB-01']);
     const lines = text.split('\n').filter((l) => l.startsWith('- '));
     expect(lines).toEqual([
       `- ${RULE_ADVICE['ATT-01']}`,
-      `- ${RULE_ADVICE['LMS-03']}`,
+      `- ${RULE_ADVICE['LMS-05']}`,
       `- ${RULE_ADVICE['COMB-01']}`,
     ]);
     expect(text).toContain('Học kỳ 1');

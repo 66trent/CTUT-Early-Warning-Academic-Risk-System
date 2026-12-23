@@ -1,6 +1,7 @@
 <?php
 // Plugin không lưu dữ liệu người dùng. Gửi sang EWARS chỉ tên sự kiện + mã khóa học / đối tượng (không
-// có mã người dùng, điểm, họ tên) — khai báo nơi nhận bên ngoài để minh bạch (Luật 91/2025/QH15).
+// có mã người dùng, điểm, họ tên); web service chỉ đọc cho EWARS lấy mã số, email, điểm danh, điểm,
+// nhật ký (không họ tên, không IP) — khai báo nơi nhận bên ngoài để minh bạch (Luật 91/2025/QH15).
 
 namespace local_ewars\privacy;
 
@@ -15,6 +16,14 @@ class provider implements \core_privacy\local\metadata\provider, \core_privacy\l
             'objectid' => 'privacy:metadata:ewars:objectid',
             'eventname' => 'privacy:metadata:ewars:eventname',
         ], 'privacy:metadata:ewars');
+        $collection->add_external_location_link('ewars_ws', [
+            'userid' => 'privacy:metadata:ewars_ws:userid',
+            'idnumber' => 'privacy:metadata:ewars_ws:idnumber',
+            'email' => 'privacy:metadata:ewars_ws:email',
+            'attendance' => 'privacy:metadata:ewars_ws:attendance',
+            'grades' => 'privacy:metadata:ewars_ws:grades',
+            'logs' => 'privacy:metadata:ewars_ws:logs',
+        ], 'privacy:metadata:ewars_ws');
         return $collection;
     }
 }

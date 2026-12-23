@@ -1,25 +1,20 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type DataSource } from 'typeorm';
 import { closeDataSource, getDataSource } from '@/db/data-source';
-import { AdministrativeClass } from '@/db/entities/administrative-class.entity';
 import { ImportBatch } from '@/db/entities/import-batch.entity';
 import { MoodleCourseLink } from '@/db/entities/moodle-course-link.entity';
 import { type MoodleSyncRun } from '@/db/entities/moodle-sync-run.entity';
 import { RuleTrigger } from '@/db/entities/rule-trigger.entity';
-import { Term } from '@/db/entities/term.entity';
 import { UpdateNotification } from '@/db/entities/update-notification.entity';
-import { User } from '@/db/entities/user.entity';
-import { ImportBatchStatus, Severity, UserAccountStatus, UserRole } from '@/db/enums';
+import { ImportBatchStatus, Severity } from '@/db/enums';
 import { getEnv } from '@/lib/env';
 import { MOODLE_SYSTEM_USER_ID } from '@/lib/system-accounts';
 import {
   listUpdateNotifications,
   notifyEvaluationCompleted,
 } from '@/modules/alerts/services/update-notification.service';
-import { type MoodleParams } from '@/modules/data-import/moodle/client';
-import { createImportBatch } from '@/modules/data-import/services/import-batch.service';
+import { confirmStatusMaps } from '@/modules/data-import/services/attendance-status-map.service';
 import {
   loadImportBatch,
   validateImportBatch,
@@ -35,7 +30,6 @@ import {
   runMoodleDueJob,
   setMoodleSyncMode,
 } from '@/modules/data-import/services/moodle-auto.service';
-import { setMoodleLink } from '@/modules/data-import/services/moodle-link.service';
 import { type MoodleDueJob } from '@/modules/data-import/services/moodle-queue';
 import {
   confirmMoodleSync,
@@ -44,75 +38,73 @@ import {
   runMoodleSync,
 } from '@/modules/data-import/services/moodle-sync.service';
 import { requestEvaluationAfterImport } from '@/modules/rule-engine/services/evaluation-run.service';
-import { cleanupDemo, endOf, evaluate, vn } from '../helpers/demo-setup';
+import { endOf, evaluate } from '../helpers/demo-setup';
 import {
-  confirmAndLoad,
+  cleanupHk2,
+  fixtureStudents,
+  HK2_ADVISOR,
+  linkFixtureCourses,
+  setupHk2,
+  toTestStudents,
+} from '../helpers/hk2-2025';
+import {
+  confirmGuessedMarks,
   IMPORT_ACTOR,
   noEnqueue,
   useMemoryStorage,
 } from '../helpers/import-helpers';
-import { createFixtureMoodleClient, fixtureCutoff } from '../helpers/moodle-fixtures';
+import { createFixtureMoodleClient, type RawSnapshot } from '../helpers/moodle-fixtures';
 
 /**
- * Chế độ Tự động (Phase 10c — docs/tich-hop-moodle.md 4a–4c, 9c) với máy chủ Moodle giả (fixture
- * ngày chốt 06/11/2026). Kịch bản: Chạy tay lần đầu → bật Tự động → sự kiện điểm danh vắng → tự nạp
- * → cảnh báo; sửa lại như cũ vẫn nạp; lô nhiều lỗi chờ Admin + chặn xác nhận dữ liệu cũ; lịch dò
- * thay đổi; rời khóa; job hạn nộp.
+ * Chế độ Tự động (docs/tich-hop-moodle.md 4a–4c, 9c) với máy chủ Moodle giả (2 khóa học của
+ * HK2_2025, 14 sinh viên / khóa). Kịch bản: Chạy tay lần đầu → bật Tự động → sự kiện điểm danh vắng
+ * → tự nạp → cảnh báo; sửa lại như cũ vẫn nạp; đợt nhập nhiều lỗi / có ký hiệu lạ chờ Admin; chặn
+ * xác nhận dữ liệu cũ; lịch dò thay đổi; rời khóa; job hạn nộp.
  */
 let ds: DataSource;
-const TERM = 'TSTHK1_26';
-const CLS = 'TSTL2411';
-const ADVISOR = 'TSTGVL';
-const MMT = { moodleId: 14, section: 'TST010089201', course: 'TST0100892', attendanceId: 12 };
-const HDH = { moodleId: 15, section: 'TST010089101', course: 'TST0100891' };
-const syncAt = endOf(fixtureCutoff());
-const toTest = (json: string) =>
-  json.replaceAll('KTPM2411', CLS).replaceAll('ktpm2411', CLS.toLowerCase());
+const TERM = 'TSTHK2_25';
+const OFFSET = 900_000;
+const HDH = { moodleId: OFFSET + 54, section: 'TST100089102', course: 'TST1000891' };
+const TTNT = { moodleId: OFFSET + 56, section: 'TST100089601', course: 'TST1000896' };
+const syncAt = endOf('2026-04-19');
+/** Sinh viên không có dấu hiệu điểm danh nào, bị sửa thành vắng ở Hệ điều hành. */
+const TARGET = 'TSTB2411904';
 
-/** Thay đổi "trên Moodle" — áp lên phản hồi fixture. */
-type Patch = (fn: string, params: MoodleParams, response: unknown) => unknown;
+/** Thay đổi "trên Moodle" — áp lên ảnh chụp khóa học đã ghi. */
+type Patch = (s: RawSnapshot) => RawSnapshot;
 let patches: Patch[] = [];
 const client = createFixtureMoodleClient({
-  transform: toTest,
-  patch: (fn, params, response) => patches.reduce((r, p) => p(fn, params, r), response),
+  transform: toTestStudents,
+  courseIdOffset: OFFSET,
+  patch: (snapshot) => patches.reduce((s, p) => p(s), snapshot),
 });
-
-interface Session {
-  statuses: { id: number; acronym: string }[];
-  attendance_log: { studentid: number; statusid: number | string }[];
-}
-/** Sinh viên Moodle `userId` vắng không phép (A) mọi buổi đã điểm danh của Mạng máy tính. */
-const absentAll =
-  (userId: number): Patch =>
-  (fn, params, response) => {
-    if (fn !== 'mod_attendance_get_sessions' || params.attendanceid !== MMT.attendanceId)
-      return response;
-    return (response as Session[]).map((s) => {
-      const absent = s.statuses.find((x) => x.acronym === 'A')?.id ?? 0;
-      return {
-        ...s,
-        attendance_log: s.attendance_log.map((l) =>
-          l.studentid === userId ? { ...l, statusid: absent } : l,
-        ),
-      };
-    });
-  };
-/** Lượt trắc nghiệm đã nộp nhưng chưa có điểm (câu tự luận chờ chấm) → dòng lỗi "thiếu điểm". */
-const ungraded: Patch = (fn, _params, response) =>
-  fn === 'mod_quiz_get_user_quiz_attempts'
-    ? {
-        ...(response as object),
-        attempts: (response as { attempts: { state: string }[] }).attempts.map((a) =>
-          a.state === 'finished' ? { ...a, sumgrades: null } : a,
-        ),
-      }
-    : response;
-const unenrol =
-  (idnumber: string): Patch =>
-  (fn, params, response) =>
-    fn === 'core_enrol_get_enrolled_users' && params.courseid === MMT.moodleId
-      ? (response as { idnumber?: string }[]).filter((u) => u.idnumber !== idnumber)
-      : response;
+const onlyHdh =
+  (p: Patch): Patch =>
+  (s) =>
+    s.course.id === HDH.moodleId ? p(s) : s;
+/** Sinh viên vắng không phép (A) mọi buổi đã điểm danh của Hệ điều hành. */
+const absentAll = (mssv: string): Patch =>
+  onlyHdh((s) => {
+    const userId = s.students.find((u) => u.idnumber === mssv)?.userid;
+    const absent = s.statuses.find((x) => x.acronym === 'A')?.id ?? 0;
+    return {
+      ...s,
+      marks: s.marks.map((m) => (m.userid === userId ? { ...m, statusid: absent } : m)),
+    };
+  });
+/** Buổi học bị đặt nhầm sang năm khác → mọi dòng điểm danh ngoài học kỳ. */
+const wrongYear: Patch = onlyHdh((s) => ({
+  ...s,
+  sessions: s.sessions.map((x) => ({ ...x, start: x.start + 366 * 24 * 3600 })),
+}));
+/** Giảng viên thêm trạng thái điểm danh riêng, hệ thống không đoán được nghĩa. */
+const newSymbol: Patch = onlyHdh((s) => ({
+  ...s,
+  statuses: [...s.statuses, { id: 999, acronym: 'X9', description: 'Khác', deleted: 0 }],
+  marks: s.marks.map((m, i) => (i === 0 ? { ...m, statusid: 999 } : m)),
+}));
+const unenrol = (mssv: string): Patch =>
+  onlyHdh((s) => ({ ...s, students: s.students.filter((u) => u.idnumber !== mssv) }));
 
 const flushed: string[] = [];
 const dueJobs: MoodleDueJob[] = [];
@@ -153,7 +145,7 @@ async function processAutoBatches(run: MoodleSyncRun): Promise<string[]> {
   return outcomes;
 }
 
-async function moodleEvent(eventName: string, moodleCourseId = MMT.moodleId) {
+async function moodleEvent(eventName: string, moodleCourseId = HDH.moodleId) {
   const eventId = randomUUID();
   eventIds.push(eventId);
   const event = { eventId, eventName, moodleCourseId, objectId: 1, occurredAt: syncAt };
@@ -161,8 +153,7 @@ async function moodleEvent(eventName: string, moodleCourseId = MMT.moodleId) {
 }
 
 async function cleanup(): Promise<void> {
-  await cleanupDemo(ds);
-  await ds.query(`DELETE FROM users WHERE user_id = $1`, [ADVISOR]);
+  await cleanupHk2(ds);
   if (eventIds.length) {
     await ds.query(`DELETE FROM moodle_event_inbox WHERE event_id = ANY($1::uuid[])`, [eventIds]);
   }
@@ -172,60 +163,9 @@ beforeAll(async () => {
   ds = await getDataSource();
   useMemoryStorage();
   await cleanup();
-  await ds.getRepository(User).insert({
-    userId: ADVISOR,
-    fullName: 'Cố vấn thử Moodle',
-    email: 'tstgvl@ctuet.edu.vn',
-    role: UserRole.ADVISOR,
-    accountStatus: UserAccountStatus.ACTIVE,
-    authUserId: null,
-  });
-  await ds.getRepository(AdministrativeClass).insert({
-    classId: CLS,
-    className: 'Lớp thử Moodle',
-    departmentId: 'K.CNTT',
-    majorId: 'KTPM',
-    cohortYear: '2024',
-    advisorId: ADVISOR,
-  });
-  await ds.getRepository(Term).insert({
-    termId: TERM,
-    termName: 'Học kỳ thử Moodle',
-    academicYear: '2026-2027',
-    startDate: vn('2026-08-16'),
-    endDate: vn('2026-12-27', '23:59:59'),
-    isCurrent: false,
-  });
-  const header = 'mssv,ho_ten,email,ma_lop_sinh_hoat,trang_thai_hoc_vu';
-  const lines = readFileSync('docs/demo-data/01_sinh_vien.csv', 'utf8')
-    .split(/\r?\n/)
-    .filter((l) => l.includes(',KTPM2411,'));
-  const { batchId } = await createImportBatch(
-    {
-      dataType: 'STUDENT',
-      termId: null,
-      parentBatchId: null,
-      fileName: 'tst-moodle-auto-sinh-vien.csv',
-      data: Buffer.from(toTest([header, ...lines].join('\n')), 'utf8'),
-    },
-    IMPORT_ACTOR,
-    noEnqueue,
-  );
-  await validateImportBatch(batchId);
-  await confirmAndLoad(ds, batchId);
-  for (const c of [MMT, HDH]) {
-    await setMoodleLink(
-      { termId: TERM, moodleCourseId: c.moodleId, enabled: true },
-      IMPORT_ACTOR,
-      client,
-    );
-    await ds
-      .getRepository(MoodleCourseLink)
-      .update(
-        { termId: TERM, moodleCourseId: c.moodleId },
-        { sectionCode: c.section, courseId: c.course },
-      );
-  }
+  const inCourses = await fixtureStudents(client);
+  await setupHk2(ds, { termId: TERM }, (mssv) => inCourses.has(mssv));
+  await linkFixtureCourses(ds, TERM, client, [HDH, TTNT]);
 }, 180_000);
 
 afterAll(async () => {
@@ -233,19 +173,22 @@ afterAll(async () => {
   await closeDataSource();
 });
 
-describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
+describe('Đồng bộ Moodle — chế độ Tự động', () => {
   it('chưa xác nhận lần nào → không bật được Tự động; còn lô chờ → cũng không', async () => {
-    const mmt = await linkOf(MMT.moodleId);
+    const hdh = await linkOf(HDH.moodleId);
     await expect(
-      setMoodleSyncMode({ linkId: mmt.id, syncMode: 'AUTO' }, IMPORT_ACTOR, captureFlush),
+      setMoodleSyncMode({ linkId: hdh.id, syncMode: 'AUTO' }, IMPORT_ACTOR, captureFlush),
     ).rejects.toMatchObject({ code: 'AUTO_NEEDS_FIRST_SYNC' });
     const { runIds } = await requestMoodleSync(TERM, IMPORT_ACTOR, noEnqueue);
     expect(runIds).toHaveLength(1);
     const run = await runMoodleSync(runIds[0] ?? '', { ...deps, scheduleDue: undefined });
     await expect(
-      setMoodleSyncMode({ linkId: mmt.id, syncMode: 'AUTO' }, IMPORT_ACTOR, captureFlush),
+      setMoodleSyncMode({ linkId: hdh.id, syncMode: 'AUTO' }, IMPORT_ACTOR, captureFlush),
     ).rejects.toMatchObject({ code: 'SYNC_PENDING' });
-    for (const id of Object.values(run.batchIds)) await validateImportBatch(id);
+    for (const id of Object.values(run.batchIds)) {
+      await validateImportBatch(id);
+      await confirmGuessedMarks(await batchOf(id));
+    }
     await confirmMoodleSync(run.id, IMPORT_ACTOR, noEnqueue);
     for (const id of Object.values(run.batchIds)) {
       await loadImportBatch(id, { retried: false, afterReconciled: noEnqueue });
@@ -254,7 +197,7 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
   });
 
   it('bật Tự động → kéo đủ ngay: không có gì mới, đặt job hạn nộp, lưu dấu vân tay', async () => {
-    for (const c of [MMT, HDH]) {
+    for (const c of [HDH, TTNT]) {
       const link = await linkOf(c.moodleId);
       await setMoodleSyncMode({ linkId: link.id, syncMode: 'AUTO' }, IMPORT_ACTOR, captureFlush);
     }
@@ -262,31 +205,31 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
     const run = await flushMoodleEvents(TERM, deps);
     expect(run).toMatchObject({ trigger: 'EVENT', mode: 'AUTO', status: 'NO_CHANGE' });
     expect(run?.requestedBy).toBe(MOODLE_SYSTEM_USER_ID);
-    const mmt = await linkOf(MMT.moodleId);
-    expect(mmt.pendingEventAt).toBeNull();
-    expect(mmt.fingerprint).toMatch(/^[0-9a-f]{64}$/);
-    expect(mmt.seenStudentIds).toHaveLength(20);
-    expect(mmt.seenActivities.length).toBeGreaterThan(0);
+    const hdh = await linkOf(HDH.moodleId);
+    expect(hdh.pendingEventAt).toBeNull();
+    expect(hdh.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(hdh.seenStudentIds).toHaveLength(14);
+    expect(hdh.seenActivities.length).toBeGreaterThan(0);
     // Mỗi hạn nộp đã biết → 1 job (scheduler tự bỏ hạn đã qua).
-    const known = [MMT, HDH].length;
+    const known = [HDH, TTNT].length;
     expect(new Set(dueJobs.map((j) => j.linkId)).size).toBe(known);
     expect(await flushMoodleEvents(TERM, deps)).toBeNull(); // không còn sự kiện chờ
   });
 
   it('lịch 10 phút: Moodle không đổi → không tạo lần đồng bộ nào', async () => {
     expect(await pollMoodleCourses(deps)).toEqual([]);
-    expect((await linkOf(MMT.moodleId)).lastCheckedAt).toEqual(syncAt);
+    expect((await linkOf(HDH.moodleId)).lastCheckedAt).toEqual(syncAt);
   });
 
-  it('giảng viên điểm danh 901 vắng → sự kiện → tự nạp (lỗi 0%) → cảnh báo ATT-01 vượt ngưỡng', async () => {
-    patches = [absentAll(5)]; // user Moodle 5 = TSTL2411901
+  it('giảng viên điểm danh 1 sinh viên vắng → sự kiện → tự nạp (lỗi 0%) → cảnh báo ATT-01 vượt ngưỡng', async () => {
+    patches = [absentAll(TARGET)];
     const { eventId, result } = await moodleEvent('\\mod_attendance\\event\\attendance_taken');
     expect(result).toEqual({ duplicate: false, queuedTerms: [TERM] });
     const again = await recordMoodleEvent(
       {
         eventId,
         eventName: '\\mod_attendance\\event\\attendance_taken',
-        moodleCourseId: MMT.moodleId,
+        moodleCourseId: HDH.moodleId,
         objectId: 1,
         occurredAt: syncAt,
       },
@@ -296,9 +239,9 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
     expect(again.duplicate).toBe(true); // Moodle gửi lại cùng sự kiện
     const run = await flushMoodleEvents(TERM, deps);
     expect(run?.status).toBe('STAGED');
-    expect(Object.keys(run?.batchIds ?? {})).toEqual(['ATTENDANCE_SUMMARY']); // chỉ file MMT đổi
+    expect(Object.keys(run?.batchIds ?? {})).toEqual([HDH.section]); // chỉ khóa HDH đổi
     expect(await processAutoBatches(run!)).toEqual(['CONFIRMED']);
-    const batch = await batchOf(run?.batchIds.ATTENDANCE_SUMMARY);
+    const batch = await batchOf(run?.batchIds[HDH.section]);
     expect(batch.status).toBe(ImportBatchStatus.RECONCILED);
     expect(readSummary(batch.summary).confirmedBy).toBe(MOODLE_SYSTEM_USER_ID);
     // DEMO_MODE vẫn tự đánh giá lô Moodle tự động (lô Chạy tay thì không).
@@ -309,9 +252,9 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
     const bell = await ds
       .getRepository(UpdateNotification)
       .findBy({ evaluationRunId: autoRun ?? '' });
-    const advisorBell = bell.find((n) => n.recipientId === ADVISOR);
-    expect(advisorBell?.title).toBe('Moodle: Điểm danh · Mạng máy tính vừa cập nhật');
-    expect(advisorBell?.body).toBe(`Lớp ${CLS}: không có thay đổi cảnh báo`);
+    const advisorBell = bell.find((n) => n.recipientId === HK2_ADVISOR);
+    expect(advisorBell?.title).toBe('Moodle: Dữ liệu lớp học phần · Hệ điều hành vừa cập nhật');
+    expect(advisorBell?.body).toContain('Lớp TSTB2411: không có thay đổi cảnh báo');
     expect(bell.find((n) => n.recipientId === IMPORT_ACTOR)?.link).toBe(
       `/admin/evaluations/${autoRun}`,
     );
@@ -324,17 +267,17 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
     const evaluationId = await evaluate(TERM, syncAt);
     const att = await ds.getRepository(RuleTrigger).findOneBy({
       evaluationRunId: evaluationId,
-      studentId: `${CLS}901`,
+      studentId: TARGET,
       ruleCode: 'ATT-01',
     });
     expect(att?.severity).toBe(Severity.CRITICAL);
     // Lần chạy tay (không có lô) → CVHT nhận vì lớp có cảnh báo mới.
     const mine = await ds
       .getRepository(UpdateNotification)
-      .findOneBy({ evaluationRunId: evaluationId, recipientId: ADVISOR });
+      .findOneBy({ evaluationRunId: evaluationId, recipientId: HK2_ADVISOR });
     expect(mine?.title).toBe('Admin chạy đánh giá');
-    expect(mine?.body).toMatch(new RegExp(`^Lớp ${CLS}: \\d+ cảnh báo mới`));
-    const listed = await listUpdateNotifications(ADVISOR);
+    expect(mine?.body).toMatch(/Lớp TSTB2411: \d+ cảnh báo mới/);
+    const listed = await listUpdateNotifications(HK2_ADVISOR);
     expect(listed.unread).toBeGreaterThanOrEqual(1);
     expect(Object.getPrototypeOf(listed.items[0])).toBe(Object.prototype);
   });
@@ -345,13 +288,11 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
     const run = await flushMoodleEvents(TERM, deps);
     expect(run?.status).toBe('STAGED');
     expect(await processAutoBatches(run!)).toEqual(['CONFIRMED']);
-    expect((await batchOf(run?.batchIds.ATTENDANCE_SUMMARY)).status).toBe(
-      ImportBatchStatus.RECONCILED,
-    );
+    expect((await batchOf(run?.batchIds[HDH.section])).status).toBe(ImportBatchStatus.RECONCILED);
   });
 
   it('lô chỉ vào hàng đợi kiểm tra SAU khi lần đồng bộ ghi xong; lô bị sót được lịch dò tự xác nhận', async () => {
-    patches = [absentAll(6)]; // 902 vắng — chỉ để có dữ liệu mới
+    patches = [absentAll('TSTB2411906')]; // chỉ để có dữ liệu mới
     await moodleEvent('\\mod_attendance\\event\\attendance_taken');
     const seenAtEnqueue: boolean[] = [];
     const run = await flushMoodleEvents(TERM, {
@@ -366,7 +307,7 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
     });
     expect(seenAtEnqueue).toEqual([true]); // bước tự xác nhận tìm được lần đồng bộ
     // Worker dừng giữa "kiểm tra" và "tự xác nhận" → lô kẹt chờ; lịch dò gỡ.
-    const batchId = run?.batchIds.ATTENDANCE_SUMMARY ?? '';
+    const batchId = run?.batchIds[HDH.section] ?? '';
     await validateImportBatch(batchId);
     expect(await retryAutoConfirm(noEnqueue)).toBe(1);
     // Đã xác nhận nhưng job nạp bị mất (worker dừng) → quá 2 phút, lịch dò đưa lại vào hàng đợi nạp.
@@ -385,12 +326,31 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
     patches = [];
   });
 
+  it('ký hiệu điểm danh mới chưa ghép → không tự nạp; ghép xong mới xác nhận được', async () => {
+    patches = [newSymbol];
+    await moodleEvent('\\mod_attendance\\event\\attendance_taken');
+    const run = await flushMoodleEvents(TERM, deps);
+    expect(await processAutoBatches(run!)).toEqual(['NEEDS_REVIEW']);
+    await expect(confirmMoodleSync(run!.id, IMPORT_ACTOR, noEnqueue)).rejects.toMatchObject({
+      code: 'STATUS_MAP_UNCONFIRMED',
+    });
+    const batchId = run?.batchIds[HDH.section] ?? '';
+    await confirmStatusMaps(
+      batchId,
+      [{ sectionCode: HDH.section, acronym: 'X9', mark: 'E' }],
+      IMPORT_ACTOR,
+    );
+    expect(await autoConfirmMoodleBatch(batchId, noEnqueue)).toBe('CONFIRMED');
+    await loadImportBatch(batchId, { retried: false, afterReconciled: noEnqueue });
+    patches = [];
+  });
+
   let reviewRun: MoodleSyncRun | null = null;
-  it('lô nhiều lỗi (> 10%) → không tự nạp, "Cần Admin xem"', async () => {
-    patches = [ungraded];
-    await moodleEvent('\\mod_quiz\\event\\attempt_regraded', HDH.moodleId);
+  it('đợt nhập nhiều lỗi (> 10%) → không tự nạp, "Cần Admin xem"', async () => {
+    patches = [wrongYear];
+    await moodleEvent('\\mod_attendance\\event\\session_updated');
     reviewRun = await flushMoodleEvents(TERM, deps);
-    expect(Object.keys(reviewRun?.batchIds ?? {})).toEqual(['LMS_QUIZ']);
+    expect(Object.keys(reviewRun?.batchIds ?? {})).toEqual([HDH.section]);
     expect(await processAutoBatches(reviewRun!)).toEqual(['NEEDS_REVIEW']);
     const dto = (await listMoodleSyncRuns(TERM, 10)).find((r) => r.id === reviewRun?.id);
     expect(dto).toMatchObject({ mode: 'AUTO', needsReview: true, canConfirm: true });
@@ -398,7 +358,7 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
 
   it('dữ liệu tốt về sau đã tự nạp → xác nhận lô cũ đang chờ bị chặn (dữ liệu đã cũ)', async () => {
     patches = [];
-    await moodleEvent('\\mod_quiz\\event\\attempt_regraded', HDH.moodleId);
+    await moodleEvent('\\mod_attendance\\event\\session_updated');
     const run = await flushMoodleEvents(TERM, deps);
     expect(await processAutoBatches(run!)).toEqual(['CONFIRMED']);
     await expect(
@@ -407,22 +367,22 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
   });
 
   it('lịch 10 phút: sinh viên rời khóa trên Moodle → chỉ kéo khóa đó, liệt kê cho Admin', async () => {
-    patches = [unenrol(`${CLS}905`)];
+    patches = [unenrol('TSTB2411905')];
     const runs = await pollMoodleCourses(deps);
     expect(runs.map((r) => [r.trigger, r.linkIds])).toEqual([
-      ['SCHEDULED', [(await linkOf(MMT.moodleId)).id]],
+      ['SCHEDULED', [(await linkOf(HDH.moodleId)).id]],
     ]);
-    const mmt = await linkOf(MMT.moodleId);
-    expect(mmt.leftStudents.map((s) => s.studentId)).toEqual([`${CLS}905`]);
-    expect(mmt.seenStudentIds).not.toContain(`${CLS}905`);
+    const hdh = await linkOf(HDH.moodleId);
+    expect(hdh.leftStudents.map((s) => s.studentId)).toEqual(['TSTB2411905']);
+    expect(hdh.seenStudentIds).not.toContain('TSTB2411905');
     patches = [];
   });
 
   it('job gom sự kiện bị mất (Redis khởi động lại) → lịch dò vẫn kéo khóa đó, xóa dấu chờ', async () => {
-    const hdh = await linkOf(HDH.moodleId);
+    const ttnt = await linkOf(TTNT.moodleId);
     await ds
       .getRepository(MoodleCourseLink)
-      .update({ id: hdh.id }, { pendingEventAt: new Date(Date.now() - 5 * 60_000) });
+      .update({ id: ttnt.id }, { pendingEventAt: new Date(Date.now() - 5 * 60_000) });
     // Worker bị tắt giữa 1 lần đồng bộ (job chạy lại không tạo lại đúng lần đó) → treo RUNNING.
     const [stuck] = await ds.query<{ id: string }[]>(
       `INSERT INTO moodle_sync_runs (term_id, trigger, mode, requested_by, status, created_at)
@@ -435,17 +395,17 @@ describe('Đồng bộ Moodle — chế độ Tự động (Phase 10c)', () => {
       [stuck?.id],
     );
     expect(interrupted).toEqual([{ status: 'FAILED' }]);
-    // HDH không đổi dữ liệu (dấu vân tay giống) nhưng vẫn được kéo; MMT kéo vì 905 vừa ghi danh lại.
-    expect(runs.flatMap((r) => r.linkIds ?? [])).toContain(hdh.id);
-    expect((await linkOf(HDH.moodleId)).pendingEventAt).toBeNull();
+    // Trí tuệ nhân tạo không đổi dữ liệu (dấu vân tay giống) nhưng vẫn được kéo; khóa kia kéo vì 905 vừa ghi danh lại.
+    expect(runs.flatMap((r) => r.linkIds ?? [])).toContain(ttnt.id);
+    expect((await linkOf(TTNT.moodleId)).pendingEventAt).toBeNull();
   });
 
   it('job hạn nộp: hạn đã đổi → bỏ qua; hạn đúng → kéo lại khóa + đánh giá dù không có gì mới', async () => {
-    const hdh = await linkOf(HDH.moodleId);
-    const activity = hdh.seenActivities.find((a) => (a.dues ?? []).length > 0);
+    const ttnt = await linkOf(TTNT.moodleId);
+    const activity = ttnt.seenActivities.find((a) => (a.dues ?? []).length > 0);
     expect(activity).toBeDefined();
     const job = {
-      linkId: hdh.id,
+      linkId: ttnt.id,
       kind: activity!.kind,
       activityId: activity!.id,
       dueAt: activity!.dues![0],

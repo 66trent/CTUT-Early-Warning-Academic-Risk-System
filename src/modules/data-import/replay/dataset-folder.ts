@@ -15,8 +15,24 @@ import { matchDatasetPart } from '../types/dataset/dataset.import';
 const isDatasetKey = (key: string): key is DatasetFileKey =>
   (DATASET_FILE_KEYS as readonly string[]).includes(key);
 
+const keyOfFile = (name: string): DatasetFileKey | null => {
+  const key = name.toLowerCase().endsWith('.csv') ? matchDatasetPart(name)?.key : undefined;
+  return key && isDatasetKey(key) ? key : null;
+};
+
+/** Thư mục không có sẵn file nào mà chứa các thư mục lớp học phần → đọc từng thư mục con (1 cấp). */
+async function expandDir(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  if (entries.some((e) => e.isFile() && keyOfFile(e.name))) return [dir];
+  return entries
+    .filter((e) => e.isDirectory())
+    .map((e) => join(dir, e.name))
+    .sort();
+}
+
 /**
- * Đọc bộ dữ liệu chuẩn từ 1 hoặc nhiều thư mục (VD mỗi lớp học phần 1 thư mục ra của `npm run ghep`):
+ * Đọc bộ dữ liệu chuẩn từ 1 hoặc nhiều thư mục (mỗi lớp học phần 1 thư mục ra của `npm run ghep`, hoặc
+ * thư mục cha chứa các thư mục đó):
  * mọi file `.csv` có tên chuẩn (docs/rules/12), gộp dòng của mọi lớp học phần theo tên chuẩn. File
  * khác (báo cáo kiểm tra chéo, …) bỏ qua. Trả cả danh sách file đã đọc để in ra.
  */
@@ -25,11 +41,10 @@ export async function readDatasetFolders(
 ): Promise<{ tables: DatasetTables; files: string[] }> {
   const tables = emptyTables();
   const files: string[] = [];
-  for (const dir of dirs) {
-    const names = (await readdir(dir)).filter((n) => n.toLowerCase().endsWith('.csv')).sort();
-    for (const name of names) {
-      const key = matchDatasetPart(name)?.key;
-      if (!key || !isDatasetKey(key)) continue;
+  for (const dir of (await Promise.all(dirs.map(expandDir))).flat()) {
+    for (const name of (await readdir(dir)).sort()) {
+      const key = keyOfFile(name);
+      if (!key) continue;
       tables[key].push(...parseDatasetCsv(await readFile(join(dir, name), 'utf8')));
       files.push(join(dir, name));
     }

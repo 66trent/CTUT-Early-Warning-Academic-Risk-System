@@ -20,15 +20,6 @@ const courseCardSchema: z.ZodType<ImportCourseCard> = z.object({
   classes: z
     .array(z.object({ classId: z.string(), departmentId: z.string(), count: z.number().int() }))
     .max(200),
-  totalPeriods: z.number().int().nullable().optional(),
-  snapshotDates: z.array(z.string()).max(50).optional(),
-  previousSnapshotDate: z.string().nullable().optional(),
-  activities: z
-    .array(z.object({ key: z.string(), name: z.string(), dueAt: z.string().nullable() }))
-    .max(200)
-    .optional(),
-  credits: z.number().int().nullable().optional(),
-  publishedDates: z.array(z.string()).max(50).optional(),
 });
 
 const markSchema = z.enum(['P', 'L', 'E', 'A']);

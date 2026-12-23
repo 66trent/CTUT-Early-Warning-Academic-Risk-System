@@ -3,7 +3,6 @@ import {
   CalendarCheck,
   CalendarClock,
   Clock,
-  GraduationCap,
   Inbox,
   Layers,
   Laptop,
@@ -60,7 +59,6 @@ export const metadata: Metadata = { title: 'Tổng quan' };
 const SOURCE_ICONS = {
   ATTENDANCE: CalendarCheck,
   LMS: Laptop,
-  ACADEMIC: GraduationCap,
   ENGAGEMENT: MousePointerClick,
   COMBINED: Layers,
 } as const;

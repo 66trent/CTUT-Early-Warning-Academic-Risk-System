@@ -24,6 +24,7 @@
     "migration:check": "tsx ./node_modules/typeorm/cli.js migration:generate --check -d src/db/cli-data-source.ts src/db/migrations/Check",
     "migration:run": "tsx scripts/run-migrations.ts",
     "migration:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/db/cli-data-source.ts",
+    "env:init": "node scripts/create-env.mjs",
     "db:init": "tsx scripts/db-init.ts",
     "seed": "tsx scripts/seed.ts",
     "seed:demo": "tsx scripts/seed.ts --demo",
@@ -34,8 +35,6 @@
     "demo:load": "tsx scripts/load-demo-data.ts",
     "perf:seed": "tsx scripts/perf-seed.ts",
     "perf:measure": "tsx scripts/perf-measure.ts",
-    "sensitivity": "tsx scripts/weight-sensitivity.ts",
-    "explanation-audit": "tsx scripts/explanation-audit.ts",
     "backup": "tsx scripts/db-backup.ts backup",
     "restore": "tsx scripts/db-backup.ts restore",
     "demo:reset": "tsx scripts/demo-reset.ts",
@@ -44,8 +43,8 @@
     "moodle:up": "docker compose --profile moodle up -d --build moodle-db moodle",
     "moodle:down": "docker compose --profile moodle stop moodle moodle-db",
     "moodle:setup": "tsx scripts/moodle-setup.ts",
-    "moodle:spec": "tsx scripts/moodle-spec.ts",
     "moodle:fixtures": "tsx scripts/moodle-record-fixtures.ts",
+    "moodle:hoc-ky": "tsx scripts/moodle-semester.ts",
     "ghep": "tsx scripts/merge-teacher-files.ts"
   },
   "lint-staged": {

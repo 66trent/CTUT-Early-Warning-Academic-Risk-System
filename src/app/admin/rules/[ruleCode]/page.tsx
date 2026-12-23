@@ -16,12 +16,10 @@ import {
 import { RuleStatus, UserRole } from '@/db/enums';
 import { requireUser } from '@/lib/auth-server';
 import { formatVnDateTime } from '@/lib/dates';
-import { isRuleSet } from '@/modules/rule-engine/evaluator/rule-sets';
 import {
-  RULE_SET_LABELS,
   RULE_STATUS_LABELS,
-  ruleDescription,
-  ruleGroupLabel,
+  RULE_DESCRIPTIONS,
+  RULE_GROUP_LABELS,
 } from '@/modules/rule-engine/labels';
 import { getRuleDetail } from '@/modules/rule-engine/services/rule-query.service';
 
@@ -29,32 +27,25 @@ export const metadata: Metadata = { title: 'Cấu hình luật' };
 
 export default async function RuleDetailPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ ruleCode: string }>;
-  searchParams: Promise<{ set?: string }>;
 }) {
   await requireUser([UserRole.ADMIN]);
   const ruleCode = decodeURIComponent((await params).ruleCode).slice(0, 20);
-  const set = (await searchParams).set;
-  const rule = await getRuleDetail(ruleCode, isRuleSet(set) ? set : undefined);
+  const rule = await getRuleDetail(ruleCode);
   if (!rule) notFound();
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <PageBreadcrumbs
-          items={[
-            { label: 'Cấu hình luật', href: '/admin/rules' },
-            { label: `${rule.ruleCode} · ${RULE_SET_LABELS[rule.ruleSet]}` },
-          ]}
+          items={[{ label: 'Cấu hình luật', href: '/admin/rules' }, { label: rule.ruleCode }]}
         />
         <h1 className="mt-2">
           {rule.ruleCode} · {rule.ruleName}
         </h1>
         <p className="mt-1 text-muted-foreground">
-          {RULE_SET_LABELS[rule.ruleSet]} · {ruleGroupLabel(rule.ruleGroup, rule.ruleSet)} ·{' '}
-          {ruleDescription(rule.ruleCode, rule.ruleSet)}
+          {RULE_GROUP_LABELS[rule.ruleGroup]} · {RULE_DESCRIPTIONS[rule.ruleCode]}
         </p>
       </div>
 
@@ -74,7 +65,6 @@ export default async function RuleDetailPage({
           <CardContent>
             <ConditionEditor
               ruleCode={rule.ruleCode}
-              ruleSet={rule.ruleSet}
               schema={rule.schema}
               value={rule.active.condition}
               readOnly

@@ -1,6 +1,6 @@
 import { getDataSource } from '@/db/data-source';
 import { AlertStatus, Severity, SEVERITY_ORDER } from '@/db/enums';
-import { OVERDUE_DAYS, type SignalSource, sourcesFor } from './alert-presentation';
+import { OVERDUE_DAYS, type SignalSource, SIGNAL_SOURCES } from './alert-presentation';
 
 export { OVERDUE_DAYS };
 
@@ -176,7 +176,6 @@ export async function getSourceBreakdown(
     `SELECT CASE
         WHEN t.rule_code LIKE 'ATT%' THEN 'ATTENDANCE'
         WHEN t.rule_code LIKE 'LMS%' THEN 'LMS'
-        WHEN t.rule_code LIKE 'ACA%' THEN 'ACADEMIC'
         WHEN t.rule_code LIKE 'ENG%' THEN 'ENGAGEMENT'
         ELSE 'COMBINED' END AS source,
        COUNT(DISTINCT a.student_id) AS n
@@ -186,11 +185,7 @@ export async function getSourceBreakdown(
      GROUP BY 1`,
     [scope.termId, ...sc.args],
   );
-  const term = await ds.query<{ is_replay: boolean }[]>(
-    'SELECT is_replay FROM terms WHERE term_id = $1',
-    [scope.termId],
-  );
-  return sourcesFor(term[0]?.is_replay ?? false).map((source) => ({
+  return SIGNAL_SOURCES.map((source) => ({
     source,
     students: Number(rows.find((r) => r.source === source)?.n ?? 0),
   }));

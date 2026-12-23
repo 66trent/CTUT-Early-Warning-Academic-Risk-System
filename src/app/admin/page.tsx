@@ -5,7 +5,6 @@ import {
   CalendarRange,
   Clock,
   FileWarning,
-  GraduationCap,
   Layers,
   Laptop,
   MousePointerClick,
@@ -52,16 +51,14 @@ export const metadata: Metadata = { title: 'Tổng quan' };
 const SOURCE_ICONS = {
   ATTENDANCE: CalendarCheck,
   LMS: Laptop,
-  ACADEMIC: GraduationCap,
   ENGAGEMENT: MousePointerClick,
   COMBINED: Layers,
 } as const;
 
 const FRESHNESS_LABELS: Record<FreshnessSource, string> = {
   ATTENDANCE: 'Điểm danh',
-  LMS_QUIZ: 'Bài trắc nghiệm LMS',
-  LMS_ASSIGNMENT: 'Bài thực hành LMS',
-  COURSE_RESULT: 'Kết quả học phần',
+  ACTIVITY: 'Bài (lượt làm, bài nộp)',
+  ENGAGEMENT: 'Truy cập khóa học',
 };
 
 const shortDate = (iso: string) => formatVnDate(iso).slice(0, 5);
@@ -408,7 +405,7 @@ export default async function AdminHomePage({
         hrefLabel="Xem từng học phần"
         className="scroll-mt-20"
       >
-        <div id="do-moi-du-lieu" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div id="do-moi-du-lieu" className="grid gap-4 sm:grid-cols-3">
           {o.freshness.sources.map((f) => (
             <div key={f.source} className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
               <p className="font-medium">{FRESHNESS_LABELS[f.source]}</p>
@@ -418,9 +415,7 @@ export default async function AdminHomePage({
                   {f.coursesWithData}/{o.freshness.totalCourses} học phần
                 </span>
               </p>
-              {f.source === 'COURSE_RESULT' ? (
-                <span className="text-xs text-muted-foreground">Nhập khi học phần khóa điểm</span>
-              ) : f.stale.length === 0 && f.missing.length === 0 && f.coursesWithData > 0 ? (
+              {f.stale.length === 0 && f.missing.length === 0 && f.coursesWithData > 0 ? (
                 <span className="w-fit rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                   Đủ và đều
                 </span>

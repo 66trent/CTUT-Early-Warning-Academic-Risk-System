@@ -28,9 +28,6 @@ Thumbs.db
 .idea/
 *.log
 
-# Moodle demo theo ngày chốt của lần dựng (scripts/moodle-setup.ts)
-docs/demo-data/moodle/*.local.json
-
 # NCKH: dữ liệu giả của lần diễn tập dựng lại (integrations/moodle/cli/ewars_nckh_drill.php)
 docs/nckh-sv/thu-dung-lai/du-lieu/
 
@@ -54,3 +51,5 @@ du-lieu-that/
 *.mbz
 # Sao lưu diễn tập (Moodle demo, dữ liệu giả) làm fixture lệnh ghép — Phase 15
 !tests/fixtures/ghep-4-file/*.mbz
+# Dữ liệu mô phỏng HK2 2025–2026 (npm run moodle:hoc-ky)
+!docs/du-lieu/HK2_2025/tep-giang-vien/**/*.mbz

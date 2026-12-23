@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { nextDepartures } from '@/modules/data-import/moodle/departures';
-import {
-  courseFingerprint,
-  type MoodleCourseBase,
-} from '@/modules/data-import/moodle/fetch-course';
+import { courseFingerprint } from '@/modules/data-import/moodle/fetch-course';
+import type { CourseSnapshot, SnapshotModule } from '@/modules/data-import/moodle/schemas';
 import {
   isKnownMoodleEvent,
   MOODLE_EVENT_NAMES,
@@ -155,7 +153,26 @@ describe('Rời khóa / bài đã xóa trên Moodle (chỉ liệt kê, không t�
 });
 
 describe('Dấu vân tay khóa học + hạn nộp', () => {
-  const base: MoodleCourseBase = {
+  const quizItem = (
+    instance: number,
+    due: number,
+    overrides: SnapshotModule['overrides'] = [],
+  ) => ({
+    cmid: 100 + instance,
+    type: 'quiz',
+    instance,
+    name: `Bài ${instance}`,
+    idnumber: '',
+    added: 1,
+    visible: true,
+    section: 1,
+    availability: '',
+    due,
+    opens: 0,
+    maxgrade: 10,
+    overrides,
+  });
+  const base: CourseSnapshot = {
     course: {
       id: 14,
       shortname: 'MMT',
@@ -163,37 +180,37 @@ describe('Dấu vân tay khóa học + hạn nộp', () => {
       idnumber: '010100089201',
       startdate: 0,
       enddate: 0,
+      release: '5.3',
     },
-    students: [{ id: 5, idnumber: 'SV1', email: 'a@x', roles: [] }],
-    quizzes: [
-      {
-        id: 1,
-        course: 14,
-        name: 'Q1',
-        timeopen: 0,
-        timeclose: 2000,
-        duedate: 1000,
-        grade: 10,
-        sumgrades: 10,
-      },
-      { id: 3, course: 14, name: 'Q2', timeopen: 0, timeclose: 0, grade: 10, sumgrades: 10 },
+    students: [{ userid: 5, idnumber: 'SV1', email: 'a@x', enrolled: 1 }],
+    groups: [],
+    groupings: [],
+    sections: [],
+    modules: [
+      quizItem(1, 1000),
+      quizItem(3, 0),
+      { ...quizItem(2, 3000, [{ groupid: 0, userid: 5, due: 4000 }]), type: 'assign' },
+      { ...quizItem(4, 0), type: 'resource' },
     ],
-    assignments: [{ id: 2, name: 'A1', duedate: 3000, cutoffdate: 0, allowsubmissionsfromdate: 0 }],
-    submissions: new Map([[2, new Map([[5, { userid: 5, status: 'new', timemodified: 1 }]])]]),
-    extensions: new Map([[2, new Map([[5, 4000]])]]),
+    gradeitems: [],
+    grades: [{ itemid: 9, userid: 5, grade: 6 }],
     sessions: [],
+    statuses: [],
+    marks: [],
+    activity: { submissions: 0, lastsubmission: 0, attempts: 0, lastattempt: 0 },
   };
-  const grades = { usergrades: [{ userid: 5, gradeitems: [{ id: 9, graderaw: null }] }] };
 
-  it('ổn định khi dữ liệu không đổi; đổi sổ điểm / MSSV khớp được → đổi', () => {
-    const fp = courseFingerprint(base, grades, ['SV1']);
-    expect(courseFingerprint(base, structuredClone(grades), ['SV1'])).toBe(fp);
-    const graded = { usergrades: [{ userid: 5, gradeitems: [{ id: 9, graderaw: 7 }] }] };
-    expect(courseFingerprint(base, graded, ['SV1'])).not.toBe(fp);
-    expect(courseFingerprint(base, grades, [])).not.toBe(fp);
+  it('ổn định khi dữ liệu không đổi; đổi điểm, có bài nộp mới, thêm MSSV khớp được → đổi', () => {
+    const fp = courseFingerprint(base, ['SV1']);
+    expect(courseFingerprint(structuredClone(base), ['SV1'])).toBe(fp);
+    const graded = { ...base, grades: [{ itemid: 9, userid: 5, grade: 7 }] };
+    expect(courseFingerprint(graded, ['SV1'])).not.toBe(fp);
+    const submitted = { ...base, activity: { ...base.activity, submissions: 1 } };
+    expect(courseFingerprint(submitted, ['SV1'])).not.toBe(fp);
+    expect(courseFingerprint(base, [])).not.toBe(fp);
   });
 
-  it('hạn nộp: trắc nghiệm duedate (không có thì timeclose), thực hành + gia hạn riêng', () => {
+  it('hạn nộp của trắc nghiệm và bài nộp, kèm hạn riêng; tài liệu không tính', () => {
     expect(activitiesOf(base).map((a) => [a.kind, a.id, a.dues])).toEqual([
       ['QUIZ', 1, [1000]],
       ['QUIZ', 3, []],

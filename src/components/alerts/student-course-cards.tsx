@@ -4,20 +4,22 @@ import { Badge } from '@/components/ui/badge';
 import { EnrollmentStatus } from '@/db/enums';
 import { formatVnDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
-import type { CourseSnapshotDto } from '@/modules/alerts/services/student-profile.service';
-import type { AttendanceThresholdDto } from '@/modules/rule-engine/services/student-academic.service';
+import type { StudentCourseDto } from '@/modules/alerts/services/student-profile.service';
+import type {
+  AttendanceThresholdDto,
+  CourseSnapshotDto,
+} from '@/modules/rule-engine/services/student-snapshot.service';
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 const fmt = (n: number) => n.toLocaleString('vi-VN');
 
 function attendanceState(
-  attendance: NonNullable<CourseSnapshotDto['attendance']>,
+  attendance: CourseSnapshotDto['attendance'],
   threshold: AttendanceThresholdDto | null,
 ) {
-  const counted = threshold && !threshold.countExcused ? attendance.unexcused : attendance.absences;
-  const rate = pct(counted, attendance.totalPeriods);
+  const rate = pct(attendance.absent, attendance.total);
   const limit = threshold?.percent ?? null;
-  return { counted, rate, limit, over: limit !== null && rate > limit };
+  return { rate, limit, over: limit !== null && rate > limit };
 }
 
 /** Gợi ý hành động của 1 học phần — tông dịu, hướng giải pháp (docs/rules/07). */
@@ -37,18 +39,18 @@ function AttendanceBar({
   attendance,
   threshold,
 }: {
-  attendance: NonNullable<CourseSnapshotDto['attendance']>;
+  attendance: CourseSnapshotDto['attendance'];
   threshold: AttendanceThresholdDto | null;
 }) {
-  const { counted, rate, limit, over } = attendanceState(attendance, threshold);
+  const { rate, limit, over } = attendanceState(attendance, threshold);
   const scale = limit ? limit * 2 : 100;
   const near = limit !== null && !over && rate >= limit * 0.75;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2 text-sm">
         <span>
-          Vắng <span className="font-medium tabular-nums">{counted}</span>/{attendance.totalPeriods}{' '}
-          tiết
+          Vắng <span className="font-medium tabular-nums">{attendance.absent}</span>/
+          {attendance.total} buổi
         </span>
         <span
           className={cn(
@@ -78,8 +80,49 @@ function AttendanceBar({
             ? `Đã vượt ${limit}%.`
             : `Vạch giữa là ${limit}%: vắng quá mức này sẽ không được dự thi.`
           : ''}{' '}
-        Số liệu chốt ngày {formatVnDate(attendance.snapshotDate)}.
+        Đã học {attendance.held} buổi.
       </p>
+    </div>
+  );
+}
+
+/** Bài đến hạn + truy cập của 1 học phần — số thật, lời văn trung tính. */
+function CourseWork({ snapshot }: { snapshot: CourseSnapshotDto }) {
+  const { lms, engagement } = snapshot;
+  return (
+    <div className="grid grid-cols-2 gap-2 text-sm">
+      {lms.total > 0 && (
+        <div className="rounded-md bg-muted/60 p-2">
+          <p className="text-xs text-muted-foreground">Bài đến hạn</p>
+          <p className="font-medium tabular-nums">
+            Đã nộp {lms.submitted}/{lms.due}
+          </p>
+          {(lms.late > 0 || lms.missed > 0) && (
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+              <CircleAlert aria-hidden className="size-3.5" />
+              {[
+                lms.late > 0 ? `${lms.late} bài nộp trễ` : null,
+                lms.missed > 0 ? `${lms.missed} bài chưa nộp` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
+      {engagement.resources > 0 && (
+        <div className="rounded-md bg-muted/60 p-2">
+          <p className="text-xs text-muted-foreground">Tài liệu đã mở</p>
+          <p className="font-medium tabular-nums">
+            {engagement.viewed}/{engagement.resources}
+          </p>
+          {engagement.lastLearningAt && (
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              học gần nhất {formatVnDate(engagement.lastLearningAt)}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -92,7 +135,7 @@ export function StudentCourseCards({
   courses,
   threshold,
 }: {
-  courses: CourseSnapshotDto[];
+  courses: StudentCourseDto[];
   threshold: AttendanceThresholdDto | null;
 }) {
   if (courses.length === 0) {
@@ -100,15 +143,15 @@ export function StudentCourseCards({
       <EmptyState
         icon={BookOpen}
         title="Chưa có dữ liệu học tập trong học kỳ này"
-        description="Số liệu sẽ hiện ở đây sau khi nhà trường cập nhật điểm danh, bài tập hoặc kết quả học phần."
+        description="Số liệu sẽ hiện ở đây sau khi nhà trường cập nhật điểm danh, bài tập và truy cập khóa học."
       />
     );
   }
   return (
     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {courses.map((c) => {
-        const overLimit = c.attendance ? attendanceState(c.attendance, threshold).over : false;
-        const failed = c.result ? !c.result.passed : false;
+        const attendance = c.snapshot?.attendance;
+        const overLimit = attendance ? attendanceState(attendance, threshold).over : false;
         return (
           <li key={c.courseId} className="flex flex-col gap-4 rounded-xl border bg-card p-4">
             <div>
@@ -117,7 +160,7 @@ export function StudentCourseCards({
                 {c.enrollmentStatus === EnrollmentStatus.WITHDRAWN && (
                   <Badge variant="outline">Đã rút</Badge>
                 )}
-                {(overLimit || failed) && (
+                {overLimit && (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-300">
                     Cần trao đổi
                   </span>
@@ -126,75 +169,20 @@ export function StudentCourseCards({
               <p className="text-xs text-muted-foreground tabular-nums">
                 {c.courseId}
                 {c.credits ? ` · ${c.credits} tín chỉ` : ''}
-                {c.attemptNumber > 1 ? ` · học lần ${c.attemptNumber}` : ''}
               </p>
             </div>
 
-            {c.attendance ? (
-              <AttendanceBar attendance={c.attendance} threshold={threshold} />
+            {attendance && attendance.held > 0 ? (
+              <AttendanceBar attendance={attendance} threshold={threshold} />
             ) : (
               <p className="text-sm text-muted-foreground">Chưa có số liệu điểm danh.</p>
             )}
-
-            {c.quizzes.total + c.assignments.total > 0 && (
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                {c.quizzes.total > 0 && (
-                  <div className="rounded-md bg-muted/60 p-2">
-                    <p className="text-xs text-muted-foreground">Bài trắc nghiệm</p>
-                    <p className="font-medium tabular-nums">
-                      Đã làm {c.quizzes.submitted}/{c.quizzes.total}
-                    </p>
-                  </div>
-                )}
-                {c.assignments.total > 0 && (
-                  <div className="rounded-md bg-muted/60 p-2">
-                    <p className="text-xs text-muted-foreground">Bài thực hành</p>
-                    <p className="font-medium tabular-nums">
-                      Đã nộp {c.assignments.submitted}/{c.assignments.total}
-                    </p>
-                    {(c.assignments.late > 0 || c.assignments.overdue > 0) && (
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
-                        <CircleAlert aria-hidden className="size-3.5" />
-                        {[
-                          c.assignments.late > 0 ? `${c.assignments.late} bài nộp trễ` : null,
-                          c.assignments.overdue > 0
-                            ? `${c.assignments.overdue} bài quá hạn chưa nộp`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    )}
-                  </div>
-                )}
+            {c.snapshot && <CourseWork snapshot={c.snapshot} />}
+            {overLimit && (
+              <div className="mt-auto border-t pt-3 text-sm">
+                <NextStep>trao đổi với giảng viên và Cố vấn học tập về số buổi đã vắng.</NextStep>
               </div>
             )}
-
-            <div className="mt-auto flex flex-col gap-3 border-t pt-3 text-sm">
-              {c.result ? (
-                <p>
-                  Kết quả:{' '}
-                  <span
-                    className={cn(
-                      'font-semibold',
-                      !c.result.passed && 'text-amber-800 dark:text-amber-300',
-                    )}
-                  >
-                    {c.result.letterGrade}
-                    {c.result.passed ? '' : ' · chưa đạt'}
-                  </span>
-                </p>
-              ) : (
-                <p className="text-muted-foreground">Chưa có kết quả (học phần chưa khóa điểm).</p>
-              )}
-              {failed ? (
-                <NextStep>gặp Cố vấn học tập để lên kế hoạch học lại học phần này.</NextStep>
-              ) : (
-                overLimit && (
-                  <NextStep>trao đổi với giảng viên và Cố vấn học tập về số tiết đã vắng.</NextStep>
-                )
-              )}
-            </div>
           </li>
         );
       })}

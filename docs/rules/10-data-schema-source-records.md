@@ -2,31 +2,15 @@
 
 Xem `00-project-context.md` và `09-data-schema-identity.md` trước (đặc biệt `Enrollment`). File này đặc tả các bảng dữ liệu nguồn — đầu vào duy nhất của `rule-engine`. Bảng theo sinh viên trỏ qua `enrollmentId`, KHÔNG trỏ thẳng `studentId` + `courseId`.
 
-Phiên bản 2 (Phase 8a, chốt 2026-10-18): cột theo ảnh hệ thống của trường (điểm danh theo TIẾT; Moodle bài trắc nghiệm và bài nộp; bảng điểm học phần đã khóa). Cột file: xem `12-data-schema-ops.md`.
+Nguồn = **bộ dữ liệu lớp học phần** 14 file (`12`), do lệnh ghép 4 file của giảng viên hoặc đồng bộ Moodle sinh ra. Phase 18 đã XÓA 2 bảng cũ `attendance_summaries` (điểm danh theo tiết), `course_results` (kết quả học phần) và cột `lms_assignment_submissions.extended_due_at` (người dùng chốt 2026-12-22, sao lưu trước; bản cũ ở tag `v1-do-an-3`).
 
-> **Bản 2 — đang chạy:** các mục từ "AttendanceSummary" tới "Quan hệ tóm tắt" mô tả code hiện tại. **Bản 3 — bảng + nạp ĐÃ cài (Phase 14, 2026-12-20), luật CHƯA dùng (Phase 17):** mục cuối "Thiết kế bản 3" — dữ liệu theo buổi / theo bài / theo ngày cho `08` bản 3. Bản 3 giữ `AttendanceSummary`, `CourseResult` làm nguồn cũ ngừng dùng (không xóa bảng, không nạp mới).
+> 3 bảng LMS đầu file có từ Phase 8a; các cột thêm và 12 bảng theo buổi / bài / ngày ở mục "Bảng theo buổi / bài / ngày" (Phase 14).
 
-**Thời gian trong file nguồn** không ghi múi giờ → MUST hiểu là giờ Việt Nam (UTC+7). Cột chỉ có ngày (`ngay_chot`, `ngay_cong_bo`) → 00:00 giờ Việt Nam; `han_nop` chỉ có ngày → 23:59 giờ Việt Nam của ngày đó. Lưu `timestamptz` (UTC).
+**Thời gian trong file nguồn** không ghi múi giờ → MUST hiểu là giờ Việt Nam (UTC+7). Bộ dữ liệu lớp học phần bắt buộc ghi múi giờ (`12`); `han_nop` chỉ có ngày → 23:59 giờ Việt Nam của ngày đó. Lưu `timestamptz` (UTC).
 
 **Nạp lại là cập nhật, không nhân đôi**: mọi bảng upsert theo khóa nghiệp vụ (UNIQUE bên dưới). Audit Log ghi ở cấp lô nhập.
 
-**Họ tên trong file** (`ho_dem`, `ten`) chỉ để đối chiếu, KHÔNG lưu vào các bảng này (tên lấy từ `Student`).
-
-## AttendanceSummary — số liệu điểm danh tổng hợp tại 1 ngày chốt (đơn vị TIẾT)
-
-| Field | Kiểu | Null? | Khóa | Ghi chú |
-|---|---|---|---|---|
-| id | String (uuid) | NOT NULL | PK | |
-| enrollmentId | String (uuid) | NOT NULL | FK → Enrollment | |
-| snapshotDate | DateTime | NOT NULL | | Ngày chốt (`ngay_chot`) |
-| totalPeriods | Int | NOT NULL | | Tổng số tiết của học phần (`tong_so_tiet`, VD 45) — mẫu số `ATT-01` |
-| excusedAbsence | Int | NOT NULL | | Số tiết vắng có phép, cộng dồn đến ngày chốt |
-| unexcusedAbsence | Int | NOT NULL | | Số tiết vắng không phép, cộng dồn đến ngày chốt |
-| sectionCode | String(30) | NOT NULL | | Mã lớp học phần của dòng (`ma_lop_hoc_phan`) |
-| importBatchId | String (uuid) | NOT NULL | FK → ImportBatch | |
-| createdAt | DateTime | NOT NULL | | |
-
-RÀNG BUỘC: UNIQUE `(enrollmentId, snapshotDate)`. Nhập lại cùng ngày chốt → cập nhật; ngày khác → bản ghi mới; MUST NOT xóa snapshot ngày khác (`ATT-02` cần lịch sử). Validate: số nguyên ≥ 0, `totalPeriods` 1–500, `excusedAbsence + unexcusedAbsence ≤ totalPeriods`, sai → `OUT_OF_RANGE`. `snapshotDate` ngoài `[Term.startDate, Term.endDate]` → `TERM_MISMATCH`. Cột `ty_le_vang` (nếu có) chỉ đối chiếu: lệch quá 0,5 điểm % so với số tính lại → cảnh báo `ABSENCE_RATE_MISMATCH`.
+**Họ tên, email, IP** KHÔNG có trong bộ dữ liệu lớp học phần và KHÔNG lưu vào các bảng này.
 
 ## LmsActivity — 1 bài trên LMS của 1 lớp học phần
 
@@ -39,7 +23,7 @@ RÀNG BUỘC: UNIQUE `(enrollmentId, snapshotDate)`. Nhập lại cùng ngày ch
 | activityType | LmsActivityType (enum) | NOT NULL | | `QUIZ` (trắc nghiệm) / `ASSIGNMENT` (bài thực hành nộp file) |
 | activityKey | String(100) | NOT NULL | | `ma_bai`; trống → tên bài chuẩn hóa (bỏ dấu, chữ thường, gộp khoảng trắng) |
 | activityName | String(200) | NOT NULL | | `ten_bai` |
-| dueAt | DateTime | NULL | | Hạn nộp (`han_nop`). BẮT BUỘC với `ASSIGNMENT`; tùy chọn với `QUIZ` |
+| dueAt | DateTime | NULL | | Hạn nộp (`han_nop`). NULL được với mọi loại (bài không có hạn không bao giờ "đến hạn") |
 | importBatchId | String (uuid) | NOT NULL | FK → ImportBatch | Lô cập nhật gần nhất |
 
 RÀNG BUỘC: UNIQUE `(courseId, termId, sectionCode, activityType, activityKey)`. Mọi dòng của cùng 1 bài trong 1 file MUST có cùng `han_nop` (lệch → lỗi dòng `INVALID_FORMAT` "hạn nộp khác các dòng trước của cùng bài"). Nạp lại với hạn nộp khác (giảng viên gia hạn) → cập nhật + cảnh báo `DUE_DATE_CHANGED`.
@@ -62,7 +46,7 @@ RÀNG BUỘC: UNIQUE `(courseId, termId, sectionCode, activityType, activityKey)
 | status | QuizAttemptStatus (enum) | NOT NULL | | `SUBMITTED`/`IN_PROGRESS`/`ABANDONED` |
 | importBatchId | String (uuid) | NOT NULL | FK → ImportBatch | |
 
-RÀNG BUỘC: UNIQUE `(enrollmentId, activityId, attemptNumber)`. Dòng `trang_thai = Chưa làm` KHÔNG tạo lượt làm (chỉ tạo `Enrollment` + `LmsActivity`) — bài bị bỏ được suy ra ở `rule-engine`. Validate: `0 ≤ score ≤ maxScore`, `submittedAt ≥ startedAt`, `0 ≤ correctCount ≤ totalQuestions`; `SUBMITTED` MUST có `submittedAt` và `score`. `startedAt` ngoài học kỳ → `TERM_MISMATCH`.
+RÀNG BUỘC: UNIQUE `(enrollmentId, activityId, attemptNumber)`. Bài bị bỏ không lưu dòng — suy ra ở `rule-engine`. Validate: `0 ≤ score ≤ maxScore`, `submittedAt ≥ startedAt`, `0 ≤ correctCount ≤ totalQuestions`; `SUBMITTED` MUST có `submittedAt`. `startedAt` ngoài học kỳ → `TERM_MISMATCH`.
 
 ## LmsAssignmentSubmission — trạng thái nộp 1 bài thực hành của 1 sinh viên
 
@@ -73,40 +57,17 @@ RÀNG BUỘC: UNIQUE `(enrollmentId, activityId, attemptNumber)`. Dòng `trang_t
 | activityId | String (uuid) | NOT NULL | FK → LmsActivity | Bài `ASSIGNMENT` |
 | status | SubmissionStatus (enum) | NOT NULL | | `ON_TIME` (Đã nộp) / `LATE` (Nộp trễ) / `NOT_SUBMITTED` (Chưa nộp) — theo file |
 | submittedAt | DateTime | NULL | | BẮT BUỘC khi `ON_TIME`/`LATE` (chống rò rỉ thời gian: biết đã nộp TẠI `asOf`) |
-| extendedDueAt | DateTime | NULL | | Hạn nộp riêng (gia hạn) — cột tùy chọn `han_rieng` (Phase 10b). NULL = theo `LmsActivity.dueAt`. Trễ/đúng hạn và cảnh báo `SUBMISSION_STATUS_MISMATCH` so với hạn riêng nếu có |
 | importBatchId | String (uuid) | NOT NULL | FK → ImportBatch | |
 
 RÀNG BUỘC: UNIQUE `(enrollmentId, activityId)` — nạp lại cập nhật trạng thái (Chưa nộp → Nộp trễ). `ON_TIME` mà `submittedAt > dueAt`, hoặc `LATE` mà `submittedAt ≤ dueAt` → cảnh báo `SUBMISSION_STATUS_MISMATCH` (nạp theo thời điểm nộp). KHÔNG lưu điểm (giảng viên có thể chưa chấm).
 
-## CourseResult — kết quả 1 học phần đã khóa điểm
-
-| Field | Kiểu | Null? | Khóa | Ghi chú |
-|---|---|---|---|---|
-| id | String (uuid) | NOT NULL | PK | |
-| enrollmentId | String (uuid) | NOT NULL | FK → Enrollment, UNIQUE | 1 kết quả / `Enrollment` |
-| processScore | Float | NULL | | Điểm thường xuyên, thang 10 — chỉ hiển thị |
-| examScore | Float | NULL | | Điểm cuối kỳ, thang 10 — chỉ hiển thị |
-| letterGrade | String(2) | NOT NULL | | Thang 9 mức (Quy chế 336): 9,5–10 `A+` · 8,5–9,4 `A` · 8,0–8,4 `B+` · 7,0–7,9 `B` · 6,5–6,9 `C+` · 5,5–6,4 `C` · 5,0–5,4 `D+` · 4,0–4,9 `D` · < 4 `F` |
-| passed | Boolean | NOT NULL | | `letterGrade != 'F'` |
-| eligibleForExam | Boolean | NULL | | `duoc_du_thi` (Không = bị cấm thi) |
-| absentFromExam | Boolean | NULL | | `vang_thi` |
-| importBatchId | String (uuid) | NOT NULL | FK → ImportBatch | Lô cập nhật gần nhất |
-| publishedAt | DateTime | NOT NULL | | `ngay_cong_bo`; trống thì = lúc nạp. Dùng cho mốc `asOf` |
-| importedAt | DateTime | NOT NULL | | |
-
-KHÔNG lưu điểm hệ 4 — `rule-engine` quy đổi từ `letterGrade` theo `gradeScale` (`08`). Cột `thang_diem_4` của file chỉ đối chiếu: lệch quy đổi → cảnh báo `GRADE_POINT_MISMATCH`. `diem_chu` ∉ thang 9 mức → `INVALID_FORMAT`.
-
-RÀNG BUỘC: chỉ nạp khi học phần đã khóa điểm (người dùng chốt 2026-10-18 — không còn điểm giữa kỳ). Có kết quả → cập nhật `Enrollment.attemptOutcome` (`PASSED`/`FAILED`) và `enrollmentStatus = COMPLETED`. Nạp lại với điểm khác (đính chính) → cập nhật. Điểm thang 10 trong `[0, 10]`, sai → `OUT_OF_RANGE`. `ngay_cong_bo` có thể sau ngày kết thúc học kỳ. MUST NOT ghi `Student.officialAcademicStatus`.
-
-**Tính lại lần học**: khi `attemptOutcome` của 1 `Enrollment` thay đổi, MUST tính lại `attemptNumber` của các `Enrollment` cùng `(studentId, courseId)` ở học kỳ SAU (theo `Term.startDate`) trong cùng transaction.
-
 ## Quan hệ tóm tắt
 
-`Enrollment 1—n AttendanceSummary, LmsQuizAttempt, LmsAssignmentSubmission` · `Enrollment 1—0..1 CourseResult` · `LmsActivity 1—n LmsQuizAttempt, LmsAssignmentSubmission` · `Course, Term 1—n LmsActivity` · tất cả `n—1 ImportBatch`.
+`Enrollment 1—n LmsQuizAttempt, LmsAssignmentSubmission` · `LmsActivity 1—n LmsQuizAttempt, LmsAssignmentSubmission` · `Course, Term 1—n LmsActivity` · tất cả `n—1 ImportBatch`.
 
-## Thiết kế bản 3 — ĐÃ cài bảng + nạp (Phase 14, 2026-12-20; migration `Phase14SessionData`)
+## Bảng theo buổi / bài / ngày (Phase 14, 2026-12-20; migration `Phase14SessionData`)
 
-Đầu vào của `08` bản 3 (duyệt 2026-12-19). Nguồn: **bộ dữ liệu chuẩn** do lệnh ghép 4 file của giảng viên sinh ra (Phase 15) hoặc do đồng bộ Moodle sinh ra (demo) — cùng 1 định dạng, cùng 1 đường nạp (`12`). Mọi bảng giữ quy tắc chung của file này: trỏ qua `enrollmentId` (bảng theo sinh viên), upsert theo khóa nghiệp vụ, có `importBatchId`, không lưu họ tên.
+Đầu vào của `08` bản 3 (duyệt 2026-12-19). Nguồn: **bộ dữ liệu chuẩn** do lệnh ghép 4 file của giảng viên sinh ra (Phase 15) hoặc do đồng bộ Moodle sinh ra (Phase 18) — cùng 1 định dạng, cùng 1 đường nạp (`12`). Mọi bảng giữ quy tắc chung của file này: trỏ qua `enrollmentId` (bảng theo sinh viên), upsert theo khóa nghiệp vụ, có `importBatchId`, không lưu họ tên.
 
 **Nguyên tắc chung bản 3:**
 - **Mã ổn định** cho buổi / bài / tài liệu / nhóm: KHÔNG dùng id nội bộ của Moodle (đổi mỗi lần khôi phục sao lưu → bài bị nhân đôi, sinh "bỏ bài" ảo). Id nội bộ chỉ lưu ở `sourceRef` để tra cứu.
@@ -126,7 +87,7 @@ RÀNG BUỘC: chỉ nạp khi học phần đã khóa điểm (người dùng ch
 
 UNIQUE `(termId, sectionCode, groupKey)`. `SectionGroupMember` = `(groupId, enrollmentId, importBatchId)`, UNIQUE `(groupId, enrollmentId)`; 1 em có thể ở nhiều nhóm. Thành viên theo danh sách nhóm hiện tại của khóa (giới hạn "đổi nhóm giữa kỳ" — `08`). Nhóm của nhóm (grouping Moodle) được lệnh ghép trải ra thành từng nhóm.
 
-### ClassSession — 1 buổi học (thay mẫu số theo tiết của `AttendanceSummary`)
+### ClassSession — 1 buổi học
 
 | Field | Kiểu | Null? | Ghi chú |
 |---|---|---|---|
@@ -160,13 +121,13 @@ UNIQUE `(enrollmentId, sessionId)` — 2 trạng thái cho 1 em 1 buổi trong c
 
 ### AttendanceStatusMap — ghép ký hiệu điểm danh theo từng khóa
 
-`(termId, sectionCode, acronym String(10), description String(100) NULL, mark AttendanceMark, guessed Boolean, confirmedBy String(20) NULL → User, confirmedAt DateTime NOT NULL)`, UNIQUE `(termId, sectionCode, acronym)`. **Chỉ có dòng khi Admin ĐÃ xác nhận** (chốt khi cài 2026-12-20) — là cấu hình, KHÔNG có `importBatchId`, hoàn tác lô không xóa; `guessed = true` khi Admin giữ đúng gợi ý. Gói tiếng Việt / giảng viên có thể đổi ký hiệu → hệ thống gợi ý theo cột `trang_thai` của file, rồi mô tả, rồi ký hiệu (tiếng Việt + tiếng Anh; bảng gợi ý ở `12` — kiểm lại khi có Moodle demo tiếng Việt), Admin xác nhận ở màn xem trước; còn ký hiệu chưa xác nhận thì không xác nhận nạp được. Ghép đã xác nhận không sửa trên giao diện. Thay biến `MOODLE_EXCUSED_ACRONYMS` / `MOODLE_UNEXCUSED_ACRONYMS` của bản 2 ở đường mới. Ghi Audit Log `ATTENDANCE_STATUS_MAP_CONFIRMED`.
+`(termId, sectionCode, acronym String(10), description String(100) NULL, mark AttendanceMark, guessed Boolean, confirmedBy String(20) NULL → User, confirmedAt DateTime NOT NULL)`, UNIQUE `(termId, sectionCode, acronym)`. **Chỉ có dòng khi Admin ĐÃ xác nhận** (chốt khi cài 2026-12-20) — là cấu hình, KHÔNG có `importBatchId`, hoàn tác lô không xóa; `guessed = true` khi Admin giữ đúng gợi ý. Gói tiếng Việt / giảng viên có thể đổi ký hiệu → hệ thống gợi ý theo cột `trang_thai` của file, rồi mô tả, rồi ký hiệu (tiếng Việt + tiếng Anh; bảng gợi ý ở `12` — kiểm lại khi có Moodle demo tiếng Việt), Admin xác nhận ở màn xem trước; còn ký hiệu chưa xác nhận thì không xác nhận nạp được. Ghép đã xác nhận không sửa trên giao diện. Chế độ Tự động gặp ký hiệu chưa ghép → lô chờ Admin (Phase 18). Ghi Audit Log `ATTENDANCE_STATUS_MAP_CONFIRMED`.
 
 ### LmsActivity — thêm cột (bản 3)
 
 | Field | Kiểu | Null? | Ghi chú |
 |---|---|---|---|
-| activityKey | (giữ) | | **Quy tắc mới:** ID number giảng viên đặt cho hoạt động nếu có; không có → `<QUIZ\|ASSIGNMENT>\|<tên chuẩn hóa>\|<hạn chung YYYY-MM-DDTHH:mm hoặc khong-han>`. Mã `Q123`/`A456` của đồng bộ bản 2 giữ cho dữ liệu cũ |
+| activityKey | (giữ) | | **Quy tắc mới:** ID number giảng viên đặt cho hoạt động nếu có; không có → `<QUIZ\|ASSIGNMENT>\|<tên chuẩn hóa>\|<hạn chung YYYY-MM-DDTHH:mm hoặc khong-han>`. |
 | dueAt | (giữ) | NULL | Bản 3 cho phép NULL cả với `ASSIGNMENT` (bài không có hạn → không bao giờ "đến hạn" — kiểm tra chất lượng) |
 | opensAt | DateTime | NULL | Giờ "cho nộp từ" / giờ mở trắc nghiệm (`LMS-07`) |
 | addedAt | DateTime | NULL | Lúc bài được thêm vào khóa (sao lưu) — `LMS-07` khi không có `opensAt`, "khóa ít bài" tại `asOf` |
@@ -189,7 +150,7 @@ UNIQUE `(enrollmentId, sessionId)` — 2 trạng thái cho 1 em 1 buổi trong c
 | setAt | DateTime | NULL | Lúc cấp / đặt (nhật ký). NULL → coi như đặt trước hạn chung (giới hạn `08`) |
 | importBatchId | String (uuid) | NOT NULL | |
 
-UNIQUE `(activityId, groupId)` và `(activityId, enrollmentId)` (partial). Thứ tự: cá nhân > nhóm của em > hạn chung (`08`). Em thuộc nhiều nhóm có hạn riêng khác nhau → lệnh ghép / đồng bộ tính hạn của em theo đúng quy tắc của Moodle và ghi thành dòng cá nhân + kiểm tra chất lượng. Bản 3 thay `LmsAssignmentSubmission.extendedDueAt` (giữ cho dữ liệu bản 2).
+UNIQUE `(activityId, groupId)` và `(activityId, enrollmentId)` (partial). Thứ tự: cá nhân > nhóm của em > hạn chung (`08`). Em thuộc nhiều nhóm có hạn riêng khác nhau → lệnh ghép / đồng bộ tính hạn của em theo đúng quy tắc của Moodle và ghi thành dòng cá nhân + kiểm tra chất lượng.
 
 ### LmsQuizAttempt, LmsAssignmentSubmission — bản 3
 

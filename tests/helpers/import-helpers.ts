@@ -1,11 +1,19 @@
 import ExcelJS from 'exceljs';
 import { readFileSync } from 'node:fs';
 import { type DataSource } from 'typeorm';
+import { expect } from 'vitest';
 import { ImportBatch } from '@/db/entities/import-batch.entity';
+import { ImportBatchStatus } from '@/db/enums';
 import { MemoryStorage, setStorage } from '@/lib/storage';
+import { resolveStatusMaps } from '@/modules/data-import/replay/status-map';
+import {
+  confirmStatusMaps,
+  listBatchStatusMaps,
+} from '@/modules/data-import/services/attendance-status-map.service';
 import {
   confirmImportBatch,
   createImportBatch,
+  type ImportFileInput,
 } from '@/modules/data-import/services/import-batch.service';
 import {
   loadImportBatch,
@@ -23,33 +31,17 @@ export function useMemoryStorage(): MemoryStorage {
 }
 
 /**
- * Bộ demo v2 (1 lớp KTPM2411) — giữ làm FIXTURE ổn định cho các test tính năng (tổng quan, màn
- * Cố vấn học tập, Phase 7…). Nghiệm thu bộ demo hiện hành v3: `tests/helpers/demo-v3.ts`.
- */
-export const DEMO_V2_DIR = 'docs/demo-data/_luu-tru-v2';
-
-/**
- * Bản sao file demo đổi sang mã `TST…` — test không đụng dữ liệu thật trong DB:
+ * Danh sách 20 sinh viên (1 lớp) đổi sang mã `TST…` — test không đụng dữ liệu thật trong DB:
  * KTPM2411 → TSTK2411 (cả mssv, lớp, email).
  */
-export function demoStudentsCsv(): string {
-  return readFileSync(`${DEMO_V2_DIR}/01_sinh_vien.csv`, 'utf8')
+export function testStudentsCsv(): string {
+  return readFileSync('tests/fixtures/lop-hoc/sinh-vien.csv', 'utf8')
     .replace(/KTPM2411/g, 'TSTK2411')
     .replace(/ktpm2411/g, 'tstk2411');
 }
 
-/** Lớp thử: TSTK2411 (vai KTPM2411, CVHT A) và TSTH2411 (CVHT B, chưa có sinh viên). */
+/** Lớp thử: TSTK2411 (20 sinh viên, CVHT A) và TSTH2411 (CVHT B, chưa có sinh viên). */
 export const TEST_CLASSES = ['TSTK2411', 'TSTH2411'] as const;
-
-/**
- * File demo học tập (02–06) đổi sang mã `TST…`: sinh viên như `demoStudentsCsv()`, mã lớp học
- * phần 010100xxxxxx → TST010xxxxxx (mã học phần tự suy → TST0102408… — dọn được theo tiền tố).
- */
-export function demoAcademicCsv(fileName: string): string {
-  return readFileSync(`${DEMO_V2_DIR}/${fileName}`, 'utf8')
-    .replace(/KTPM2411/g, 'TSTK2411')
-    .replace(/010100(\d{6})/g, 'TST010$1');
-}
 
 export async function csvToXlsx(csv: string): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
@@ -74,6 +66,43 @@ export async function uploadAndValidate(
   );
   await validateImportBatch(batchId);
   return ds.getRepository(ImportBatch).findOneByOrFail({ id: batchId });
+}
+
+/** Tải lên + kiểm tra 1 đợt nhập bộ dữ liệu chuẩn (nhiều file, 1 hoặc nhiều lớp học phần). */
+export async function stageDataset(
+  ds: DataSource,
+  termId: string,
+  files: ImportFileInput[],
+): Promise<ImportBatch> {
+  const { batchId } = await createImportBatch(
+    { dataType: 'COURSE_DATASET', termId, parentBatchId: null, files },
+    IMPORT_ACTOR,
+    noEnqueue,
+  );
+  await validateImportBatch(batchId);
+  return ds.getRepository(ImportBatch).findOneByOrFail({ id: batchId });
+}
+
+/** Xác nhận các ký hiệu điểm danh đoán được của đợt nhập (P, L, E, A). */
+export async function confirmGuessedMarks(batch: ImportBatch): Promise<void> {
+  const { entries } = resolveStatusMaps(await listBatchStatusMaps(batch), []);
+  if (entries.length > 0) await confirmStatusMaps(batch.id, entries, IMPORT_ACTOR);
+}
+
+/** Nạp trọn 1 đợt bộ dữ liệu chuẩn: kiểm tra (0 dòng lỗi) → xác nhận ký hiệu → nạp. */
+export async function loadDataset(
+  ds: DataSource,
+  termId: string,
+  files: ImportFileInput[],
+): Promise<ImportBatch> {
+  const staged = await stageDataset(ds, termId, files);
+  expect(staged.errorMessage).toBeNull();
+  expect(staged.errorRows).toBe(0);
+  await confirmGuessedMarks(staged);
+  const loaded = await confirmAndLoad(ds, staged.id);
+  expect(loaded.errorMessage).toBeNull();
+  expect(loaded.status).toBe(ImportBatchStatus.RECONCILED);
+  return loaded;
 }
 
 /** Xác nhận + nạp (bước 2). */
@@ -101,7 +130,7 @@ export async function cleanupImportBatches(ds: DataSource): Promise<void> {
   await ds.query(`DELETE FROM rule_triggers WHERE evaluation_run_id IN (${tstRuns})`);
   await ds.query(`DELETE FROM risk_score_logs WHERE evaluation_run_id IN (${tstRuns})`);
   await ds.query(`DELETE FROM evaluation_runs WHERE id IN (${tstRuns})`);
-  // Bản 3 (Phase 14): bảng con trước bảng cha; ghép ký hiệu điểm danh thuộc học kỳ thử.
+  // Bảng con trước bảng cha; ghép ký hiệu điểm danh thuộc học kỳ thử.
   for (const table of [
     'content_audiences',
     'session_attendances',
@@ -118,13 +147,7 @@ export async function cleanupImportBatches(ds: DataSource): Promise<void> {
     await ds.query(`DELETE FROM ${table} WHERE import_batch_id IN (${tstBatches})`);
   }
   await ds.query(`DELETE FROM attendance_status_maps WHERE term_id LIKE 'TST%'`);
-  for (const table of [
-    'attendance_summaries',
-    'lms_quiz_attempts',
-    'lms_assignment_submissions',
-    'course_results',
-    'lms_activities',
-  ]) {
+  for (const table of ['lms_quiz_attempts', 'lms_assignment_submissions', 'lms_activities']) {
     await ds.query(`DELETE FROM ${table} WHERE import_batch_id IN (${tstBatches})`);
   }
   await ds.query(`DELETE FROM enrollments WHERE first_seen_batch_id IN (${tstBatches})`);

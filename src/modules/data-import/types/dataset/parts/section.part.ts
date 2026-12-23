@@ -2,7 +2,7 @@ import { In } from 'typeorm';
 import { SectionSourceCoverage } from '@/db/entities/section-source-coverage.entity';
 import { DATASET_SOURCES, type DatasetSource } from '@/db/enums';
 import { ensureCourses } from '../../../services/enrollment-sync';
-import { deriveCourseCode } from '../../academic-row';
+import { deriveCourseCode } from '../../section-row';
 import { emptyLoad, keyOf, upsertByKey } from '../context';
 import { parseWith, reject, take, toDate, type DatasetPart } from '../part';
 import { optionalInstant, parseCount, parseKey, parseSectionCode, parseText } from '../values';
@@ -24,7 +24,7 @@ export interface SectionDatasetRow {
 }
 
 /**
- * `lop-hoc-phan.csv` — 1 dòng / lớp học phần: học phần (tự tạo `Course` như bản 2) + nguồn phủ tới
+ * `lop-hoc-phan.csv` — 1 dòng / lớp học phần: học phần (tự tạo `Course`) + nguồn phủ tới
  * đâu (`SectionSourceCoverage`). Mọi file khác của lô tham chiếu lớp học phần ở đây.
  */
 export const sectionPart: DatasetPart<SectionDatasetRow> = {

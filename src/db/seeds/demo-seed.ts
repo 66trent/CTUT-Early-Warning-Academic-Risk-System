@@ -16,8 +16,8 @@ import { UserAccountStatus, UserRole } from '../enums';
 import { ensureStaffAccount } from './base-seed';
 
 /**
- * Dữ liệu nền demo — đúng bảng "Dữ liệu nền" trong docs/demo-data/KET_QUA_MONG_DOI.md.
- * Đổi dữ liệu demo: sửa file kết quả mong đợi trước, rồi mới sửa ở đây.
+ * Dữ liệu nền của chế độ trình diễn (docs/du-lieu/HK2_2025/README.md): lớp sinh hoạt, Cố vấn học
+ * tập, học kỳ. Danh sách sinh viên + 5 lớp học phần nạp bằng `npm run demo:load`.
  */
 export const DEMO_ADVISORS = DEMO_ADVISOR_IDS.map((userId) => ({
   userId,
@@ -25,7 +25,7 @@ export const DEMO_ADVISORS = DEMO_ADVISOR_IDS.map((userId) => ({
 }));
 
 /**
- * Khoa CNTT (bản v4): 6 lớp mã theo mẫu `KTPM2411`, tên "<Ngành> K<khóa>", mỗi lớp 1 Cố vấn học tập.
+ * Khoa CNTT: 5 lớp mã theo mẫu `KTPM2411`, tên "<Ngành> K<khóa>", mỗi lớp 1 Cố vấn học tập.
  */
 export const DEMO_CLASSES = DEMO_CLASS_ACCOUNTS.map((c) => ({
   classId: c.classId,
@@ -36,36 +36,18 @@ export const DEMO_CLASSES = DEMO_CLASS_ACCOUNTS.map((c) => ({
   advisorId: c.advisorId,
 }));
 
-/**
- * Học kỳ ĐÃ QUA để mọi mốc demo (10/10, 20/11, 31/12) ở quá khứ — chế độ demo không cho chọn mốc
- * tương lai. `HK2_2024` chỉ có 1 dòng (học lại lần 3). `HK3_2024` = học kỳ liền trước (chỉ kết quả, cho
- * `ACA-04`, học lại; ngày là giá trị demo). `HK1_2025` = HK4 chương trình khung, học kỳ hiện tại.
- */
+/** Học kỳ của bộ dữ liệu docs/du-lieu/HK2_2025 — đã kết thúc nên mọi mốc đánh giá ở quá khứ. */
 export const DEMO_TERMS = [
   {
-    termId: 'HK2_2024',
-    termName: 'Học kỳ 2, 2024–2025',
-    academicYear: '2024-2025',
-    startDate: '2025-01-06',
-    endDate: '2025-04-27',
-  },
-  {
-    termId: 'HK3_2024',
-    termName: 'Học kỳ 3, 2024–2025',
-    academicYear: '2024-2025',
-    startDate: '2025-05-04',
-    endDate: '2025-08-10',
-  },
-  {
-    termId: 'HK1_2025',
-    termName: 'Học kỳ 1, 2025–2026',
+    termId: 'HK2_2025',
+    termName: 'Học kỳ 2, 2025–2026',
     academicYear: '2025-2026',
-    startDate: '2025-08-18',
-    endDate: '2025-12-28',
+    startDate: '2026-01-05',
+    endDate: '2026-05-17',
   },
 ] as const;
 
-export const DEMO_CURRENT_TERM_ID = 'HK1_2025';
+export const DEMO_CURRENT_TERM_ID = 'HK2_2025';
 
 export interface DemoSeedReport {
   advisorsCreated: number;
@@ -73,7 +55,7 @@ export interface DemoSeedReport {
 
 /**
  * Idempotent: chạy lại không tạo trùng; lớp (CVHT), học kỳ (ngày, chưa chốt, học kỳ hiện tại)
- * được đưa về đúng giá trị demo trong `docs/demo-data/KET_QUA_MONG_DOI.md`.
+ * được đưa về đúng giá trị demo trong `docs/du-lieu/HK2_2025/README.md`.
  */
 export async function seedDemo(
   dataSource: DataSource,
