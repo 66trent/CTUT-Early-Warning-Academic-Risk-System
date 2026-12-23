@@ -42,6 +42,36 @@ const fullNames = (first: string, last: string) => [
   labelKey(`${last} ${first}`),
 ];
 
+/** 1 dòng của file có danh sách sinh viên (điểm danh, sổ điểm), chưa ghép với file khác. */
+export interface FilePerson {
+  /** MSSV; trống khi file không có cột mã. */
+  id: string;
+  lastName: string;
+  firstName: string;
+  /** Họ tên chuẩn hóa theo cả 2 thứ tự; rỗng khi file không có cột tên. */
+  names: string[];
+}
+
+export function filePeople(
+  rows: readonly { identity: Record<string, string> }[],
+  idColumn?: string,
+): FilePerson[] {
+  const keys = Object.keys(rows[0]?.identity ?? {});
+  const idKey = idColumn ? labelKey(idColumn) : pickKey(keys, ID_NUMBER_ALIASES);
+  const firstKey = pickKey(keys, FIRST_NAME_ALIASES);
+  const lastKey = pickKey(keys, LAST_NAME_ALIASES);
+  return rows.map(({ identity }) => {
+    const firstName = firstKey ? (identity[firstKey] ?? '') : '';
+    const lastName = lastKey ? (identity[lastKey] ?? '') : '';
+    return {
+      id: idKey ? (identity[idKey] ?? '').toUpperCase() : '',
+      lastName,
+      firstName,
+      names: firstName || lastName ? fullNames(firstName, lastName) : [],
+    };
+  });
+}
+
 /** Tên → MSSV; tên xuất hiện ở ≥ 2 MSSV khác nhau bị loại (không đoán). */
 function nameIndex(pairs: { first: string; last: string; mssv: string }[]) {
   const index = new Map<string, Set<string>>();
@@ -149,7 +179,7 @@ function resolveAttendanceMssv(
   return { students, source: 'NAME_MATCH' };
 }
 
-function internalIdMap(
+export function internalIdMap(
   att: AttendanceExport,
   students: RosterStudent[],
   events: readonly LogEvent[],

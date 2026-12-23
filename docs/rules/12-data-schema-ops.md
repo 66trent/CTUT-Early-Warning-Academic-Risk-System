@@ -204,7 +204,7 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 
 ### Lệnh ghép 4 file (Phase 15)
 
-**Cách chạy:** `npm run ghep -- <thư mục 4 file> [--ra <thư mục>] [--ma-lop-hoc-phan <mã>] [--hoc-ky <mã>] [--cot-mssv "<nhãn>"] [--khong-doan-nhom] [--sao-luu f] [--diem-danh f] [--so-diem f] [--nhat-ky f]`. Viết TypeScript (người dùng chốt đầu Phase 15): `scripts/merge-teacher-files.ts` (vỏ terminal) + `src/modules/data-import/teacher-files/` (hàm thuần: `archive` đọc `.mbz` tar.gz / zip, `backup` XML, `sheet` xlsx / ods / csv, `logs`, `attendance`, `gradebook`, `roster`, `structure`, `student-rows`, `merge`, `report`). Nhận diện 4 file trong thư mục theo NỘI DUNG (tên file tùy giảng viên). Ra: `<mã lớp học phần>_<tên chuẩn>.csv` × 14 + `bao-cao-kiem-tra.md`; có mục LỖI → chỉ ghi báo cáo, mã thoát 1. Mặc định ghi vào `<thư mục vào>/bo-du-lieu-chuan/`.
+**Cách chạy:** `npm run ghep -- <thư mục 4 file> [--ra <thư mục>] [--ma-lop-hoc-phan <mã>] [--hoc-ky <mã>] [--cot-mssv "<nhãn>"] [--khong-doan-nhom] [--bo-qua-doi-chieu] [--sao-luu f] [--diem-danh f] [--so-diem f] [--nhat-ky f]`. Viết TypeScript (người dùng chốt đầu Phase 15): `scripts/merge-teacher-files.ts` (vỏ terminal) + `src/modules/data-import/teacher-files/` (hàm thuần: `archive` đọc `.mbz` tar.gz / zip, `backup` XML, `sheet` xlsx / ods / csv, `logs`, `attendance`, `gradebook`, `roster`, `structure`, `student-rows`, `same-course`, `merge`, `report`). Nhận diện 4 file trong thư mục theo NỘI DUNG (tên file tùy giảng viên). Ra: `<mã lớp học phần>_<tên chuẩn>.csv` × 14 + `bao-cao-kiem-tra.md`; có mục LỖI → in ra terminal, chỉ ghi báo cáo, mã thoát 1. Mặc định ghi vào `<thư mục vào>/bo-du-lieu-chuan/`.
 
 **Quy tắc ghép đã chốt khi cài:**
 - Mã lớp học phần = `--ma-lop-hoc-phan`, không có thì Course ID number của khóa (viết hoa); thiếu cả hai → lỗi. Giờ trong file xuất của Moodle = giờ Việt Nam (người tải đặt múi giờ VN — giả định, ghi ở báo cáo).
@@ -216,9 +216,14 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 - Truy cập theo ngày: bảng ghép sự kiện ở `10` (`DailyActivity`).
 - Bỏ hẳn cờ IP "ngoài mạng trường" (người dùng chốt 2026-12-20): không đọc cột IP, xóa cột `ngoai_mang_truong` / `off_campus`.
 
+**Chặn file của lớp khác** (`same-course.ts`, người dùng yêu cầu 2026-12-23 — trước đó đặt nhầm file vẫn báo "0 lỗi" và vẫn ghi dữ liệu): so 5 cặp file — điểm danh ↔ sổ điểm và điểm danh ↔ nhật ký (sinh viên, theo mã hoặc họ tên), nhật ký ↔ sao lưu (id hoạt động), điểm danh ↔ sao lưu (giờ buổi), sổ điểm ↔ sao lưu (tên bài). MUST so cả sinh viên lẫn nội dung khóa: 2 lớp cùng môn có thể trùng giờ và tên bài; 1 lớp sinh hoạt học 2 môn thì trùng gần hết sinh viên.
+- Số chung chia cho tập NHỎ hơn (file tải theo nhóm, khóa dùng lại nhiều kỳ vẫn khớp); < 50% → LỖI `FOREIGN_FILE`, không ghi bộ dữ liệu; < 3 mục để so → không kết luận. File có mặt trong mọi cặp lệch (≥ 2 cặp) được nêu là file nghi nhầm.
+- Người chạy đã tự kiểm và chắc chắn đúng file → `--bo-qua-doi-chieu`: hạ xuống "Cần xem" (vẫn ghi trong báo cáo). Đường đồng bộ Moodle không qua bước này (mọi dữ liệu lấy từ cùng 1 khóa).
+- Ngưỡng 50% đo trên HK2_2025 + bản diễn tập (mô phỏng): đúng lớp ≥ 97%, nhầm lớp ≤ 5% sinh viên. Kiểm lại khi có file thật.
+
 **Báo cáo kiểm tra chéo** (Markdown, giữ ở máy cạnh dữ liệu thật — có thể nêu họ tên người KHÔNG có trong file điểm danh để giảng viên nhận ra): đối chiếu số sinh viên / buổi / bài / tài liệu / nhóm; em có nhật ký mà không có trong điểm danh (hủy ghi danh); chênh danh sách điểm danh ↔ sổ điểm; ký hiệu lạ; gia hạn; nhóm đoán theo tên mục; mã gỡ trùng; thời lượng buổi ngoài 1–600 phút; dòng nhật ký hỏng giờ.
 
-**Kiểm thử:** fixture diễn tập (Moodle 5.3, dữ liệu giả) `tests/fixtures/ghep-4-file/` + đáp án rút gọn `ket-qua-mong-doi.json`; `tests/unit/data-import/teacher-files-{merge,parsers}.test.ts`, nạp qua `COURSE_DATASET` ở `tests/integration/merge-teacher-files.test.ts`.
+**Kiểm thử:** fixture diễn tập (Moodle 5.3, dữ liệu giả) `tests/fixtures/ghep-4-file/` + đáp án rút gọn `ket-qua-mong-doi.json`; `tests/unit/data-import/teacher-files-{merge,parsers,same-course}.test.ts`, nạp qua `COURSE_DATASET` ở `tests/integration/merge-teacher-files.test.ts`.
 
 Thiết kế ban đầu — Vào: thư mục 4 file của 1 khóa (sao lưu `.mbz` không kèm sinh viên — đọc XML bên trong, không khôi phục vào Moodle; điểm danh `.xlsx`; sổ điểm `.xlsx`/`.ods`/`.csv`; nhật ký `.csv`/`.xlsx`; nhãn tiếng Việt và tiếng Anh). Ra: bộ dữ liệu chuẩn + **báo cáo kiểm tra chéo** (số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh; file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ). Dữ liệu thật chỉ đặt ở `du-lieu-that/` (`.gitignore`), không lên repo.
 

@@ -394,4 +394,14 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Kiểm tra: 512 test, typecheck, lint, format, build image xanh.
 - Moodle trên bản tải mới: `moodle:up` → `moodle:setup` → `moodle:hoc-ky -- --dung` (5 khóa, 2 phút 28), app nhận kết nối. Bổ sung vào hướng dẫn: khởi động lại app sau `moodle:setup`; lần đầu phải dựng đủ 5 khóa.
 - Chưa kiểm: máy Windows hoàn toàn mới (chưa cài Docker / WSL), macOS, Linux.
-- Trước khi người khác tải về: gộp PR #31 vào `main` (nhánh `main` còn ở Phase 17).
+- PR #31 đã gộp vào `main` (2026-12-23), người khác tải về được.
+
+## Lệnh ghép chặn file của lớp khác (2026-12-23, bổ sung Phase 15)
+
+- Lỗi: đặt nhầm file của lớp khác vào `npm run ghep` thì lệnh vẫn báo "0 lỗi", vẫn ghi dữ liệu, chỉ nhắc ở mục "Cần xem".
+- Sửa: so 5 cặp file (sinh viên, giờ buổi, id hoạt động, tên bài); dưới 50% trùng → LỖI, nêu file nghi nhầm ngay trên terminal, không ghi dữ liệu, mã thoát 1. Chắc chắn đúng file thì thêm `--bo-qua-doi-chieu`. Quy tắc ở `12`.
+- Sửa kèm trong lệnh: tên loại nhập in ra khớp màn hình ("Dữ liệu lớp học phần"); báo cáo không còn ghi "đã ghi" khi thật ra chưa ghi; nhắc nếu thư mục ra còn CSV của lần ghép trước.
+- File: `teacher-files/same-course.ts` (mới), `merge.ts`, `roster.ts`, `report.ts`, `scripts/merge-teacher-files.ts`.
+- Kiểm tra: thử 200 cách nhầm 1 file giữa 5 lớp mô phỏng + bản diễn tập: bắt đủ 200, chỉ đúng file nhầm; 8 bộ file đúng không bị chặn. 14 test mới, tổng 526 test, typecheck, lint, format, build xanh.
+- Chưa kiểm: file thật của trường. Hai lớp giống hệt nhau cả sinh viên lẫn tên bài thì chỉ còn giờ buổi / id hoạt động để nhận ra.
+- Tự kiểm tra: `npm run ghep -- docs/du-lieu/HK2_2025/tep-giang-vien/010100089102 --diem-danh docs/du-lieu/HK2_2025/tep-giang-vien/010100089601/diem-danh.xlsx --ra du-lieu-that/thu-nham` → phải báo nhầm file điểm danh, thư mục ra chỉ có báo cáo.

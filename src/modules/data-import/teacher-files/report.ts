@@ -72,9 +72,8 @@ export function renderReport(result: MergeResult, sources: Record<string, string
     ...checkSection(items, 'ERROR'),
     ...checkSection(items, 'WARN'),
     ...checkSection(items, 'INFO'),
-    '## Bộ dữ liệu chuẩn đã ghi',
-    '',
-    ...countTable(result.tables),
-    '',
+    ...(result.checks.hasErrors
+      ? ['## Chưa ghi bộ dữ liệu', '', 'Còn mục LỖI ở trên — sửa rồi chạy lại lệnh ghép.', '']
+      : ['## Bộ dữ liệu đã ghi', '', ...countTable(result.tables), '']),
   ].join('\n');
 }

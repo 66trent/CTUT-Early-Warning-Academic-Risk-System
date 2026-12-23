@@ -9,7 +9,8 @@ import { CheckList } from './checks';
 import { type DatasetRow, type DatasetTables, emptyTables, formatNumber } from './dataset-files';
 import type { GradebookExport } from './gradebook';
 import type { LogEvent, ParsedLogs } from './logs';
-import { type Roster, resolveRoster, teacherIds } from './roster';
+import { type Roster, resolveRoster } from './roster';
+import { checkSameCourse, logStudents } from './same-course';
 import * as S from './student-rows';
 import {
   buildActivities,
@@ -43,6 +44,8 @@ export interface MergeOptions {
   idColumn?: string;
   /** Đoán nhóm theo tên mục khi giảng viên không đặt giới hạn truy cập (mặc định bật). */
   guessGroups?: boolean;
+  /** Người chạy đã tự kiểm 4 file: khác lớp chỉ báo "Cần xem", không chặn. */
+  acceptForeignFile?: boolean;
 }
 
 export interface MergeSummary {
@@ -85,34 +88,16 @@ function resolveSectionCode(backup: CourseBackup, option?: string): string {
 
 /** Người có nhật ký mà không có trong file điểm danh (bị hủy ghi danh?) — trừ giảng viên. */
 function logOnlyPeople(input: MergeInput, roster: Roster, checks: CheckList): void {
-  const teachers = teacherIds(input.logs.events);
   const unenrolled = new Set(
     input.logs.events.filter((e) => e.kind === 'unenrolled').map((e) => e.affectedId),
   );
-  const people = new Map<number, { name: string; count: number }>();
-  for (const e of input.logs.events) {
-    if (e.actorId === null || roster.byInternalId.has(e.actorId) || teachers.has(e.actorId))
-      continue;
-    if (
-      ![
-        'course_viewed',
-        'module_viewed',
-        'attendance_self',
-        'assign_submitted',
-        'quiz_started',
-      ].includes(e.kind)
-    )
-      continue;
-    const p = people.get(e.actorId) ?? { name: e.actorName, count: 0 };
-    p.count += 1;
-    people.set(e.actorId, p);
-  }
-  if (!people.size) return;
+  const people = [...logStudents(input.logs.events)].filter(([id]) => !roster.byInternalId.has(id));
+  if (!people.length) return;
   checks.add(
     'WARN',
     'LOG_WITHOUT_ATTENDANCE',
     'Có nhật ký mà không có trong file điểm danh (thường là em đã bị hủy ghi danh) — thao tác của các em này bị bỏ',
-    [...people].map(
+    people.map(
       ([id, p]) =>
         `id Moodle ${id} – ${p.name}: ${p.count} thao tác${unenrolled.has(id) ? ' (có sự kiện hủy ghi danh)' : ''}`,
     ),
@@ -302,6 +287,10 @@ export function mergeTeacherFiles(input: MergeInput, options: MergeOptions = {})
   const checks = new CheckList();
   const { backup, logs, attendance, gradebook } = input;
   const section = resolveSectionCode(backup, options.sectionCode);
+  checkSameCourse(input, checks, {
+    idColumn: options.idColumn,
+    accept: options.acceptForeignFile,
+  });
   if (backup.attendanceCmids.length !== 1) {
     checks.add(
       backup.attendanceCmids.length ? 'WARN' : 'ERROR',
