@@ -383,3 +383,15 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Sửa thêm: nhãn tiếng Việt cho cảnh báo chất lượng `ACTIVITY_SUSPECT` (trước đây hiện mã). Ca trình diễn Rất cao đổi sang `KTPM2411911` (4/15).
 - Test chạy lại theo tuần mở rộng từ 1 lên đủ 5 lớp; gỡ bảng AUC (không có script), tỷ lệ nhãn ghi theo từng cách hiểu Đ3 (29,9–34,9%), chờ GVHD chốt.
 - File: `08`, `tinh_ket_qua.py` + kết quả mong đợi, `evaluator/{facts,types,quality}.ts`, `rules/att-05.ts`, `rule-oracle.ts`. 512 test xanh. Máy trình diễn phải build lại image và chạy lại `demo:reset`.
+
+## Tài liệu cho thành viên mới + kiểm tra cài từ đầu (2026-12-23, nhánh `phase-18`)
+
+- Tài liệu: `docs/tai-lieu-du-an/` (10 file, viết cho người chưa biết dự án), `docs/huong-dan-cai-dat.md` (Windows, từng bước, có mục xử lý lỗi). `README.md` trỏ tới hai tài liệu này.
+- Thử cài từ bản tải mới trên GitHub, DB riêng: `npm ci` → `env:init` → Docker → `demo:reset --evaluate=3` ra 81 / 73 / 66 cảnh báo mới; `ghep`, `chay-lai` tuần 6 khớp bảng mong đợi; chế độ `npm run dev` + `worker:dev` chạy được.
+- Thêm `npm run env:init` (`scripts/create-env.mjs`): tạo `.env` với mật khẩu ngẫu nhiên, không ghi đè file đã có.
+- Vá lỗ hổng: `npm audit` có 2 lỗi mức high (better-auth, es-toolkit) sẽ làm CI đỏ → `npm audit fix` (không `--force`); còn 7 moderate cần đổi phiên bản lớn, chưa xử lý.
+- Sửa chữ cũ ở trang đăng nhập (4 nguồn / 12 luật → 3 nhóm / 14 luật); chụp lại `docs/screenshots/` theo số liệu sau bản sửa ATT-01.
+- Kiểm tra: 512 test, typecheck, lint, format, build image xanh.
+- Moodle trên bản tải mới: `moodle:up` → `moodle:setup` → `moodle:hoc-ky -- --dung` (5 khóa, 2 phút 28), app nhận kết nối. Bổ sung vào hướng dẫn: khởi động lại app sau `moodle:setup`; lần đầu phải dựng đủ 5 khóa.
+- Chưa kiểm: máy Windows hoàn toàn mới (chưa cài Docker / WSL), macOS, Linux.
+- Trước khi người khác tải về: gộp PR #31 vào `main` (nhánh `main` còn ở Phase 17).

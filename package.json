@@ -24,6 +24,7 @@
     "migration:check": "tsx ./node_modules/typeorm/cli.js migration:generate --check -d src/db/cli-data-source.ts src/db/migrations/Check",
     "migration:run": "tsx scripts/run-migrations.ts",
     "migration:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/db/cli-data-source.ts",
+    "env:init": "node scripts/create-env.mjs",
     "db:init": "tsx scripts/db-init.ts",
     "seed": "tsx scripts/seed.ts",
     "seed:demo": "tsx scripts/seed.ts --demo",

@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { APP_NAME, UNIVERSITY_NAME } from '@/lib/app-config';
 
 const FACTS = [
-  { value: 4, label: 'nguồn dữ liệu' },
-  { value: 12, label: 'luật cảnh báo' },
+  { value: 3, label: 'nhóm dữ liệu' },
+  { value: 14, label: 'luật cảnh báo' },
   { value: 3, label: 'vai trò' },
 ];
 
@@ -22,7 +22,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <p className="mt-2 text-sidebar-muted">{UNIVERSITY_NAME}</p>
           <p className="mt-6 text-base leading-relaxed">
             Hệ thống cảnh báo sớm giúp Cố vấn học tập phát hiện kịp thời sinh viên cần hỗ trợ, dựa
-            trên điểm danh, bài kiểm tra trực tuyến và kết quả học tập.
+            trên điểm danh, bài làm và truy cập khóa học trên Moodle.
           </p>
         </div>
         <dl className="flex max-w-md gap-10 border-t border-sidebar-border pt-6">

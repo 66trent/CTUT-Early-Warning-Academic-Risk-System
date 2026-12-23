@@ -4,7 +4,7 @@ Moodle 5.3 LTS chạy bằng Docker ở máy, giả lập Moodle của trường
 
 ## 1. Khởi động
 
-Cần Docker Desktop và `.env` có `MOODLE_DB_PASSWORD`, `MOODLE_ADMIN_PASSWORD`, `MOODLE_DEMO_PASSWORD`.
+Cần Docker Desktop và `.env` có `MOODLE_DB_PASSWORD`, `MOODLE_ADMIN_PASSWORD`, `MOODLE_DEMO_PASSWORD` (`npm run env:init` đã điền sẵn).
 
 ```bash
 npm run moodle:up
@@ -18,6 +18,12 @@ npm run moodle:setup
 
 Lệnh này bật web service chỉ đọc, tạo tài khoản dịch vụ + token (ghi vào `.env`), cài khóa bí mật cho plugin `local_ewars`. Đổi token: thêm `-- --rotate-token`. Tắt Moodle (giữ dữ liệu): `npm run moodle:down`.
 
+App chạy bằng Docker chỉ đọc `.env` lúc khởi tạo, nên sau `moodle:setup` phải chạy lại lệnh này để app nhận token mới:
+
+```bash
+docker compose --profile dev up -d
+```
+
 ## 2. Dựng học kỳ mô phỏng
 
 ```bash
@@ -25,6 +31,9 @@ npm run moodle:hoc-ky
 ```
 
 Dựng 5 khóa HK2 2025–2026, mô phỏng cả học kỳ, xuất 4 file mỗi khóa rồi ghép (khoảng 5 phút). Chỉ dựng: `-- --dung`. Chỉ xuất và ghép: `-- --xuat`. Một khóa: `-- --khoa=010100089102`. Khóa cũ cùng mã bị xóa rồi dựng lại; khóa khác trên Moodle không bị đụng.
+
+- **Moodle mới cài:** lần đầu phải dựng đủ 5 khóa (không kèm `--khoa`), vì bước tạo tài khoản sinh viên và giảng viên chỉ chạy khi đó. Kèm `--khoa` ngay lần đầu sẽ báo `Can't find data record in database`.
+- **Chỉ muốn có Moodle để dùng thử:** thêm `-- --dung`. Không có cờ này, lệnh ghi đè bộ dữ liệu chung ở `docs/du-lieu/HK2_2025/`.
 
 Dựng lại xong phải tính lại kết quả mong đợi (`python docs/du-lieu/HK2_2025/tinh_ket_qua.py`) rồi chạy `npm test`.
 

@@ -2,6 +2,8 @@
 
 Đồ án tốt nghiệp — Trường Đại học Kỹ thuật - Công nghệ Cần Thơ.
 
+> **Mới tham gia nhóm?** Đọc theo thứ tự: [Hướng dẫn cài đặt từng bước](docs/huong-dan-cai-dat.md) → [Tài liệu dự án](docs/tai-lieu-du-an/README.md).
+
 Hệ thống phát hiện **dấu hiệu rủi ro học tập** của sinh viên từ dữ liệu lớp học phần trên Moodle (điểm danh từng buổi, bài trắc nghiệm và bài nộp, truy cập khóa học) bằng **14 luật nghiệp vụ cấu hình được**, tạo **cảnh báo sớm mang tính tham khảo** gửi Cố vấn học tập xử lý. Hệ thống KHÔNG sửa tình trạng học vụ chính thức của sinh viên.
 
 - 3 vai trò: **Admin** (nhập dữ liệu, cấu hình luật, giám sát — chỉ đọc cảnh báo), **Cố vấn học tập** (xác nhận, can thiệp, đóng cảnh báo), **Sinh viên** (xem tình hình học tập của mình).
@@ -9,6 +11,8 @@ Hệ thống phát hiện **dấu hiệu rủi ro học tập** của sinh viên
 - Tài liệu: luật nghiệp vụ `docs/rules/08-business-rules-catalog.md` · dữ liệu mô phỏng + kết quả mong đợi `docs/du-lieu/HK2_2025/` · kịch bản trình bày `docs/demo-script.md` · báo cáo kiểm tra `docs/bao-cao/` · ảnh màn hình `docs/screenshots/` (mục 6).
 
 ## 1. Chạy trên máy sạch
+
+Bản rút gọn cho người đã quen. Bản từng bước, kèm cách xử lý lỗi: [docs/huong-dan-cai-dat.md](docs/huong-dan-cai-dat.md).
 
 **Cần cài**: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (đang chạy), [Node.js 22](https://nodejs.org/), Git. Các cổng `3000, 5432, 6379, 9000, 9001, 1025, 8025` phải trống.
 
@@ -24,23 +28,13 @@ cd ewars
 npm ci
 ```
 
-**Tạo file `.env`** từ mẫu rồi điền các giá trị trống:
+**Tạo file `.env`** với mật khẩu ngẫu nhiên (đã có `.env` thì lệnh giữ nguyên):
 
 ```bash
-cp .env.example .env
+npm run env:init
 ```
 
-| Biến | Điền gì |
-|---|---|
-| `POSTGRES_PASSWORD` | mật khẩu tự chọn; sửa `DATABASE_URL` cho khớp (`postgresql://ewars:<mật khẩu>@localhost:5432/ewars`) |
-| `AUTH_SECRET` | chuỗi ngẫu nhiên — sinh bằng lệnh bên dưới |
-| `ADMIN_SEED_PASSWORD` | mật khẩu Admin đầu tiên (≥ 8 ký tự) |
-| `DEMO_ADVISOR_PASSWORD` | mật khẩu 2 tài khoản Cố vấn học tập demo (≥ 8 ký tự) |
-| `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | tự chọn (secret ≥ 8 ký tự) |
-
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-```
+Muốn tự điền: chép `.env.example` thành `.env` rồi điền các giá trị trống theo ghi chú trong file.
 
 **Khởi động** (lần đầu build image ~3–5 phút):
 
@@ -141,6 +135,7 @@ npm run restore -- backups/<file>.dump
 
 | Lệnh | Việc |
 |---|---|
+| `npm run env:init` | Tạo `.env` với mật khẩu ngẫu nhiên |
 | `npm run demo:reset -- --yes` | Xóa dữ liệu, dựng lại bộ HK2_2025 |
 | `npm run ghep -- <thư mục 4 file>` | Ghép 4 file giảng viên thành bộ dữ liệu lớp học phần + báo cáo kiểm tra |
 | `npm run chay-lai -- --help` | Chạy lại học kỳ theo từng tuần |
