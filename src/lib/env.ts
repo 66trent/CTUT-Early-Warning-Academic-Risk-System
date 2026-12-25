@@ -71,6 +71,11 @@ const envSchema = z
      * Token web service CHỈ ĐỌC — bí mật, không ghi log.
      */
     MOODLE_BASE_URL: optionalString.pipe(z.url().optional()),
+    /**
+     * Địa chỉ Moodle mở bằng TRÌNH DUYỆT, khi khác `MOODLE_BASE_URL` (app trong Docker gọi `http://moodle`).
+     * Trống = dùng địa chỉ Moodle tự báo.
+     */
+    MOODLE_PUBLIC_URL: optionalString.pipe(z.url({ protocol: /^https?$/ }).optional()),
     MOODLE_WS_TOKEN: optionalString,
     /** Khóa bí mật HMAC ký sự kiện plugin local_ewars (Phase 10c). Trống = không nhận sự kiện. */
     MOODLE_WEBHOOK_SECRET: optionalString.pipe(z.string().min(32).optional()),
@@ -118,6 +123,14 @@ export function getEnv(): Env {
 /** Kết nối Moodle chỉ bật khi đủ địa chỉ + token. */
 export function isMoodleConfigured(env: Env = getEnv()): boolean {
   return Boolean(env.MOODLE_BASE_URL && env.MOODLE_WS_TOKEN);
+}
+
+/** Địa chỉ Moodle đưa cho trình duyệt: ưu tiên `MOODLE_PUBLIC_URL`, không có thì địa chỉ Moodle tự báo. */
+export function moodleBrowserUrl(
+  reported: string | null,
+  env: Pick<Env, 'MOODLE_PUBLIC_URL'> = getEnv(),
+): string | null {
+  return (env.MOODLE_PUBLIC_URL ?? reported)?.replace(/\/+$/, '') ?? null;
 }
 
 /** Google OAuth chỉ bật khi đủ cả 2 biến (tránh lỗi PROVIDER_NOT_FOUND). */

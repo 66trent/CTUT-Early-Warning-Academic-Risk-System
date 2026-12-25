@@ -163,7 +163,7 @@ Quy tắc tự nhận lớp của 1 học kỳ: `termId` (PK, FK → Term, xóa 
 
 ### MoodleConnectionState — `moodle_connection_state` (Phase 18b)
 
-Đúng 1 dòng (`id = 1`): `status` (`UP`/`DOWN`), `since` (từ lúc nào), `lastOkAt`, `lastError` (không chứa token), `siteUrl` (địa chỉ mở được bằng trình duyệt, Moodle tự khai — địa chỉ trong `MOODLE_BASE_URL` có thể chỉ gọi được trong mạng Docker).
+Đúng 1 dòng (`id = 1`): `status` (`UP`/`DOWN`), `since` (từ lúc nào), `lastOkAt`, `lastError` (không chứa token), `siteUrl` (địa chỉ Moodle tự báo — theo tên máy mà EWARS gọi, nên trong Docker là `http://moodle`, trình duyệt không mở được; liên kết trên giao diện ưu tiên `MOODLE_PUBLIC_URL`, trống mới dùng `siteUrl`).
 
 ### Quy tắc
 

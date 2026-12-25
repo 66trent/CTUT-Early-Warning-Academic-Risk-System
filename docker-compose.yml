@@ -13,6 +13,8 @@ x-app-env: &app-env
   SMTP_PORT: '1025'
   # Đồng bộ Moodle (Phase 10): trong mạng Docker gọi thẳng service `moodle` (ở máy dùng localhost:8080 trong .env).
   MOODLE_BASE_URL: http://moodle
+  # Địa chỉ của cùng Moodle đó khi mở bằng trình duyệt (nút "Mở Moodle").
+  MOODLE_PUBLIC_URL: ${MOODLE_PUBLIC_URL:-http://localhost:8080}
 
 services:
   app:

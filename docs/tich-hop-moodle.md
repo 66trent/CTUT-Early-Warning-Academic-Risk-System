@@ -140,7 +140,7 @@ Các luật bỏ bài (`LMS-05`, `LMS-06`; trước Phase 18 là `LMS-01`, `LMS-
 | Worker | Queue thứ 4 `moodle-sync` (lặp 10 phút + đêm), jobId theo (khóa, khung 30 giây) để gom |
 | Route Handler | `POST /api/integrations/moodle/events` — mở rộng danh sách Route Handler được phép ở `01` |
 | Giao diện Admin | Trang **Kết nối Moodle** (trạng thái, phiên bản, hàm được cấp; danh sách khóa học của học kỳ → bật đồng bộ; "Đồng bộ ngay"; lỗi gần nhất). Lịch sử nạp + bảng độ mới hiện nhãn nguồn **Moodle** |
-| Môi trường | `MOODLE_BASE_URL`, `MOODLE_WS_TOKEN`, `MOODLE_WEBHOOK_SECRET`, `MOODLE_SYNC_INTERVAL_MINUTES` (tùy chọn — trống = tắt tính năng, như Google OAuth) |
+| Môi trường | `MOODLE_BASE_URL`, `MOODLE_PUBLIC_URL` (địa chỉ cho trình duyệt), `MOODLE_WS_TOKEN`, `MOODLE_WEBHOOK_SECRET`, `MOODLE_SYNC_INTERVAL_MINUTES` (tùy chọn — trống = tắt tính năng, như Google OAuth) |
 | Plugin Moodle | `integrations/moodle/local_ewars/` (PHP): `db/events.php`, `classes/observer.php`, `classes/task/send_event.php`, trang cài đặt URL + khóa bí mật |
 | Rules cập nhật | `00` (nguồn dữ liệu), `01` (route, queue, module), `04` (luồng dữ liệu cá nhân Moodle → EWARS), `05` (tải đồng bộ), `06` (token, HMAC, Audit Log), `07` (màn Kết nối Moodle), `10`, `12` (lô nguồn Moodle tự xác nhận, không hoàn tác) |
 | Không đổi | Rule engine, 12 luật, `Alert`, giao diện CVHT/sinh viên, nạp file (vẫn dùng song song) |

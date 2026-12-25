@@ -1,6 +1,6 @@
 # Bàn giao ngữ cảnh — CTUT-EWARS
 
-> Đọc file này đầu tiên khi bắt đầu phiên mới. Cập nhật lần cuối: 2026-12-25 (Phase 18c + thử Moodle như giảng viên; tất cả nằm trên nhánh `phase-18b`, đã đẩy lên GitHub, PR #33; tiếp theo Phase 19 — xem đầu mục 6).
+> Đọc file này đầu tiên khi bắt đầu phiên mới. Cập nhật lần cuối: 2026-12-25 (Phase 18c + thử Moodle như giảng viên; PR #32 và #33 đã gộp vào `main` 2026-12-25, nhánh mới tạo từ `main`; tiếp theo Phase 19 — xem đầu mục 6).
 > Nguồn sự thật nghiệp vụ/kỹ thuật vẫn là `CLAUDE.md` + `docs/rules/00–12`; file này chỉ ghi **trạng thái, quyết định đã chốt với người dùng, và bẫy đã gặp** — những thứ không đọc được từ code.
 
 ## 0. Đọc trước — Phase 18 đã đổi nền
@@ -40,10 +40,10 @@ Từ Phase 18 chỉ còn **1 bộ luật (14 luật)** và **1 đường dữ li
 | 16 Lệnh chạy lại theo tuần (`npm run chay-lai`, học kỳ `CL…`, `SYSTEM_REPLAY`) | Xong (PR #29 gộp 2026-12-20) | `phase-16` (từ `main`) | #29 → `main` | — |
 | 17 Bộ luật 3 (14 luật, chạy song song bộ 2 theo `rule_set`) | Xong (2026-12-21, + vá sau rà soát; PR #30 gộp) | `phase-17` (từ `main`) | #30 → `main` | — |
 | 18 Dữ liệu HK2_2025 + đồng bộ Moodle mới + 1 bộ luật | Xong (2026-12-22; PR #31 gộp 2026-12-23) | `phase-18` (từ `main`) | #31 → `main` | xanh |
-| 18b Nâng cấp kết nối Moodle (tự nhận lớp, tự nhập, trang mới) | Xong (2026-12-23), đã commit | `phase-18b` (từ `phase-18`, sau PR #32) | #33 → `phase-18` | xanh |
-| 18c Moodle đúng phiên bản trường (4.1.22+, tiếng Việt), lệnh ghép đọc file tiếng Việt | Xong (2026-12-25), đã commit | `phase-18b` | #33 → `phase-18` | xanh |
+| 18b Nâng cấp kết nối Moodle (tự nhận lớp, tự nhập, trang mới) | Xong (2026-12-23), đã commit | `phase-18b` (từ `phase-18`, sau PR #32) | #33 → `main` (gộp 2026-12-25) | xanh |
+| 18c Moodle đúng phiên bản trường (4.1.22+, tiếng Việt), lệnh ghép đọc file tiếng Việt | Xong (2026-12-25), đã commit | `phase-18b` | #33 → `main` (gộp 2026-12-25) | xanh |
 
-- Repo: https://github.com/66trent/CTUT-Early-Warning-Academic-Risk-System — **đã merge #1–#17, #19–#28 vào `main` (merge commit; #1–#8 ngày 2026-10-15, còn lại 2026-12-19 ở Phase 13)**, #18 đóng (Next 16.4.3 đã vào qua #19), tag `v1-do-an-3` = hết Đồ án 3 + bài báo. Nhánh mới tạo từ `main`.
+- Repo: https://github.com/66trent/CTUT-Early-Warning-Academic-Risk-System — **đã merge #1–#17, #19–#33 vào `main` (merge commit; #1–#8 ngày 2026-10-15, còn lại 2026-12-19 ở Phase 13)**, #18 đóng (Next 16.4.3 đã vào qua #19), tag `v1-do-an-3` = hết Đồ án 3 + bài báo. Nhánh mới tạo từ `main`.
 - Quy trình mỗi phase (người dùng đã đồng ý, làm liên tục từ Phase 0): code → `typecheck`, `lint`, `format:check`, `migration:check`, `test`, `build` → kiểm tra tay trên trình duyệt → tick `docs/implement.md` → ghi `PROGRESS.md` (≤15 dòng) → commit (kèm `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`) → push → `gh pr create` (body kết thúc bằng `🤖 Generated with [Claude Code](https://claude.com/claude-code)`) → `bind_pr` → báo kết quả theo DoD + hướng dẫn tự kiểm tra.
 - `gh` CLI đã cài và đăng nhập (tài khoản `66trent`). Trong Git Bash gọi bằng `"/c/Program Files/GitHub CLI/gh.exe"`.
 
@@ -186,7 +186,7 @@ un\dockerInference` → tắt Docker, xóa file, `wsl --shutdown`, mở lại (K
 
 ## 6. Việc tiếp theo
 
-**Trạng thái 2026-12-23 (thay mọi đoạn bên dưới khi mâu thuẫn):** Phase 18, 18b, 18c xong (18b + 18c đã commit, PR #33 đang mở; PR #32 của `phase-18` cũng đang mở, nên gộp #32 trước). Tiếp theo **Phase 19 — công cụ nghiên cứu** (xuất dấu hiệu theo tuần bằng mã giả, bảng chỉ số, chất lượng dữ liệu, sổ tay Python). Đầu Phase 19 hỏi: đáp án Đ1–Đ3 và cách chấm (GVHD xác nhận chưa), ngưỡng luật — trên HK2_2025 tuần 15 có 208/326 em (64%) mang dấu hiệu trong khi nhãn nguy cơ 31,3% (KHÔNG chỉnh dữ liệu hay luật cho đẹp số). **Quy trình giảng viên đã thử trọn trên Moodle 4.1 (2026-12-25)**: tin nhắn gửi giảng viên đã sửa theo nút thật (`docs/nckh-sv/TIN_NHAN_GUI_GIANG_VIEN.md`, chưa gửi), 4 file mẫu ở `du-lieu-that/thu-moodle-41/`; chi tiết cuối `PROGRESS.md`. Chờ người dùng: danh sách lớp thật, 4 file thật của khóa GVHD, bản plugin Attendance của trường (Moodle đã biết: 4.1.22+), xin trường cài plugin `local_ewars` (chỉ cần nếu muốn đồng bộ trực tiếp).
+**Trạng thái 2026-12-23 (thay mọi đoạn bên dưới khi mâu thuẫn):** Phase 18, 18b, 18c xong (PR #32, #33 đã gộp vào `main` 2026-12-25). Tiếp theo **Phase 19 — công cụ nghiên cứu** (xuất dấu hiệu theo tuần bằng mã giả, bảng chỉ số, chất lượng dữ liệu, sổ tay Python). Đầu Phase 19 hỏi: đáp án Đ1–Đ3 và cách chấm (GVHD xác nhận chưa), ngưỡng luật — trên HK2_2025 tuần 15 có 208/326 em (64%) mang dấu hiệu trong khi nhãn nguy cơ 31,3% (KHÔNG chỉnh dữ liệu hay luật cho đẹp số). **Quy trình giảng viên đã thử trọn trên Moodle 4.1 (2026-12-25)**: tin nhắn gửi giảng viên đã sửa theo nút thật (`docs/nckh-sv/TIN_NHAN_GUI_GIANG_VIEN.md`, chưa gửi), 4 file mẫu ở `du-lieu-that/thu-moodle-41/`; chi tiết cuối `PROGRESS.md`. Chờ người dùng: danh sách lớp thật, 4 file thật của khóa GVHD, bản plugin Attendance của trường (Moodle đã biết: 4.1.22+), xin trường cài plugin `local_ewars` (chỉ cần nếu muốn đồng bộ trực tiếp).
 
 **Tài liệu cho thành viên mới (2026-12-23):** nhóm NCKH có thêm 2 người chưa biết dự án → `docs/tai-lieu-du-an/` (10 file, giải thích từ đầu) + `docs/huong-dan-cai-dat.md` (Windows từng bước, dùng `npm run env:init`). Đổi luật, số liệu HK2_2025, màn hình hoặc lệnh cài → sửa cả hai chỗ này (số đang nêu: 81 / 73 / 66 cảnh báo mới, 220 đang mở, 49 Rất cao, ca ví dụ `KTPM2411911`). Tài liệu này công khai trên repo → KHÔNG ghi tên giảng viên, nội dung `docs/nckh-sv/`. Moodle mới cài: lần đầu `moodle:hoc-ky -- --dung` đủ 5 khóa (kèm `--khoa` sẽ lỗi); sau `moodle:setup` phải `docker compose --profile dev up -d` để app nhận token.
 
