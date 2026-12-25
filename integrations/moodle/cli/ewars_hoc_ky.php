@@ -7,6 +7,7 @@
 // Chạy trong container (npm run moodle:hoc-ky lo việc này):
 //   --chuan-bi                 xóa khóa của lần dựng trước, tạo danh mục + tài khoản
 //   --khoa=<mã lớp học phần>   dựng 1 khóa + mô phỏng (các khóa chạy song song được)
+//   --mat-khau                 chỉ đặt lại mật khẩu mọi tài khoản mô phỏng = MOODLE_DEMO_PASSWORD (không đụng khóa)
 //   --ket-thuc                 bật lại cron + ghi nhật ký theo gói sau khi dựng xong mọi khóa
 //   --khoa=<mã> --xuat=logs|att-full|grades [--ngon-ngu=en]   in 1 file như giảng viên tải (stdout), mặc định giao
 //                              diện tiếng Việt như Moodle của trường
@@ -22,7 +23,7 @@ require(__DIR__ . '/lib_mo_phong.php');
 /** Tiền tố Course ID number khi đang dựng → plugin local_ewars chưa gửi hàng chục nghìn sự kiện sang EWARS. */
 const H_TAM = 'TAM-';
 
-[$options] = cli_get_params(['hoc-ky' => 'HK2_2025', 'chuan-bi' => false, 'ket-thuc' => false, 'khoa' => '', 'xuat' => '', 'ngon-ngu' => 'vi', 'hat-giong' => 2026], []);
+[$options] = cli_get_params(['hoc-ky' => 'HK2_2025', 'chuan-bi' => false, 'mat-khau' => false, 'ket-thuc' => false, 'khoa' => '', 'xuat' => '', 'ngon-ngu' => 'vi', 'hat-giong' => 2026], []);
 set_exception_handler(function (Throwable $e): void {
     fwrite(STDERR, 'LỖI: ' . $e->getMessage() . PHP_EOL . $e->getTraceAsString() . PHP_EOL);
     exit(1);
@@ -36,6 +37,10 @@ $roster = h_roster("{$dir}/sinh-vien.csv");
 
 if ($options['chuan-bi']) {
     h_prepare($spec, $roster);
+    exit(0);
+}
+if ($options['mat-khau']) {
+    h_passwords($spec, $roster);
     exit(0);
 }
 if ($options['ket-thuc']) {
@@ -96,12 +101,13 @@ function h_prepare(stdClass $spec, array $roster): void {
         core_course_category::create(['name' => $spec->danh_muc->ten, 'idnumber' => $spec->danh_muc->ma]);
     }
     $generator = new testing_data_generator();
-    $upsert = function (string $username, array $fields) use ($DB, $generator): void {
+    $password = h_demo_password();
+    $upsert = function (string $username, array $fields) use ($DB, $generator, $password): void {
         $fields += ['timezone' => DRILL_TZ, 'lang' => 'vi'];
         if ($id = $DB->get_field('user', 'id', ['username' => $username])) {
             $DB->update_record('user', (object) (['id' => $id] + $fields));
         } else {
-            $generator->create_user(['username' => $username, 'password' => generate_password(20)] + $fields);
+            $generator->create_user(['username' => $username, 'password' => $password] + $fields);
         }
     };
     foreach ($spec->khoa as $k) {
@@ -111,7 +117,30 @@ function h_prepare(stdClass $spec, array $roster): void {
     foreach ($roster as $s) {
         $upsert(strtolower($s->mssv), ['idnumber' => $s->mssv, 'lastname' => $s->ho, 'firstname' => $s->ten, 'email' => $s->email]);
     }
+    h_passwords($spec, $roster);
     d_log('OK: ' . count($roster) . ' sinh viên, ' . count($spec->khoa) . ' giảng viên');
+}
+
+/** Mật khẩu chung của giảng viên + sinh viên mô phỏng (docs/huong-dan-moodle.md mục 3), đọc từ .env qua container. */
+function h_demo_password(): string {
+    $password = (string) getenv('MOODLE_DEMO_PASSWORD');
+    if ($password === '') {
+        throw new coding_exception('Thiếu MOODLE_DEMO_PASSWORD trong .env (điền xong chạy lại npm run moodle:up)');
+    }
+    return $password;
+}
+
+/** Đặt mật khẩu chung cho mọi tài khoản mô phỏng ĐANG CÓ; không đụng admin, tài khoản dịch vụ, khóa học. */
+function h_passwords(stdClass $spec, array $roster): void {
+    global $DB;
+    $usernames = array_merge(array_map(fn($k) => $k->gv->ten_dang_nhap, $spec->khoa),
+        array_map(fn($s) => strtolower($s->mssv), array_values($roster)));
+    [$in, $params] = $DB->get_in_or_equal(array_unique($usernames), SQL_PARAMS_NAMED);
+    $where = "username {$in} AND auth = :auth AND deleted = 0";
+    $params['auth'] = 'manual';
+    // Cùng 1 mật khẩu nên băm 1 lần (băm riêng 331 lần mất hơn 20 giây).
+    $DB->set_field_select('user', 'password', hash_internal_user_password(h_demo_password()), $where, $params);
+    d_log('OK: đặt mật khẩu MOODLE_DEMO_PASSWORD cho ' . $DB->count_records_select('user', $where, $params) . ' tài khoản');
 }
 
 // ═════════════════════════════════════════════════════════════════════════════════════════════════

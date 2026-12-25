@@ -427,3 +427,16 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Kiểm tra: 548 test (test tích hợp chạy trên bản sao DB), typecheck, lint, format, build xanh. Chạy thật trên bản sao DB: 5 lớp tự nhận, 31.850 dòng, 0 lỗi, 220 → 245 cảnh báo (bằng lần thử với 5.3); điểm danh vắng 1 em → 84 giây sau đánh giá xong.
 - Chưa kiểm: file thật của trường; bản plugin Điểm danh trường đang cài; theme Fordson.
 - Tự kiểm tra: `docs/huong-dan-moodle.md` mục 1; `npm run ghep -- docs/du-lieu/HK2_2025/tep-giang-vien/010100089102 --ra du-lieu-that/thu`.
+
+## Thử Moodle 4.1 như giảng viên (2026-12-25, nhánh `phase-18b`)
+
+- Dọn: xóa 2 volume Moodle 5.3, 3 image cũ, DB `ewars_perf` / `ewars_sens` / `ewars_fig` (người dùng chọn); giữ `du-lieu-that/thu-chay-lai` và mọi bản sao lưu. `npm run backup` nhận `BACKUP_KEEP` để không tự xóa bản cũ.
+- Dựng lại HK2_2025: 81 / 73 / 66 cảnh báo mới, 220 đang mở. Bật nhận lớp tự động: Moodle 4.1.22+, 5 lớp, 0 lỗi, 245 đang mở; đã đưa về 220.
+- Tài khoản Moodle giả dùng đúng `MOODLE_DEMO_PASSWORD` như tài liệu; đặt lại bằng `npm run moodle:hoc-ky -- --mat-khau`.
+- Thử trọn quy trình giảng viên trên giao diện tiếng Việt (khóa thử riêng, 5 sinh viên giả, đã xóa): giảng viên đủ quyền mọi bước; 4 file ghép ra khớp thao tác. Lệch duy nhất: gia hạn riêng không có hạn mới trong file nên bị ghi là trễ (giới hạn của Moodle, báo cáo ghép có nêu tên em).
+- Sửa 3 lỗi lệnh ghép: em đứng đầu chưa có điểm danh thì không đọc được file; bài tạo theo mặc định của Moodle mất lúc thêm bài; tải file giữa kỳ bị báo thừa "khác số buổi" (nay buổi đã học mà thiếu mới báo, nêu rõ buổi). Quy tắc ở `12`.
+- File chính: `teacher-files/{attendance,structure,student-rows,merge}.ts`, `integrations/moodle/cli/ewars_hoc_ky.php`, `scripts/{moodle-semester,db-backup}.ts`.
+- Kiểm tra: 558 test (10 test mới; test tích hợp chạy trên bản sao DB), typecheck, lint, format, build xanh. Ghép lại 5 bộ file HK2_2025: dữ liệu không đổi.
+- Chưa kiểm: khóa EL thật, lớp 60–80 em, khóa có 2 nhóm thực hành hoặc video lớn, plugin Điểm danh bản của trường.
+- Phát hiện, chưa sửa: nút "Mở Moodle" ở Admin → Kết nối Moodle trỏ `http://moodle` (tên trong Docker) nên trình duyệt không mở được.
+- Tự kiểm tra: `npm run ghep -- du-lieu-that/thu-moodle-41 --hoc-ky HK1_2026 --ra du-lieu-that/thu-moodle-41/ket-qua-ghep`; ảnh từng bước ở `docs/nckh-sv/anh-huong-dan/`.

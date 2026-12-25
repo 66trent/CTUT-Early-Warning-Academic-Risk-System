@@ -12,7 +12,7 @@ npm run moodle:up
 
 Lần đầu mất khoảng 5 phút (dựng image + cài Moodle). Xong khi http://localhost:8080 hiện trang đăng nhập.
 
-**Máy đã từng chạy Moodle 5.3 của nhóm (trước 25/12/2026):** Moodle không hạ phiên bản được, nên bản 4.1 dùng nơi lưu dữ liệu riêng và bắt đầu trống. Chạy lại đủ mục 1 và mục 2. Dữ liệu 5.3 cũ vẫn còn trong hai volume `ewars_moodle_db_data` và `ewars_moodle_data`; chắc chắn không cần nữa thì xóa tay.
+**Máy đã từng chạy Moodle 5.3 của nhóm (trước 25/12/2026):** Moodle không hạ phiên bản được, nên bản 4.1 dùng nơi lưu dữ liệu riêng và bắt đầu trống. Chạy lại đủ mục 1 và mục 2. Dữ liệu 5.3 cũ nằm trong hai volume `ewars_moodle_db_data` và `ewars_moodle_data`; chắc chắn không cần nữa thì xóa tay (máy chính của nhóm đã xóa 25/12/2026).
 
 ```bash
 npm run moodle:setup
@@ -46,8 +46,15 @@ Dựng lại xong phải tính lại kết quả mong đợi (`python docs/du-li
 | Vai | Tên đăng nhập | Mật khẩu (trong `.env`) |
 |---|---|---|
 | Quản trị Moodle | `admin` | `MOODLE_ADMIN_PASSWORD` |
-| Giảng viên, sinh viên | xem trang Participants của khóa; sinh viên = MSSV viết thường | `MOODLE_DEMO_PASSWORD` |
+| Giảng viên | `ntphuong`, `pmhang`, `tqviet`, `lvthanh`, `dhson` | `MOODLE_DEMO_PASSWORD` |
+| Sinh viên | MSSV viết thường, ví dụ `cntt2411901` | `MOODLE_DEMO_PASSWORD` |
 | Dịch vụ EWARS | `ewars_sync` (chỉ dùng token) | — |
+
+Dựng khóa (mục 2) tự đặt mật khẩu này. Không đăng nhập được, hoặc vừa đổi `MOODLE_DEMO_PASSWORD` trong `.env`: chạy lại `npm run moodle:up` rồi lệnh dưới đây. Lệnh chỉ đặt lại mật khẩu của giảng viên và sinh viên mô phỏng, không đụng khóa học.
+
+```bash
+npm run moodle:hoc-ky -- --mat-khau
+```
 
 ## 4. Đồng bộ sang EWARS
 

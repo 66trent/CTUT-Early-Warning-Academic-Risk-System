@@ -1,8 +1,10 @@
 /**
- * npm run moodle:hoc-ky -- [--dung] [--xuat] [--khoa=<mã>,<mã>]
+ * npm run moodle:hoc-ky -- [--dung] [--xuat] [--khoa=<mã>,<mã>]  |  -- --mat-khau
  *   --dung  dựng 5 lớp học phần HK2 2025–2026 trên Moodle + mô phỏng cả học kỳ (~5 phút, chạy song song)
  *   --xuat  tải 4 file / khóa như giảng viên → docs/du-lieu/HK2_2025/tep-giang-vien/<mã>/, rồi ghép
  *           (lệnh `ghep`) → docs/du-lieu/HK2_2025/bo-du-lieu/<mã>/ + báo cáo kiểm tra chéo
+ *   --mat-khau  chỉ đặt lại mật khẩu giảng viên + sinh viên mô phỏng = MOODLE_DEMO_PASSWORD, không
+ *           đụng khóa học (dựng khóa cũng tự đặt mật khẩu này)
  * Không cờ nào = làm cả hai. Dữ liệu mô phỏng — xem docs/du-lieu/HK2_2025/README.md.
  */
 import { spawn } from 'node:child_process';
@@ -82,6 +84,13 @@ async function exportCourse(code: string): Promise<void> {
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
+  if (argv.includes('--mat-khau')) {
+    await moodle('--mat-khau');
+    process.stdout.write(
+      '✔ Giảng viên và sinh viên mô phỏng dùng mật khẩu MOODLE_DEMO_PASSWORD.\n',
+    );
+    return;
+  }
   const spec = JSON.parse(await readFile(`${CLI_DIR}/khoa-hoc.json`, 'utf8')) as {
     khoa: { ma: string }[];
   };
