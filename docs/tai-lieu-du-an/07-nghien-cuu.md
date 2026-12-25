@@ -147,7 +147,7 @@ Cần đã cài hệ thống và nạp dữ liệu. Lệnh thứ nhất ghép 4 
 npm run ghep -- docs/du-lieu/HK2_2025/tep-giang-vien/010100089102 --ra du-lieu-that/thu
 ```
 
-Mở `du-lieu-that/thu/bao-cao-kiem-tra.md` để đọc báo cáo. Lệnh thứ hai tạo học kỳ chạy lại và chạy tới tuần 6:
+Mở `du-lieu-that/thu/bao-cao-kiem-tra.md` để đọc báo cáo. Nếu đặt nhầm file của lớp khác, lệnh dừng lại, nêu file nghi nhầm và không ghi dữ liệu. Lệnh thứ hai tạo học kỳ chạy lại và chạy tới tuần 6:
 
 ```bash
 npm run chay-lai -- docs/du-lieu/HK2_2025/bo-du-lieu --hoc-ky CL2_2025 --tao --bat-dau 2026-01-05 --ket-thuc 2026-05-17 --tuan 6
