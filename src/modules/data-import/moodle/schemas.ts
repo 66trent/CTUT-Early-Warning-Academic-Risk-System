@@ -16,10 +16,17 @@ export const siteInfoSchema = z.object({
   sitename: z.string(),
   username: z.string(),
   release: z.string(),
+  siteurl: z.string().nullish(),
   functions: z.array(z.object({ name: z.string() })),
 });
 
-/** `local_ewars_get_courses`. */
+const optionalCount = z
+  .number()
+  .int()
+  .nullish()
+  .transform((v) => v ?? null);
+
+/** `local_ewars_get_courses`. Danh mục + số đếm có từ plugin 0.3; bản cũ hơn → rỗng / null. */
 export const moodleCoursesSchema = z.array(
   z.object({
     id,
@@ -28,6 +35,14 @@ export const moodleCoursesSchema = z.array(
     idnumber: text,
     startdate: z.number(),
     enddate: z.number(),
+    /** Các cấp danh mục, từ gốc tới danh mục chứa khóa. */
+    categories: z
+      .array(z.object({ id, name: z.string() }))
+      .nullish()
+      .transform((v) => v ?? []),
+    students: optionalCount,
+    sessions: optionalCount,
+    activities: optionalCount,
   }),
 );
 

@@ -405,3 +405,38 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - Kiểm tra: thử 200 cách nhầm 1 file giữa 5 lớp mô phỏng + bản diễn tập: bắt đủ 200, chỉ đúng file nhầm; 8 bộ file đúng không bị chặn. 14 test mới, tổng 526 test, typecheck, lint, format, build xanh.
 - Chưa kiểm: file thật của trường. Hai lớp giống hệt nhau cả sinh viên lẫn tên bài thì chỉ còn giờ buổi / id hoạt động để nhận ra.
 - Tự kiểm tra: `npm run ghep -- docs/du-lieu/HK2_2025/tep-giang-vien/010100089102 --diem-danh docs/du-lieu/HK2_2025/tep-giang-vien/010100089601/diem-danh.xlsx --ra du-lieu-that/thu-nham` → phải báo nhầm file điểm danh, thư mục ra chỉ có báo cáo.
+
+## Phase 18b — Nâng cấp kết nối Moodle (2026-12-23, nhánh `phase-18b`)
+
+- Quy trình: tự nhận lớp theo danh mục Moodle, mã 12 chữ số, ngày trong học kỳ; tự nhập khi lỗi ≤ 10% và ký hiệu đã rõ; 1 bảng ký hiệu chung; chọn nhiều lớp thao tác 1 lần; mỗi lớp 1 đợt nhập độc lập; nhiều lớp cùng nhập thì gom 1 lần đánh giá.
+- Trang mới: luồng 5 bước, dữ liệu ↔ luật, "Vừa diễn ra" bấm xem từng sinh viên, thời gian phản ứng đo thật, Cần xử lý, bảng đối chiếu, trang chi tiết lớp.
+- Sửa 3 lỗi: Moodle treo làm nghẽn hàng đợi; mất kết nối không có chuông; dòng lỗi cũ còn hiện khi Moodle đã chạy lại.
+- Quyết định mới (`08`): mốc đánh giá tự động không vượt ngày kết thúc học kỳ.
+- File chính: `data-import/services/moodle-{rule,review,changes,flow,activity,overview,connection,course-state,sync,auto}.service.ts`, `attendance-symbol.service.ts`, `components/moodle/*`, `app/admin/moodle/**`, migration `Phase18bMoodleFlow` (chỉ thêm), plugin `local_ewars` (thêm danh mục + số đếm).
+- Kiểm tra: 545 test, typecheck, lint, format, build, build image xanh. Thử tay trên bản sao dữ liệu với Moodle thật trong Docker: bật quy tắc → 5 lớp, 31.850 dòng, 0 lỗi, 220 → 245 cảnh báo đang mở; điểm danh vắng 1 em → 33–34 giây sau đánh giá xong, dòng mới tự hiện; tắt / bật Moodle → đủ 2 chuông; tải trang 378 lượt lúc có sự kiện, không lỗi.
+- Chưa kiểm: Playwright e2e (không chạy lại), Moodle của trường, khoa có hàng trăm lớp thật (mới thử 5 lớp). `docs/bao-cao/kich-ban-thuyet-trinh.md` và 2 báo cáo Word vẫn tả trang cũ.
+- Tự kiểm tra: `docs/demo-script.md` bước 9–10.
+
+## Phase 18c — Moodle đúng phiên bản của trường (2026-12-25, nhánh `phase-18b`)
+
+- Trường dùng Moodle 4.1.22+ (Build: 20251212), mặc định tiếng Việt (ảnh giảng viên gửi, khớp trang chủ elearning.ctuet.edu.vn). Moodle của nhóm chuyển từ 5.3 về đúng bản này: PHP 8.1, PostgreSQL 16, plugin Điểm danh nhánh 4.1, gói tiếng Việt. Dữ liệu 5.3 cũ giữ ở volume riêng.
+- Plugin `local_ewars` chạy từ Moodle 4.1 trở lên (`compat.php`). Script CLI chuyển ra ngoài thư mục web.
+- Lỗi tìm thấy nhờ thử bản thật: lệnh ghép không đọc được file xuất tiếng Việt (nhãn cột "Mã số ID", "Tên đầy đủ"; sổ điểm `Bài tập:Tên`; nhật ký có `&#039;`; giờ buổi `7 thg 1 2026`). Đã sửa, thêm 3 test.
+- Dựng lại 5 lớp HK2_2025 trên 4.1: 70 bảng trùng khớp từng dòng với bộ dựng trên 5.3, kết quả mong đợi không đổi. File giảng viên trong repo nay là bản tiếng Việt.
+- File chính: `integrations/moodle/**`, `docker-compose.yml`, `teacher-files/{logs,gradebook,time,roster}.ts`.
+- Kiểm tra: 548 test (test tích hợp chạy trên bản sao DB), typecheck, lint, format, build xanh. Chạy thật trên bản sao DB: 5 lớp tự nhận, 31.850 dòng, 0 lỗi, 220 → 245 cảnh báo (bằng lần thử với 5.3); điểm danh vắng 1 em → 84 giây sau đánh giá xong.
+- Chưa kiểm: file thật của trường; bản plugin Điểm danh trường đang cài; theme Fordson.
+- Tự kiểm tra: `docs/huong-dan-moodle.md` mục 1; `npm run ghep -- docs/du-lieu/HK2_2025/tep-giang-vien/010100089102 --ra du-lieu-that/thu`.
+
+## Thử Moodle 4.1 như giảng viên (2026-12-25, nhánh `phase-18b`)
+
+- Dọn: xóa 2 volume Moodle 5.3, 3 image cũ, DB `ewars_perf` / `ewars_sens` / `ewars_fig` (người dùng chọn); giữ `du-lieu-that/thu-chay-lai` và mọi bản sao lưu. `npm run backup` nhận `BACKUP_KEEP` để không tự xóa bản cũ.
+- Dựng lại HK2_2025: 81 / 73 / 66 cảnh báo mới, 220 đang mở. Bật nhận lớp tự động: Moodle 4.1.22+, 5 lớp, 0 lỗi, 245 đang mở; đã đưa về 220.
+- Tài khoản Moodle giả dùng đúng `MOODLE_DEMO_PASSWORD` như tài liệu; đặt lại bằng `npm run moodle:hoc-ky -- --mat-khau`.
+- Thử trọn quy trình giảng viên trên giao diện tiếng Việt (khóa thử riêng, 5 sinh viên giả, đã xóa): giảng viên đủ quyền mọi bước; 4 file ghép ra khớp thao tác. Lệch duy nhất: gia hạn riêng không có hạn mới trong file nên bị ghi là trễ (giới hạn của Moodle, báo cáo ghép có nêu tên em).
+- Sửa 3 lỗi lệnh ghép: em đứng đầu chưa có điểm danh thì không đọc được file; bài tạo theo mặc định của Moodle mất lúc thêm bài; tải file giữa kỳ bị báo thừa "khác số buổi" (nay buổi đã học mà thiếu mới báo, nêu rõ buổi). Quy tắc ở `12`.
+- File chính: `teacher-files/{attendance,structure,student-rows,merge}.ts`, `integrations/moodle/cli/ewars_hoc_ky.php`, `scripts/{moodle-semester,db-backup}.ts`.
+- Kiểm tra: 558 test (10 test mới; test tích hợp chạy trên bản sao DB), typecheck, lint, format, build xanh. Ghép lại 5 bộ file HK2_2025: dữ liệu không đổi.
+- Chưa kiểm: khóa EL thật, lớp 60–80 em, khóa có 2 nhóm thực hành hoặc video lớn, plugin Điểm danh bản của trường.
+- Phát hiện, chưa sửa: nút "Mở Moodle" ở Admin → Kết nối Moodle trỏ `http://moodle` (tên trong Docker) nên trình duyệt không mở được.
+- Tự kiểm tra: `npm run ghep -- du-lieu-that/thu-moodle-41 --hoc-ky HK1_2026 --ra du-lieu-that/thu-moodle-41/ket-qua-ghep`; ảnh từng bước ở `docs/nckh-sv/anh-huong-dan/`.

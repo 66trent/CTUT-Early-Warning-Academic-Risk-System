@@ -13,7 +13,13 @@ import { EvaluationRun } from '@/db/entities/evaluation-run.entity';
 import { Student } from '@/db/entities/student.entity';
 import { UpdateNotification } from '@/db/entities/update-notification.entity';
 import { User } from '@/db/entities/user.entity';
-import { EvaluationTrigger, type NotificationEvent, UserAccountStatus, UserRole } from '@/db/enums';
+import {
+  EvaluationTrigger,
+  type NotificationEvent,
+  type UpdateNotificationKind,
+  UserAccountStatus,
+  UserRole,
+} from '@/db/enums';
 import {
   describeImportBatch,
   type ImportDescription,
@@ -56,6 +62,42 @@ export function updateTitle(
       return 'Chốt học kỳ: đánh giá lần cuối';
     case EvaluationTrigger.REPLAY_WEEK:
       return `Chạy lại theo tuần: dữ liệu tới hết tuần ${run.replayWeek ?? '?'}`;
+  }
+}
+
+async function activeAdminIds(): Promise<string[]> {
+  const admins = await (await getDataSource()).getRepository(User).find({
+    select: { userId: true },
+    where: { role: UserRole.ADMIN, accountStatus: UserAccountStatus.ACTIVE },
+  });
+  return admins.map((a) => a.userId);
+}
+
+export interface AdminNotice {
+  kind: Exclude<UpdateNotificationKind, 'EVALUATION'>;
+  title: string;
+  body: string;
+  link: string;
+}
+
+/**
+ * Chuông riêng Admin về kết nối Moodle (Phase 18b). Tối đa 1 thông báo CHƯA ĐỌC / Admin / loại / học kỳ:
+ * có việc mới thì cập nhật chính dòng đó — 100 lớp cùng vướng 1 ký hiệu lạ, hay Moodle chập chờn cả
+ * buổi, không thành 100 chuông.
+ */
+export async function notifyAdmins(notice: AdminNotice, termId: string | null = null) {
+  const repo = (await getDataSource()).getRepository(UpdateNotification);
+  const { kind, title, link } = notice;
+  const content = { title: clip(title, 200), body: clip(notice.body, 300), link };
+  for (const recipientId of await activeAdminIds()) {
+    const unread = await repo.findOneBy({
+      recipientId,
+      kind,
+      termId: termId ?? IsNull(),
+      readAt: IsNull(),
+    });
+    if (unread) await repo.update({ id: unread.id }, { ...content, createdAt: new Date() });
+    else await repo.insert({ ...content, recipientId, termId, kind, evaluationRunId: null });
   }
 }
 
@@ -119,14 +161,10 @@ export async function notifyEvaluationCompleted(
 
   const rows: Partial<UpdateNotification>[] = [];
   const base = { evaluationRunId: run.id, termId: run.termId, title };
-  const admins = await ds.getRepository(User).find({
-    select: { userId: true },
-    where: { role: UserRole.ADMIN, accountStatus: UserAccountStatus.ACTIVE },
-  });
-  for (const admin of admins) {
+  for (const adminId of await activeAdminIds()) {
     rows.push({
       ...base,
-      recipientId: admin.userId,
+      recipientId: adminId,
       body: clip(`Đánh giá xong ${run.totalStudents} sinh viên · ${describeCounts(total)}`, 300),
       link: `/admin/evaluations/${run.id}`,
     });
@@ -176,6 +214,8 @@ export async function notifyEvaluationCompleted(
 
 export interface UpdateNotificationDto {
   id: string;
+  /** Loại thông báo — chuông chọn biểu tượng. */
+  topic: UpdateNotificationKind;
   title: string;
   body: string;
   link: string;
@@ -195,6 +235,7 @@ export async function listUpdateNotifications(
   return {
     items: rows.map((n) => ({
       id: n.id,
+      topic: n.kind,
       title: n.title,
       body: n.body,
       link: n.link,

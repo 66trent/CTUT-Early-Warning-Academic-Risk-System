@@ -16,6 +16,7 @@ require_once($CFG->dirroot . '/mod/resource/lib.php');
 require_once($CFG->dirroot . '/mod/attendance/lib.php');
 require_once($CFG->dirroot . '/mod/attendance/locallib.php');
 require_once($CFG->dirroot . '/mod/attendance/classes/structure.php');
+require_once($CFG->dirroot . '/mod/attendance/renderhelpers.php');
 // Nạp ở phạm vi toàn cục: các file này dùng $CFG không khai báo global (nạp trong hàm sẽ hỏng đường dẫn).
 require_once($CFG->dirroot . '/grade/export/lib.php');
 require_once($CFG->dirroot . '/grade/export/xls/grade_export_xls.php');
@@ -196,7 +197,7 @@ function d_run_action(stdClass $ctx, array $a, string $ip): void {
         case 'quizstart':
             \core\session\manager::set_user($user);
             $q = $ctx->quizzes[$a['qi']];
-            $attempt = quiz_prepare_and_start_new_attempt(\mod_quiz\quiz_settings::create($q->id, $user->id), 1, null,
+            $attempt = quiz_prepare_and_start_new_attempt(quiz::create($q->id, $user->id), 1, null,
                 false, [], [], $user->id);
             $ctx->attempts[$user->id . '-' . $a['qi']] = (int) $attempt->id;
             $DB->update_record('quiz_attempts', (object) ['id' => $attempt->id, 'timestart' => $t, 'timemodified' => $t]);
@@ -241,7 +242,7 @@ function d_view_cm(stdClass $course, int $cmid, string $mod): void {
 
 /** Trả lời đúng $correct câu đầu rồi nộp + chấm (như ewars_seed_demo.php). */
 function d_submit_attempt(int $attemptid, int $correct, int $finish): void {
-    $attemptobj = \mod_quiz\quiz_attempt::create($attemptid);
+    $attemptobj = quiz_attempt::create($attemptid);
     $postdata = [];
     foreach ($attemptobj->get_slots() as $slot) {
         $qa = $attemptobj->get_question_attempt($slot);
@@ -253,8 +254,7 @@ function d_submit_attempt(int $attemptid, int $correct, int $finish): void {
         }
     }
     $attemptobj->process_submitted_actions($finish, false, $postdata);
-    $attemptobj->process_submit($finish, false);
-    $attemptobj->process_grade_submission($finish);
+    $attemptobj->process_finish($finish, false);
 }
 
 /**
@@ -337,7 +337,7 @@ function d_export_attendance(stdClass $course, string $variant): void {
             foreach (array_keys($ident) as $opt) {
                 $row[] = $user->$opt;
             }
-            $cells = new \mod_attendance\output\user_sessions_cells_text($reportdata, $user);
+            $cells = new user_sessions_cells_text_generator($reportdata, $user);
             $row = array_merge($row, $cells->get_cells(true));
             $summary = $reportdata->summary->get_taken_sessions_summary_for($user->id);
             foreach ($reportdata->statuses as $sts) {
@@ -385,7 +385,7 @@ function d_backup(stdClass $course, stdClass $user, array $set, string $dest): a
 
 /** Xuất 1 file như giảng viên tải về (đi đúng mã các trang tải của Moodle; in ra stdout). */
 function d_export(stdClass $course, stdClass $teacher, string $what): void {
-    global $PAGE;
+    global $CFG, $PAGE;
     \core\session\manager::set_user($teacher);
     $PAGE->set_course($course);
     if ($what === 'logs') {
@@ -400,8 +400,12 @@ function d_export(stdClass $course, stdClass $teacher, string $what): void {
     } else if (str_starts_with($what, 'att-')) {
         d_export_attendance($course, $what);
     } else if ($what === 'grades') {
-        // Điểm → Xuất → Excel (mặc định: mọi cột điểm, điểm thật, chỉ ghi danh đang hoạt động).
-        $export = new grade_export_xls($course, 0, (object) ['display' => ['real' => GRADE_DISPLAY_TYPE_REAL],
+        // Điểm → Xuất → Excel (mặc định: mọi cột điểm, điểm thật, chỉ ghi danh đang hoạt động). Form của Moodle gửi
+        // danh sách cột theo thứ tự sổ điểm; không gửi thì cột xếp theo thứ tự ghi trong CSDL, 2 bài trùng tên bị đảo.
+        $items = (new grade_seq($course->id, (bool) grade_get_setting($course->id, 'aggregationposition',
+            $CFG->grade_aggregationposition)))->items;
+        $export = new grade_export_xls($course, 0, (object) ['itemids' => array_fill_keys(array_column($items, 'id'), 1),
+            'display' => ['real' => GRADE_DISPLAY_TYPE_REAL],
             'decimals' => 2, 'export_onlyactive' => 1, 'export_feedback' => 0]);
         $export->print_grades();
     } else {

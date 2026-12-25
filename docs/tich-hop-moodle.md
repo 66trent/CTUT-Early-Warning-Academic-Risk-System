@@ -2,6 +2,7 @@
 
 > Yêu cầu của giảng viên: lấy dữ liệu **điểm danh, bài trắc nghiệm, bài thực hành** từ Moodle (mã nguồn mở, trường đang dùng) và kết nối gần thời gian thực với CTUT-EWARS.
 > Trạng thái: 10a–10c đã làm (2026-11), **viết lại phần đọc dữ liệu ở Phase 18 (2026-12-22) — mục 0b là cách đang chạy**. Mục 0, 2, 3 và các chỗ nhắc "12 luật / quy đổi tiết / 3 lô / 11 hàm" bên dưới là thiết kế Phase 10, giữ để tra lý do.
+> **Phiên bản (2026-12-25):** trường đang chạy Moodle **4.1.22+ (Build: 20251212)**, giao diện mặc định tiếng Việt. Moodle của nhóm trong Docker đã chuyển từ 5.3 về đúng bản này; plugin `local_ewars` chạy từ 4.1 trở lên (mục 7b). Các chỗ ghi 5.3 bên dưới là nghiên cứu ban đầu.
 > Căn cứ: đọc trực tiếp mã nguồn `moodle/moodle` (nhánh `main` = 6.0dev, bản ổn định mới nhất `MOODLE_503_STABLE` = Moodle 5.3 LTS, phát hành 05/10/2026) và plugin điểm danh `danmarsden/moodle-mod_attendance` (nhánh `MOODLE_503_STABLE`, bản 2026090300, "Requires 5.3").
 
 ## 0. Trả lời ngắn
@@ -104,7 +105,7 @@ Moodle 5.3 (+ mod_attendance, + local_ewars)
 - Plugin dùng **adhoc task** (không gửi ngay trong lúc sinh viên bấm nộp → không làm chậm Moodle); EWARS chết thì nhiệm vụ tự thử lại; đồng bộ đêm vá phần còn sót.
 - **Chỉ đọc**: external service chỉ chứa hàm loại `read` → EWARS không bao giờ ghi vào Moodle.
 
-### 4a. Hai chế độ: Tự động và Chạy tay (người dùng chốt 2026-11-07)
+### 4a. Hai chế độ: Tự động và Chạy tay (người dùng chốt 2026-11-07; cách bật đổi ở Phase 18b — mục 9d)
 
 | | **Tự động** | **Chạy tay** |
 |---|---|---|
@@ -113,7 +114,7 @@ Moodle 5.3 (+ mod_attendance, + local_ewars)
 | Chạy đánh giá | Tự chạy ngay sau nạp (gom các sự kiện trong ~1 phút thành 1 lần chạy) | Như hiện nay: chạy sau xác nhận, hoặc Admin bấm **Chạy đánh giá** |
 | Dùng khi | Vận hành hằng ngày, trình diễn "thời gian thực" | Lần kết nối đầu, kiểm tra trước khi bật tự động, khi nghi dữ liệu Moodle sai |
 
-Chọn chế độ ở trang **Kết nối Moodle**, theo từng khóa học liên kết (mặc định Chạy tay khi mới liên kết → Admin xem trước lần đầu rồi bật Tự động). Ở chế độ Tự động, Admin vẫn bấm Đồng bộ ngay được. Chế độ Tự động vẫn chạy khi `DEMO_MODE=true` (học kỳ Moodle demo theo ngày thật, mốc đánh giá = bây giờ) — khác với nạp file demo (không tự chạy).
+Chọn chế độ ở trang **Kết nối Moodle**: đặt quy tắc nhận lớp 1 lần thì lớp mới tự vào chế độ Tự động; đổi riêng hoặc đổi nhiều lớp 1 lần ở bảng Lớp học phần (Phase 18b — trước đó phải bật từng khóa và xác nhận tay lần đầu). Ở chế độ Tự động, Admin vẫn bấm Đồng bộ ngay được. Chế độ Tự động vẫn chạy khi `DEMO_MODE=true` (học kỳ Moodle demo theo ngày thật, mốc đánh giá = bây giờ) — khác với nạp file demo (không tự chạy).
 
 ### 4b. Sự kiện Moodle → việc EWARS làm
 
@@ -155,19 +156,29 @@ Lô nguồn Moodle **không hoàn tác** (Moodle là nguồn sự thật, lần 
 
 ## 7. Môi trường demo
 
-- Thêm Moodle 5.3 + `mod_attendance` + `local_ewars` vào `docker-compose.yml` (profile riêng `moodle`, cổng chỉ `127.0.0.1`, thêm ~1–2 GB RAM).
+- Thêm Moodle (từ 2026-12-25: 4.1.22+, trước đó 5.3) + `mod_attendance` + `local_ewars` vào `docker-compose.yml` (profile riêng `moodle`, cổng chỉ `127.0.0.1`, thêm ~1–2 GB RAM).
 - Script dựng dữ liệu Moodle demo: tạo khóa học (ID number = mã lớp học phần), tài khoản sinh viên (ID number = MSSV demo), ghi danh, bài trắc nghiệm, bài thực hành, buổi điểm danh — chủ yếu bằng web service (`core_user_create_users`, `enrol_manual_enrol_users`, `mod_attendance_add_session`, `mod_attendance_update_user_status`…), phần tạo bài bằng script CLI PHP của Moodle.
 - **Tự làm tay** (mục 9.6): tài liệu `docs/huong-dan-moodle.md` hướng dẫn từng bước trên Moodle — tạo khóa học (Course ID number = mã lớp học phần), tạo tài khoản sinh viên (ID number = MSSV có trong EWARS), ghi danh, thêm hoạt động Attendance + buổi học + điểm danh, thêm Quiz (có hạn nộp) và Assignment (có hạn nộp), đăng nhập sinh viên làm bài/nộp bài; rồi bên EWARS: liên kết khóa học → Đồng bộ ngay / bật Tự động.
 - **Xung đột ngày**: bộ demo v3 nằm ở `HK1_2025` (18/08–28/12/2025, mốc trong quá khứ); dữ liệu Moodle tạo hôm nay mang ngày 2026 → `TERM_MISMATCH`. → Demo Moodle cần **học kỳ demo riêng theo ngày thật** (VD HK1 2026–2027) và lớp học phần riêng, không đụng kịch bản v3 đã kiểm thử.
 - Màn trình diễn: sinh viên làm bài/nộp bài trên Moodle, giảng viên điểm danh vắng → ~1 phút sau CVHT thấy cảnh báo mới + chuông + email MailHog.
 - Test tự động KHÔNG phụ thuộc Moodle thật: máy chủ giả trả JSON mẫu ghi lại từ Moodle 5.3 Docker (test hợp đồng cho từng mapper + test tích hợp đồng bộ → so khớp bảng nguồn).
 
+## 7b. Khác biệt Moodle 4.1 (bản của trường) và 5.3
+
+| Chỗ khác | Ở 4.1 | Đã xử lý |
+|---|---|---|
+| Lớp web service `core_external\*` | Chưa có (thêm từ 4.2), còn ở phạm vi toàn cục | `local_ewars/compat.php` đặt bí danh, 1 bộ mã chạy cả hai |
+| Hạn nộp của trắc nghiệm (`quiz.duedate`) | Không có | Lấy giờ đóng bài |
+| Thư mục web | Cả thư mục gốc, không có `public/` | Script CLI gắn ở `/var/www/ewars-cli`, ngoài thư mục web |
+| PHP · PostgreSQL | 7.4–8.1 · từ 12 | PHP 8.1, PostgreSQL 16; plugin không dùng cú pháp mới hơn PHP 7.4 |
+| Nhãn cột file xuất tiếng Việt | "Mã số ID", "Tên đệm và tên", "Tên đầy đủ" | Lệnh ghép nhận cả tiếng Anh lẫn tiếng Việt (`docs/rules/12`) |
+
 ## 8. Giới hạn đã biết
 
 1. 1 khóa Moodle gộp nhiều lớp học phần (meta course / nhóm) → bản đầu chưa tách; mỗi khóa = 1 lớp học phần.
 2. Gia hạn/ngoại lệ riêng của bài trắc nghiệm (`mod_quiz_get_overrides` cần quyền quản lý) chưa xét — chỉ xét gia hạn bài thực hành.
 3. "Vắng một phần buổi" (trường nhập số tiết) không có trong Moodle — chỉ tính cả buổi theo trạng thái.
-4. Moodle cũ hơn 5.3 không có `duedate` của trắc nghiệm → dùng `timeclose`; hỗ trợ tối thiểu 4.5 LTS (bản cũ dùng `mod_quiz_get_user_attempts`).
+4. Moodle cũ hơn 5.3 (có bản 4.1 của trường) không có hạn nộp riêng cho trắc nghiệm → lấy giờ đóng bài (`timeclose`). Hỗ trợ tối thiểu Moodle 4.1.
 5. Kết quả học phần vẫn nạp file (điểm chính thức không nằm trong Moodle).
 6. "Thời gian thực" = ~1 phút (cron Moodle) với plugin, 5–10 phút nếu chỉ kéo định kỳ.
 7. Buổi điểm danh theo nhóm (groupid ≠ 0) tính cho cả lớp — chưa đọc danh sách nhóm.
@@ -180,7 +191,7 @@ Lô nguồn Moodle **không hoàn tác** (Moodle là nguồn sự thật, lần 
 ## 9. Đã chốt với người dùng (2026-11-07)
 
 1. Cách kết nối: **kéo định kỳ + plugin `local_ewars` đẩy sự kiện** (làm kéo trước, plugin sau).
-2. Moodle để làm và demo: **tự dựng Moodle 5.3 Docker** + học kỳ demo riêng theo ngày thật; không đụng bộ demo v3 / kịch bản 9c.
+2. Moodle để làm và demo: **tự dựng Moodle Docker** (5.3 lúc đầu, 4.1.22+ từ 2026-12-25) + học kỳ demo riêng theo ngày thật; không đụng bộ demo v3 / kịch bản 9c.
 3. Dữ liệu vào: **cả 2 chế độ Tự động và Chạy tay** (mục 4a). Tự động = có dữ liệu mới trên Moodle (điểm danh, bài mới, bài nộp) → kéo về → đánh giá ngay; thêm job hẹn giờ lúc hết hạn nộp (mục 4c).
 4. Điểm danh: **lấy từ Moodle Attendance, quy đổi phút → tiết**: **1 tiết = 50 phút** (người dùng xác nhận 2026-11-07), ký hiệu mặc định `E` có phép, `A` không phép, `P`/`L` có mặt — cả hai cấu hình được; nạp file điểm danh vẫn dùng song song.
 5. Học kỳ demo Moodle **theo ngày thật** (giá trị demo, đề xuất `HK1_2026` 17/08–27/12/2026, `isCurrent`), tách khỏi bộ v3 (`HK1_2025`).
@@ -212,6 +223,17 @@ Quyết định kỹ thuật kèm theo (rà code 10b):
 - Gom: sự kiện đánh dấu khóa "có thay đổi" + 1 job trễ 30 giây / học kỳ; đánh giá tự gộp nhờ chống trùng lần chạy đang chờ.
 - Job hạn nộp: `hạn + 5 phút` (kể cả hạn gia hạn riêng); đổi hạn không cần hủy job — job cũ thấy hạn đã đổi thì bỏ qua.
 - Moodle chặn gọi ra địa chỉ nội bộ / cổng lạ (cURL security) → `moodle:setup` khai báo host + cổng EWARS cho bản demo; chạy thật qua HTTPS 443 không vướng.
+
+### 9d. Chốt ở Phase 18b (người dùng duyệt 2026-12-23) — thay 9b.2, 9c "bật Tự động chỉ khi đã xác nhận"
+
+1. **Tự nhận lớp**: Admin chọn danh mục Moodle của học kỳ 1 lần; khóa thuộc danh mục đó (kể cả danh mục con), có mã 12 chữ số, bắt đầu trong học kỳ → tự nối, tự đồng bộ. Lớp mở thêm được nhận trong 10 phút. Lớp Admin đã tắt thì không tự bật lại.
+2. **1 cổng kiểm tra cho mọi lần nhập, kể cả lần đầu**: lỗi ≤ 10% và mọi ký hiệu điểm danh đã rõ → tự nhập; không đạt → chờ Admin ở mục "Cần xử lý" + chuông.
+3. **1 bảng ký hiệu điểm danh chung của trường**: ký hiệu đã xác nhận ở 1 lớp dùng cho mọi lớp; chỉ hỏi ký hiệu lạ.
+4. **Mỗi lớp 1 đợt nhập, chạy độc lập**: lớp vướng không chặn lớp khác. Nhiều lớp cùng nhập → gom 1 lần đánh giá (chờ 15 giây); 1 lớp đổi lẻ → đánh giá ngay.
+5. **Moodle không trả lời**: gọi thử trước, treo giữa chừng thì dừng sau 2 lớp; chuông "Mất kết nối" 1 lần, có lại kết nối thì chuông lần nữa và tự đọc bù.
+6. **Mốc đánh giá tự động** không vượt ngày kết thúc học kỳ (`08`).
+
+Đo trên máy phát triển (2026-12-23, dữ liệu mô phỏng HK2_2025): từ lúc điểm danh trên Moodle tới lúc đánh giá xong — 1 lớp đổi: 33–34 giây (3 lần thử), 2 lớp đổi cùng lúc: 49 giây (2 lần), EWARS lỡ 1 sự kiện và Moodle phải gửi lại: 96 giây (1 lần). Trong đó 30 giây là thời gian gom sự kiện. Ít lần thử, chỉ để biết cỡ độ trễ; không phải cam kết hiệu năng.
 
 ## 10. Kế hoạch dự kiến (sau khi chốt)
 

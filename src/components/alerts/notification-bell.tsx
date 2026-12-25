@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, RefreshCw } from 'lucide-react';
+import { Bell, CircleAlert, PlugZap, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SeverityBadge } from '@/components/domain/severity-badge';
@@ -31,6 +31,15 @@ const TOAST_MS = 20_000;
 
 type Item =
   ({ kind: 'ALERT' } & InAppNotificationDto) | ({ kind: 'UPDATE' } & UpdateNotificationDto);
+
+/** Biểu tượng theo loại thông báo cập nhật (mất kết nối, cần xem nổi bật hơn). */
+function UpdateIcon({ topic }: { topic: UpdateNotificationDto['topic'] }) {
+  if (topic === 'MOODLE_DOWN')
+    return <PlugZap className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />;
+  if (topic === 'MOODLE_REVIEW')
+    return <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />;
+  return <RefreshCw className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />;
+}
 
 const keyOf = (i: Item) => (i.kind === 'ALERT' ? `a-${i.notificationId}` : `u-${i.id}`);
 
@@ -152,7 +161,7 @@ export function NotificationBell({ allHref }: { allHref: string }) {
             {n.kind === 'UPDATE' ? (
               <>
                 <span className="flex items-start gap-2 text-sm font-medium">
-                  <RefreshCw className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                  <UpdateIcon topic={n.topic} />
                   {n.title}
                 </span>
                 <span className="text-xs text-muted-foreground">

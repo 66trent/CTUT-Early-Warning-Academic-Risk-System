@@ -1,6 +1,6 @@
 # Báo cáo kiểm tra chéo — Mạng máy tính
 
-Mã lớp học phần: **010100089202** · Moodle 5.3 (Build: 20261005) · bộ ghép 1.0.0
+Mã lớp học phần: **010100089202** · Moodle 4.1.22+ (Build: 20251212) · bộ ghép 1.0.0
 
 ## Nguồn
 
@@ -8,7 +8,7 @@ Mã lớp học phần: **010100089202** · Moodle 5.3 (Build: 20261005) · bộ
 - Điểm danh: `docs\du-lieu\HK2_2025\tep-giang-vien\010100089202\diem-danh.xlsx`
 - Sổ điểm: `docs\du-lieu\HK2_2025\tep-giang-vien\010100089202\so-diem.xlsx`
 - Nhật ký: `docs\du-lieu\HK2_2025\tep-giang-vien\010100089202\nhat-ky.xlsx`
-- Sao lưu lúc: 2026-12-22 16:25 · nhật ký phủ 2025-12-26 09:00 → 2026-12-22 16:25 (14637 sự kiện) · sổ điểm tải lúc 2026-12-22 16:25
+- Sao lưu lúc: 2026-12-25 12:41 · nhật ký phủ 2025-12-26 09:00 → 2026-12-25 12:41 (14439 sự kiện) · sổ điểm tải lúc 2026-12-25 12:41
 
 ## Đối chiếu số lượng
 
@@ -43,7 +43,7 @@ Mã: `ATTENDANCE_NOTES`
 - "←": 4 ô
 - "User enrolment starts #.##.####": 11 ô
 
-## Bộ dữ liệu chuẩn đã ghi
+## Bộ dữ liệu đã ghi
 
 | File | Số dòng |
 |---|---:|

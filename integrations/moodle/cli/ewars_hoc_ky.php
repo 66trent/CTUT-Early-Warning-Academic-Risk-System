@@ -7,8 +7,10 @@
 // Chạy trong container (npm run moodle:hoc-ky lo việc này):
 //   --chuan-bi                 xóa khóa của lần dựng trước, tạo danh mục + tài khoản
 //   --khoa=<mã lớp học phần>   dựng 1 khóa + mô phỏng (các khóa chạy song song được)
+//   --mat-khau                 chỉ đặt lại mật khẩu mọi tài khoản mô phỏng = MOODLE_DEMO_PASSWORD (không đụng khóa)
 //   --ket-thuc                 bật lại cron + ghi nhật ký theo gói sau khi dựng xong mọi khóa
-//   --khoa=<mã> --xuat=logs|att-full|grades   in 1 file như giảng viên tải (stdout)
+//   --khoa=<mã> --xuat=logs|att-full|grades [--ngon-ngu=en]   in 1 file như giảng viên tải (stdout), mặc định giao
+//                              diện tiếng Việt như Moodle của trường
 //   --khoa=<mã> --xuat=backup                 sao lưu như giảng viên (không kèm sinh viên) → stdout
 // KHÔNG dùng cho Moodle thật.
 
@@ -21,7 +23,7 @@ require(__DIR__ . '/lib_mo_phong.php');
 /** Tiền tố Course ID number khi đang dựng → plugin local_ewars chưa gửi hàng chục nghìn sự kiện sang EWARS. */
 const H_TAM = 'TAM-';
 
-[$options] = cli_get_params(['hoc-ky' => 'HK2_2025', 'chuan-bi' => false, 'ket-thuc' => false, 'khoa' => '', 'xuat' => '', 'hat-giong' => 2026], []);
+[$options] = cli_get_params(['hoc-ky' => 'HK2_2025', 'chuan-bi' => false, 'mat-khau' => false, 'ket-thuc' => false, 'khoa' => '', 'xuat' => '', 'ngon-ngu' => 'vi', 'hat-giong' => 2026], []);
 set_exception_handler(function (Throwable $e): void {
     fwrite(STDERR, 'LỖI: ' . $e->getMessage() . PHP_EOL . $e->getTraceAsString() . PHP_EOL);
     exit(1);
@@ -37,6 +39,10 @@ if ($options['chuan-bi']) {
     h_prepare($spec, $roster);
     exit(0);
 }
+if ($options['mat-khau']) {
+    h_passwords($spec, $roster);
+    exit(0);
+}
 if ($options['ket-thuc']) {
     set_config('buffersize', 50, 'logstore_standard');
     set_config('cron_enabled', 1);
@@ -48,7 +54,7 @@ if (!$cfg) {
     throw new coding_exception('Không có khóa ' . $options['khoa'] . ' trong khoa-hoc.json');
 }
 if ($options['xuat'] !== '') {
-    h_export($cfg, $options['xuat']);
+    h_export($cfg, $options['xuat'], $options['ngon-ngu']);
 } else {
     h_seed($spec, $cfg, $roster, (int) $options['hat-giong']);
 }
@@ -95,12 +101,13 @@ function h_prepare(stdClass $spec, array $roster): void {
         core_course_category::create(['name' => $spec->danh_muc->ten, 'idnumber' => $spec->danh_muc->ma]);
     }
     $generator = new testing_data_generator();
-    $upsert = function (string $username, array $fields) use ($DB, $generator): void {
-        $fields += ['timezone' => DRILL_TZ, 'lang' => 'en'];
+    $password = h_demo_password();
+    $upsert = function (string $username, array $fields) use ($DB, $generator, $password): void {
+        $fields += ['timezone' => DRILL_TZ, 'lang' => 'vi'];
         if ($id = $DB->get_field('user', 'id', ['username' => $username])) {
             $DB->update_record('user', (object) (['id' => $id] + $fields));
         } else {
-            $generator->create_user(['username' => $username, 'password' => generate_password(20)] + $fields);
+            $generator->create_user(['username' => $username, 'password' => $password] + $fields);
         }
     };
     foreach ($spec->khoa as $k) {
@@ -110,7 +117,30 @@ function h_prepare(stdClass $spec, array $roster): void {
     foreach ($roster as $s) {
         $upsert(strtolower($s->mssv), ['idnumber' => $s->mssv, 'lastname' => $s->ho, 'firstname' => $s->ten, 'email' => $s->email]);
     }
+    h_passwords($spec, $roster);
     d_log('OK: ' . count($roster) . ' sinh viên, ' . count($spec->khoa) . ' giảng viên');
+}
+
+/** Mật khẩu chung của giảng viên + sinh viên mô phỏng (docs/huong-dan-moodle.md mục 3), đọc từ .env qua container. */
+function h_demo_password(): string {
+    $password = (string) getenv('MOODLE_DEMO_PASSWORD');
+    if ($password === '') {
+        throw new coding_exception('Thiếu MOODLE_DEMO_PASSWORD trong .env (điền xong chạy lại npm run moodle:up)');
+    }
+    return $password;
+}
+
+/** Đặt mật khẩu chung cho mọi tài khoản mô phỏng ĐANG CÓ; không đụng admin, tài khoản dịch vụ, khóa học. */
+function h_passwords(stdClass $spec, array $roster): void {
+    global $DB;
+    $usernames = array_merge(array_map(fn($k) => $k->gv->ten_dang_nhap, $spec->khoa),
+        array_map(fn($s) => strtolower($s->mssv), array_values($roster)));
+    [$in, $params] = $DB->get_in_or_equal(array_unique($usernames), SQL_PARAMS_NAMED);
+    $where = "username {$in} AND auth = :auth AND deleted = 0";
+    $params['auth'] = 'manual';
+    // Cùng 1 mật khẩu nên băm 1 lần (băm riêng 331 lần mất hơn 20 giây).
+    $DB->set_field_select('user', 'password', hash_internal_user_password(h_demo_password()), $where, $params);
+    d_log('OK: đặt mật khẩu MOODLE_DEMO_PASSWORD cho ' . $DB->count_records_select('user', $where, $params) . ' tài khoản');
 }
 
 // ═════════════════════════════════════════════════════════════════════════════════════════════════
@@ -273,7 +303,9 @@ function h_seed(stdClass $spec, stdClass $k, array $roster, int $seed): void {
     foreach ($k->tai_lieu as $i => $name) {
         $w = $i + 1;
         $r = $generator->create_module('resource', ['course' => $course->id, 'section' => 1, 'name' => "Tuần {$w}: {$name}", 'intro' => $name]);
-        $added = h_at($spec, $w, $k->thu, $k->gio) - d_rint(1, 3) * DAYSECS + d_rint(0, 6) * HOURSECS;
+        // Giờ đăng ghi sẵn trong khoa-hoc.json, không bốc ngẫu nhiên: Moodle cũng dùng mt_rand() khi tạo hoạt động, nên
+        // bốc ở đây thì mỗi phiên bản Moodle ra một bộ dữ liệu khác.
+        $added = d_ts($k->tai_lieu_dang[$i]);
         $resources[$w] = (object) ['cmid' => (int) $r->cmid, 'added' => $added];
         h_added($ctx, $resources[$w]->cmid, $added);
     }
@@ -614,7 +646,7 @@ function h_run(stdClass $ctx, array $a, string $ip): void {
 // XUẤT 4 FILE NHƯ GIẢNG VIÊN
 // ═════════════════════════════════════════════════════════════════════════════════════════════════
 
-function h_export(stdClass $k, string $what): void {
+function h_export(stdClass $k, string $what, string $lang): void {
     global $DB, $CFG;
     $course = $DB->get_record('course', ['idnumber' => $k->ma], '*', MUST_EXIST);
     $teacher = $DB->get_record('user', ['username' => $k->gv->ten_dang_nhap], '*', MUST_EXIST);
@@ -625,5 +657,6 @@ function h_export(stdClass $k, string $what): void {
         readfile($path);
         return;
     }
+    force_current_language($lang);
     d_export($course, $teacher, $what);
 }

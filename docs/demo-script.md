@@ -31,16 +31,16 @@ npm run demo:reset -- --yes --evaluate=3
 | 6 | GV001 → **Ma trận lớp** → `KTPM2411911` | Mở cảnh báo Rất cao | Vắng 4/15 buổi = 26,7%, vượt ngưỡng 20% của quy chế; bỏ 3/11 bài; mỗi lý do kèm việc nên làm |
 | 7 | GV001 → `KTPM2411903` | **Xác nhận đã xem** (gửi email bật sẵn) → MailHog → **Ghi can thiệp** | Thư chỉ gửi khi Cố vấn bấm, không có điểm ưu tiên hay mức cảnh báo |
 | 8 | Sinh viên KTPM2411903 | Tải lại trang | Chỉ thấy cảnh báo sau khi Cố vấn xác nhận |
-| 9 | Admin → **Kết nối Moodle** → Học kỳ 2, 2025–2026 | Bật đồng bộ khóa Hệ điều hành → **Đồng bộ ngay** → **Xác nhận nhập** → **Bật Tự động** | Khoảng 6.900 dòng, 0 lỗi; đọc thẳng Moodle ra đúng dữ liệu như 4 file |
-| 10 ★ | Moodle hoặc terminal | Điểm danh vắng `KTPM2411905` ở buổi gần nhất (lệnh bên dưới) | 1–2 phút sau: chuông ở Admin và GV001; 905 từ 2 lên 3/15 buổi vắng, mức Trung bình lên Cao (đúng 20%, chưa vượt ngưỡng cấm thi) |
+| 9 | Admin → **Kết nối Moodle** → Học kỳ 2, 2025–2026 | Mục Nhận lớp tự động → **Bật nhận lớp tự động** → danh mục "Học kỳ 2, 2025–2026" đã chọn sẵn → lưu. Chờ khoảng 1 phút, không bấm gì thêm | 5 lớp tự vào, khoảng 32.000 dòng, 0 lỗi; cột Đối chiếu ghi Khớp. Đọc luồng 5 bước từ trái sang phải: Moodle → Sự kiện → Kiểm tra → Đã nhập → Cảnh báo |
+| 10 ★ | Moodle hoặc terminal | Điểm danh vắng `KTPM2411905` ở buổi gần nhất (lệnh bên dưới) | Thường 1–2 phút sau: dòng "1 lượt điểm danh" tự hiện ở mục Vừa diễn ra, chuông ở Admin và GV001. Bấm vào dòng đó: 905 từ Có mặt sang Vắng không phép, 3/15 buổi vắng, mức Trung bình lên Cao (đúng 20%, chưa vượt ngưỡng cấm thi). Chỉ vào dòng "Từ lúc Moodle có thay đổi đến lúc đánh giá xong" |
 | 11 | Admin → **Nhật ký hệ thống** | Lọc "Đồng bộ Moodle tự động" | Mọi thao tác ghi lại, không sửa / xóa |
 
-Bước 9–10 làm cuối: lần đánh giá tự động dùng dữ liệu cả học kỳ nên số cảnh báo sẽ khác mốc tuần 15.
+Bước 9–10 làm cuối: lần đánh giá tự động tính đến ngày kết thúc học kỳ (17/05/2026) nên số cảnh báo khác mốc tuần 15 — 220 cảnh báo đang mở thành 245 (25 cảnh báo mới).
 
 Lệnh bước 10 (thay cho thao tác trên giao diện Moodle; đổi `A` thành `P` để trả lại):
 
 ```bash
-docker compose --profile moodle exec -u www-data moodle php /var/www/html/ewars-cli/ewars_simulate.php --course=010100089102 --absent=KTPM2411905 --status=A
+docker compose --profile moodle exec -u www-data moodle php /var/www/ewars-cli/ewars_simulate.php --course=010100089102 --absent=KTPM2411905 --status=A
 ```
 
 Chuông chậm quá 2 phút: Admin → Kết nối Moodle → **Đồng bộ ngay**.
@@ -68,7 +68,9 @@ Lệnh in số em mới bị báo mỗi tuần; số dấu hiệu từng tuần 
 | Luật có biết trước tương lai không? | Mỗi mốc chỉ dùng dữ liệu tới hết mốc đó; test thêm dữ liệu tương lai, kết quả không đổi |
 | Cả lớp nghỉ, giảng viên quên điểm danh? | Khóa Hệ điều hành có 1 buổi quên mở và 1 buổi quên điểm danh: không tính là vắng cho em nào, nhưng vẫn nằm trong tổng 15 buổi nên không đẩy ai qua ngưỡng cấm thi (VD `KTPM2411901` vắng 3/15 = đúng 20%: mức Cao, không phải Rất cao); báo ở mục chất lượng dữ liệu |
 | Bài theo nhóm? | Khóa Mạng máy tính chia 2 nhóm: em nhóm này không bị tính bài và buổi của nhóm kia |
-| Moodle chết hay EWARS chết? | Lịch 10 phút và lịch mỗi đêm kéo bù; lỗi 1 khóa không chặn khóa khác |
+| Moodle chết hay EWARS chết? | Moodle không trả lời: chuông báo Admin, dữ liệu đã nhập vẫn dùng bình thường, có lại kết nối thì tự đọc bù. EWARS tắt: Moodle tự gửi lại, lịch 10 phút và lịch mỗi đêm kéo bù. Lỗi 1 lớp không chặn lớp khác |
+| Cả khoa vài trăm lớp thì bấm đến bao giờ? | Không bấm từng lớp: đặt quy tắc theo danh mục Moodle 1 lần mỗi học kỳ, lớp mới tự vào. Admin chỉ xử lý lớp nhiều lỗi hoặc có ký hiệu điểm danh lạ |
+| Hệ thống có sửa gì trên Moodle không? | Không, chỉ gọi 4 hàm đọc. Không lấy họ tên, địa chỉ IP |
 | Hiệu năng, sao lưu, bảo mật? | `docs/bao-cao/02-hieu-nang.md`, `03-sao-luu-khoi-phuc.md`, `01-ra-soat-bao-mat.md` |
 
 ## Sau buổi trình bày

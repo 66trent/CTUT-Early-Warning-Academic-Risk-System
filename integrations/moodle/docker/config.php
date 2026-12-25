@@ -24,6 +24,7 @@ $CFG->wwwroot = in_array($requesthost, $allowedhosts, true)
     : (getenv('MOODLE_WWWROOT') ?: 'http://localhost:8080');
 
 $CFG->dataroot  = '/var/www/moodledata';
+$CFG->langotherroot = '/var/www/moodle-lang';
 $CFG->admin     = 'admin';
 $CFG->directorypermissions = 02777;
 // Moodle demo không gửi email thật (EWARS dùng MailHog riêng).

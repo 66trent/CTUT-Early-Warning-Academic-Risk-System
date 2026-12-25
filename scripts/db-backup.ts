@@ -1,7 +1,8 @@
 /**
  * Sao lưu / khôi phục PostgreSQL qua container `postgres` của Docker Compose (docs/rules/01, 04).
  *
- *   npm run backup                      → backups/ewars-YYYYMMDD-HHmmss.dump (giữ 7 bản mới nhất)
+ *   npm run backup                      → backups/ewars-YYYYMMDD-HHmmss.dump (giữ 7 bản mới nhất,
+ *                                         đổi bằng biến BACKUP_KEEP)
  *   npm run restore -- <file>           → khôi phục vào DB THỬ `<db>_restore` (không đụng DB chính)
  *   npm run restore -- <file> --into-main --yes
  *                                       → GHI ĐÈ DB chính (dừng app + worker trước!)
@@ -23,7 +24,8 @@ import {
 import path from 'node:path';
 
 const BACKUP_DIR = path.resolve('backups');
-const KEEP = 7;
+/** Số bản tự động giữ lại; muốn giữ nhiều hơn thì đặt BACKUP_KEEP khi chạy (không nhận số < 1). */
+const KEEP = Math.max(1, Math.trunc(Number(process.env.BACKUP_KEEP)) || 7);
 const PREFIX = 'ewars-';
 
 function env(name: string): string {
@@ -76,7 +78,7 @@ async function backup(): Promise<void> {
   process.stdout.write(
     `Đã sao lưu ${file} (${sizeKb} KB, ${(Date.now() - started) / 1000} giây)\n`,
   );
-  // Chỉ xóa bản sao lưu tự động cũ (tên ewars-*.dump), giữ 7 bản mới nhất; không đụng file khác.
+  // Chỉ xóa bản sao lưu tự động cũ (tên ewars-*.dump), giữ KEEP bản mới nhất; không đụng file khác.
   const old = readdirSync(BACKUP_DIR)
     .filter((f) => f.startsWith(PREFIX) && f.endsWith('.dump'))
     .sort()

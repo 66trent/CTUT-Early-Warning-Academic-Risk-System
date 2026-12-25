@@ -9,6 +9,7 @@
       "nhom": { "tu_tuan": 4, "den_tuan": 11, "thu": 5, "gio": ["07:00", "13:00"], "phut": 150, "gioi_han": true },
       "hoc_lai": ["KHMT2411907", "KHMT2411931", "HTTT2411922"], "dang_ky_muon": 3,
       "tai_lieu": ["Tổng quan mạng máy tính", "Mô hình OSI và TCP/IP", "Tầng ứng dụng: HTTP, DNS", "Tầng vận chuyển: TCP, UDP", "Kiểm soát tắc nghẽn", "Địa chỉ IPv4", "Chia mạng con", "Định tuyến tĩnh", "Định tuyến động: RIP, OSPF", "Tầng liên kết dữ liệu", "Chuyển mạch và VLAN", "Mạng không dây", "NAT và DHCP", "An toàn mạng cơ bản", "Ôn tập cuối kỳ"],
+      "tai_lieu_dang": ["2026-01-02 13:00", "2026-01-09 07:00", "2026-01-16 13:00", "2026-01-25 09:00", "2026-01-31 13:00", "2026-02-22 13:00", "2026-02-28 11:00", "2026-03-06 07:00", "2026-03-15 09:00", "2026-03-20 11:00", "2026-03-27 09:00", "2026-04-04 13:00", "2026-04-10 07:00", "2026-04-19 07:00", "2026-04-26 12:00"],
       "bai_nop": [
         { "ten": "Bài tập 1: Phân tích gói tin HTTP", "tuan": 2, "han": 7 },
         { "ten": "Bài tập 2: Chia mạng con", "tuan": 7, "han": 7 },
@@ -33,6 +34,7 @@
       "hoc_lai": ["CNTT2411918", "KHDL2411940"], "dang_ky_muon": 2,
       "quen_mo_diem_danh": [7], "quen_diem_danh": [12],
       "tai_lieu": ["Tổng quan hệ điều hành", "Cấu trúc hệ điều hành", "Tiến trình", "Luồng", "Điều phối CPU", "Đồng bộ hóa tiến trình", "Bế tắc", "Quản lý bộ nhớ chính", "Bộ nhớ ảo", "Hệ thống tập tin", "Quản lý thiết bị lưu trữ", "Quản lý nhập xuất", "Bảo vệ và an toàn", "Hệ điều hành Linux", "Ôn tập cuối kỳ"],
+      "tai_lieu_dang": ["2026-01-05 16:00", "2026-01-10 17:00", "2026-01-17 14:00", "2026-01-26 19:00", "2026-02-01 15:00", "2026-02-22 14:00", "2026-02-28 13:00", "2026-03-09 15:00", "2026-03-15 16:00", "2026-03-23 14:00", "2026-03-28 14:00", "2026-04-06 16:00", "2026-04-11 15:00", "2026-04-19 18:00", "2026-04-27 15:00"],
       "bai_nop": [
         { "ten": "Bài tập Linux: Lệnh cơ bản", "tuan": 3, "han": 6 },
         { "ten": "Bài tập điều phối CPU", "tuan": 6, "han": 6 },
@@ -57,6 +59,7 @@
       "thu": 4, "gio": "07:00", "phut": 150, "so_buoi": 15, "diem_danh": "gv",
       "hoc_lai": ["CNTT2411925"], "dang_ky_muon": 2,
       "tai_lieu": ["Tổng quan hệ thống thông tin", "Vòng đời phát triển hệ thống", "Khảo sát yêu cầu", "Mô hình chức năng", "Sơ đồ luồng dữ liệu", "Mô hình thực thể kết hợp", "Chuẩn hóa dữ liệu", "Biểu đồ ca sử dụng", "Biểu đồ lớp", "Biểu đồ tuần tự", "Thiết kế kiến trúc", "Thiết kế giao diện", "Thiết kế cơ sở dữ liệu", "Kiểm thử và triển khai", "Ôn tập cuối kỳ"],
+      "tai_lieu_dang": ["2026-01-05 10:00", "2026-01-12 10:00", "2026-01-20 10:00", "2026-01-27 09:00", "2026-02-02 09:00", "2026-02-23 12:00", "2026-03-03 12:00", "2026-03-10 10:00", "2026-03-15 12:00", "2026-03-24 12:00", "2026-03-31 13:00", "2026-04-05 09:00", "2026-04-14 10:00", "2026-04-20 12:00", "2026-04-28 09:00"],
       "bai_nop": [
         { "ten": "Phiếu khảo sát yêu cầu", "tuan": 4, "han": 10 },
         { "ten": "Sơ đồ luồng dữ liệu và mô hình dữ liệu", "tuan": 8, "han": 10 },
@@ -72,6 +75,7 @@
       "nhom": { "tu_tuan": 0, "den_tuan": 0, "gioi_han": false },
       "hoc_lai": ["KTPM2411916", "KTPM2411944", "CNTT2411950"], "dang_ky_muon": 5, "gia_han": 3,
       "tai_lieu": ["Tổng quan trí tuệ nhân tạo", "Không gian trạng thái", "Tìm kiếm mù", "Tìm kiếm có thông tin", "Thuật toán A*", "Trò chơi đối kháng", "Biểu diễn tri thức", "Logic mệnh đề", "Logic vị từ", "Suy diễn", "Tập mờ", "Học máy cơ bản", "Cây quyết định", "Mạng nơ-ron", "Ôn tập cuối kỳ"],
+      "tai_lieu_dang": ["2026-01-05 17:00", "2026-01-14 16:00", "2026-01-19 18:00", "2026-01-26 17:00", "2026-02-03 18:00", "2026-02-25 19:00", "2026-03-03 19:00", "2026-03-11 13:00", "2026-03-18 19:00", "2026-03-24 17:00", "2026-03-30 14:00", "2026-04-07 16:00", "2026-04-13 18:00", "2026-04-20 16:00", "2026-04-27 16:00"],
       "bai_nop": [
         { "ten": "Bài tập 1: Tìm kiếm theo chiều rộng và chiều sâu", "tuan": 3, "han": 7 },
         { "ten": "Bài tập 2: Thuật toán A*", "tuan": 6, "han": 7, "nhom2_them": 3 },
@@ -91,6 +95,7 @@
       "thu": 6, "gio": "07:00", "phut": 150, "so_buoi": 15, "diem_danh": "tu_bam",
       "hoc_lai": ["HTTT2411935", "KHMT2411914"], "dang_ky_muon": 1, "rut_giua_ky": 2, "gia_han": 1,
       "tai_lieu": ["Tổng quan dữ liệu lớn", "Hệ sinh thái Hadoop", "HDFS", "MapReduce", "Apache Hive", "Apache Spark", "Spark SQL", "Tiền xử lý dữ liệu", "Phân tích mô tả", "Gom cụm", "Phân lớp", "Luật kết hợp", "Dữ liệu dòng", "Trực quan hóa dữ liệu", "Ôn tập cuối kỳ"],
+      "tai_lieu_dang": ["2026-01-08 07:00", "2026-01-15 12:00", "2026-01-21 08:00", "2026-01-27 09:00", "2026-02-05 13:00", "2026-02-25 09:00", "2026-03-04 12:00", "2026-03-12 10:00", "2026-03-17 10:00", "2026-03-25 12:00", "2026-04-02 11:00", "2026-04-09 12:00", "2026-04-14 10:00", "2026-04-21 10:00", "2026-04-30 12:00"],
       "bai_nop": [
         { "ten": "Cài đặt môi trường Hadoop", "tuan": 3, "han": 7 },
         { "ten": "Đếm từ với MapReduce", "tuan": 5, "han": 7 },

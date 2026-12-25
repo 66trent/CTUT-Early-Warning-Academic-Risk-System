@@ -7,6 +7,7 @@ import { AdministrativeClass } from './entities/administrative-class.entity';
 import { AlertStateHistory } from './entities/alert-state-history.entity';
 import { Alert } from './entities/alert.entity';
 import { AttendanceStatusMap } from './entities/attendance-status-map.entity';
+import { AttendanceSymbol } from './entities/attendance-symbol.entity';
 import { ClassSession } from './entities/class-session.entity';
 import { ContentAudience } from './entities/content-audience.entity';
 import { DailyActivity } from './entities/daily-activity.entity';
@@ -31,9 +32,11 @@ import { LmsActivity } from './entities/lms-activity.entity';
 import { LmsAssignmentSubmission } from './entities/lms-assignment-submission.entity';
 import { LmsQuizAttempt } from './entities/lms-quiz-attempt.entity';
 import { Major } from './entities/major.entity';
+import { MoodleConnectionState } from './entities/moodle-connection-state.entity';
 import { MoodleCourseLink } from './entities/moodle-course-link.entity';
 import { MoodleEventInbox } from './entities/moodle-event-inbox.entity';
 import { MoodleSyncRun } from './entities/moodle-sync-run.entity';
+import { MoodleTermRule } from './entities/moodle-term-rule.entity';
 import { UpdateNotification } from './entities/update-notification.entity';
 import { Notification } from './entities/notification.entity';
 import { RiskScoreLog } from './entities/risk-score-log.entity';
@@ -64,6 +67,7 @@ import { Phase15DropOffCampus1797744583886 } from './migrations/1797744583886-Ph
 import { Phase16ReplayTerm1797776483047 } from './migrations/1797776483047-Phase16ReplayTerm';
 import { Phase17RuleSetV31797814000000 } from './migrations/1797814000000-Phase17RuleSetV3';
 import { Phase18OneRuleSet1797931824678 } from './migrations/1797931824678-Phase18OneRuleSet';
+import { Phase18bMoodleFlow1798036536844 } from './migrations/1798036536844-Phase18bMoodleFlow';
 
 // Entity và migration: import trực tiếp từng class — KHÔNG dùng glob (docs/rules/01).
 export const ENTITIES = [
@@ -94,6 +98,8 @@ export const ENTITIES = [
   MoodleCourseLink,
   MoodleSyncRun,
   MoodleEventInbox,
+  MoodleTermRule,
+  MoodleConnectionState,
   UpdateNotification,
   // Bản 3 — dữ liệu theo buổi / theo bài / theo ngày (Phase 14, docs/rules/10).
   SectionSourceCoverage,
@@ -101,6 +107,7 @@ export const ENTITIES = [
   SectionGroupMember,
   ClassSession,
   AttendanceStatusMap,
+  AttendanceSymbol,
   SessionAttendance,
   LmsDueOverride,
   LmsGrade,
@@ -131,6 +138,7 @@ const MIGRATIONS = [
   Phase16ReplayTerm1797776483047,
   Phase17RuleSetV31797814000000,
   Phase18OneRuleSet1797931824678,
+  Phase18bMoodleFlow1798036536844,
 ];
 
 const POOL_MAX = { web: 20, worker: 10 } as const;

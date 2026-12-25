@@ -1,6 +1,6 @@
 <?php
 // CTUT-EWARS — cấu hình web service CHỈ ĐỌC trên Moodle demo (Phase 10a, docs/tich-hop-moodle.md mục 2, 6).
-// Chạy trong container: php /var/www/html/ewars-cli/ewars_setup.php [--rotate] [--events-url=<url> < khóa]
+// Chạy trong container: php /var/www/ewars-cli/ewars_setup.php [--rotate] [--events-url=<url> < khóa]
 // Idempotent: chạy lại không tạo trùng. Dòng cuối in `TOKEN=<token>` cho scripts/moodle-setup.ts.
 //
 // Tài khoản dịch vụ `ewars_sync` có vai trò hệ thống `ewarssync`: chỉ được vào khóa học và quyền riêng
@@ -13,6 +13,7 @@ require('/var/www/html/config.php');
 require_once($CFG->libdir . '/clilib.php');
 require_once($CFG->dirroot . '/user/lib.php');
 require_once($CFG->dirroot . '/webservice/lib.php');
+require_once($CFG->dirroot . '/local/ewars/compat.php');
 
 [$options] = cli_get_params(['rotate' => false, 'events-url' => '', 'help' => false], ['h' => 'help']);
 if ($options['help']) {
@@ -144,7 +145,7 @@ if ($options['rotate']) {
 }
 $token = $DB->get_field('external_tokens', 'token', $conditions, IGNORE_MULTIPLE);
 if (!$token) {
-    $token = \core_external\util::generate_token(EXTERNAL_TOKEN_PERMANENT, $service, $user->id, $syscontext, 0, '', 'EWARS');
+    $token = external_generate_token(EXTERNAL_TOKEN_PERMANENT, $service, $user->id, $syscontext);
     cli_writeln('+ token mới');
 }
 

@@ -29,7 +29,8 @@ export interface GradebookExport {
   rows: GradebookRow[];
 }
 
-const ITEM_HEADER = /^(?:(.+?):\s+)?(.+?)\s+\(([^()]+)\)$/;
+/** Gói tiếng Việt của Moodle 4.1 viết `Bài tập:Tên bài` (không cách sau dấu hai chấm); tiếng Anh có cách. */
+const ITEM_HEADER = /^(?:(.+?):\s*)?(.+?)\s+\(([^()]+)\)$/;
 
 /** Ô điểm: số, `8,5`, `8.5`; `-` / trống / chữ → null (chưa có điểm). */
 export function parseGradeValue(cell: unknown): number | null {

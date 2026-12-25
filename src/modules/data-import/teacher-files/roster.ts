@@ -9,12 +9,20 @@ import { CheckList } from './checks';
 import type { GradebookExport } from './gradebook';
 import type { LogEvent } from './logs';
 
-/** Nhãn cột MSSV (core `idnumber`) — tiếng Việt dự kiến, kiểm lại với Moodle trường. */
-export const ID_NUMBER_ALIASES = ['id_number', 'idnumber', 'ma_so', 'so_id', 'ma_dinh_danh'];
+/** Nhãn cột MSSV (core `idnumber`): tiếng Anh, "Mã số ID" của gói tiếng Việt Moodle 4.1, vài cách gọi khác. */
+export const ID_NUMBER_ALIASES = [
+  'id_number',
+  'idnumber',
+  'ma_so_id',
+  'ma_so',
+  'so_id',
+  'ma_dinh_danh',
+];
 /** Nhãn cột id nội bộ của file điểm danh (`studentid` của mod_attendance). */
 const INTERNAL_ID_ALIASES = ['student_id', 'id_sinh_vien', 'ma_id'];
 const LAST_NAME_ALIASES = ['last_name', 'ho', 'ho_dem', 'ho_va_ten_dem'];
-const FIRST_NAME_ALIASES = ['first_name', 'ten'];
+/** "Tên đệm và tên" là nhãn của gói tiếng Việt Moodle 4.1 (đi cùng "Họ"). */
+const FIRST_NAME_ALIASES = ['first_name', 'ten', 'ten_dem_va_ten'];
 export const GROUPS_ALIASES = ['groups', 'nhom', 'cac_nhom'];
 
 export interface RosterStudent {

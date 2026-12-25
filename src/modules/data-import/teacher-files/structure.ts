@@ -13,7 +13,7 @@ import {
   uniqueKey,
 } from './keys';
 import type { LogEvent } from './logs';
-import { vnIso } from './time';
+import { vnDate, vnIso } from './time';
 
 export interface GroupInfo {
   id: number;
@@ -304,19 +304,21 @@ export function buildActivities(ctx: StructureContext): ActivityInfo[] {
 }
 
 /**
- * Lúc thêm hoạt động: sao lưu (`added`); muộn hơn lúc mở / hạn / lần dùng đầu (khóa khôi phục lại từ
- * sao lưu khác?) → lúc "đã tạo" trong nhật ký; vẫn vô lý → không biết (null).
+ * Lúc thêm hoạt động: sao lưu (`added`); muộn hơn ngày mở / hạn / lần dùng đầu (khóa khôi phục lại từ
+ * sao lưu khác?) → lúc "đã tạo" trong nhật ký; vẫn vô lý → không biết (null). Muộn hơn GIỜ mở là chuyện
+ * thường: Moodle tự điền "Cho phép bài nộp từ" = 00:00 ngày tạo bài, nên sao lưu chỉ so theo ngày, còn
+ * nhật ký (ghi đúng lúc bấm tạo) thì không so với giờ mở.
  */
 export function plausibleAdded(m: BackupModule, ctx: StructureContext): number | null {
-  const limits = [m.opens, m.due, ctx.timeline.firstUse.get(m.cmid) ?? 0].filter((x) => x > 0);
+  const limits = [m.due, ctx.timeline.firstUse.get(m.cmid) ?? 0].filter((x) => x > 0);
   const ok = (t: number | undefined) => !!t && limits.every((x) => t <= x);
-  if (ok(m.added)) return m.added;
+  if (ok(m.added) && (!m.opens || vnDate(m.added) <= vnDate(m.opens))) return m.added;
   const created = ctx.timeline.created.get(m.cmid);
   if (ok(created)) return created ?? null;
   ctx.checks.add(
     'WARN',
     'ADDED_IMPLAUSIBLE',
-    'Lúc thêm vào khóa trong sao lưu muộn hơn lúc mở / hạn / lần dùng đầu và nhật ký không có lúc tạo — để trống "thêm lúc"; tài liệu lấy lần mở đầu tiên',
+    'Lúc thêm vào khóa trong sao lưu muộn hơn ngày mở / hạn / lần dùng đầu và nhật ký không có lúc tạo hợp lý — để trống "thêm lúc"; tài liệu lấy lần mở đầu tiên',
     [m.name],
   );
   return null;

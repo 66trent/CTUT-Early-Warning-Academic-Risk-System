@@ -1,107 +1,60 @@
 /**
- * Đồng bộ Moodle (Phase 18 — docs/rules/12, docs/tich-hop-moodle.md 2b, 4). 1 lần đồng bộ: đọc
- * các khóa ĐÃ BẬT cùng chế độ của 1 học kỳ → bộ dữ liệu chuẩn 14 bảng (hàm thuần, chung lõi với lệnh
- * ghép 4 file) → mỗi khóa 1 đợt nhập `COURSE_DATASET` nguồn `MOODLE` đi qua ĐÚNG đường nạp 2 bước →
- * `STAGED`. Chạy tay: Admin xác nhận; Tự động: tự xác nhận khi lỗi ≤ 10% (`moodle-auto.service`). Khóa
- * không đổi so với đợt nhập gần nhất bị bỏ qua; sinh viên Moodle chưa có trong EWARS bỏ qua + đếm riêng.
+ * Đồng bộ Moodle (docs/rules/12, docs/tich-hop-moodle.md 2b, 4). 1 lần đồng bộ đọc LẦN LƯỢT các lớp cùng
+ * chế độ của 1 học kỳ; đọc xong lớp nào → bộ dữ liệu chuẩn 14 bảng (hàm thuần, chung lõi với lệnh ghép 4
+ * file) → 1 đợt nhập `COURSE_DATASET` của lớp đó vào hàng đợi NGAY (Phase 18b), không chờ lớp khác. Thủ
+ * công: Admin xác nhận; Tự động: tự xác nhận khi lỗi ≤ 10% và ký hiệu đã rõ (`moodle-auto.service`).
+ * Lớp không đổi so với đợt nhập gần nhất bị bỏ qua; sinh viên Moodle chưa có trong EWARS đếm riêng.
  */
-import { type EntityManager, In, LessThan, MoreThanOrEqual, Not } from 'typeorm';
+import { type EntityManager, In } from 'typeorm';
 import { getDataSource } from '@/db/data-source';
-import { ImportBatch } from '@/db/entities/import-batch.entity';
 import { MoodleCourseLink, type MoodleSeenActivity } from '@/db/entities/moodle-course-link.entity';
-import {
-  type MoodleSyncBatchIds,
-  type MoodleSyncCourseStats,
-  MoodleSyncRun,
-} from '@/db/entities/moodle-sync-run.entity';
+import { type MoodleSyncCourseStats, MoodleSyncRun } from '@/db/entities/moodle-sync-run.entity';
 import { Student } from '@/db/entities/student.entity';
 import { Term } from '@/db/entities/term.entity';
 import { User } from '@/db/entities/user.entity';
-import {
-  ImportBatchStatus,
-  ImportSource,
-  type MoodleSyncMode,
-  type MoodleSyncTrigger,
-  UserAccountStatus,
-  UserRole,
-} from '@/db/enums';
+import { ImportSource, type MoodleSyncMode, type MoodleSyncTrigger } from '@/db/enums';
 import { writeAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import {
-  MOODLE_SYSTEM_USER_EMAIL,
-  MOODLE_SYSTEM_USER_ID,
-  MOODLE_SYSTEM_USER_NAME,
-} from '@/lib/system-accounts';
-import { type MoodleClient } from '../moodle/client';
+import { MOODLE_SYSTEM_USER_ID } from '@/lib/system-accounts';
+import { isMoodleUnreachable, type MoodleClient } from '../moodle/client';
 import { nextDepartures } from '../moodle/departures';
 import { buildMoodleDataset, type MoodleDataset, type StudentResolver } from '../moodle/dataset';
 import { courseFingerprint, fetchCourseLogs, fetchCourseSnapshot } from '../moodle/fetch-course';
 import { type CourseSnapshot } from '../moodle/schemas';
-import { DATASET_FILE_KEYS, toCsv } from '../teacher-files/dataset-files';
-import { listBatchStatusMaps } from './attendance-status-map.service';
-import { readSummary } from './import-summary';
+import { DATASET_FILE_KEYS, type DatasetTables, toCsv } from '../teacher-files/dataset-files';
 import {
-  confirmImportBatch,
   createImportBatch,
-  discardImportBatch,
   fileChecksum,
   findLatestFileChecksums,
   type ImportFileInput,
 } from './import-batch.service';
 import { enqueueImportJob, type ImportEnqueuer } from './import-queue';
-import { describeMoodleError, getMoodleClientFromEnv } from './moodle-link.service';
+import { computeMoodleChanges } from './moodle-changes.service';
+import {
+  describeMoodleError,
+  getMoodleClientFromEnv,
+  probeMoodle,
+  recordMoodleDown,
+} from './moodle-connection.service';
 import {
   enqueueMoodleSync,
   type MoodleDueJob,
   type MoodleDueScheduler,
-  MOODLE_JOB,
   type MoodleSyncEnqueuer,
   scheduleMoodleDueJobs,
 } from './moodle-queue';
-
-export const MOODLE_SYNC_JOB = MOODLE_JOB.run;
-export { enqueueMoodleSync, type MoodleSyncEnqueuer };
+import {
+  discardWaitingBatches,
+  notifyMoodleReview,
+  OPEN_RUN_STATUSES,
+  sectionsAwaitingConfirm,
+} from './moodle-review.service';
 
 const DATA_TYPE = 'COURSE_DATASET';
 
-const OPEN_RUN_STATUSES = ['QUEUED', 'RUNNING'] as const;
-const LOADED_STATUSES: readonly ImportBatchStatus[] = [
-  ImportBatchStatus.LOADED,
-  ImportBatchStatus.RECONCILED,
-];
-
-const batchIdList = (ids: MoodleSyncBatchIds): string[] => Object.values(ids).filter(Boolean);
-
-const isPendingBatch = (b: Pick<ImportBatch, 'status' | 'summary'>) =>
-  b.status === ImportBatchStatus.VALIDATING ||
-  (b.status === ImportBatchStatus.STAGED && !readSummary(b.summary).confirmedAt);
-
-let systemUserReady = false;
-/** Tài khoản hệ thống `SYSTEM_MOODLE` (không đăng nhập được) — tạo nếu chưa có. */
-export async function ensureMoodleSystemUser(): Promise<string> {
-  const dataSource = await getDataSource();
-  if (systemUserReady) {
-    const exists = await dataSource.getRepository(User).existsBy({ userId: MOODLE_SYSTEM_USER_ID });
-    if (exists) return MOODLE_SYSTEM_USER_ID;
-  }
-  await dataSource
-    .createQueryBuilder()
-    .insert()
-    .into(User)
-    .values({
-      userId: MOODLE_SYSTEM_USER_ID,
-      fullName: MOODLE_SYSTEM_USER_NAME,
-      email: MOODLE_SYSTEM_USER_EMAIL,
-      role: UserRole.ADMIN,
-      accountStatus: UserAccountStatus.SUSPENDED,
-      authUserId: null,
-    })
-    .orIgnore()
-    .execute();
-  systemUserReady = true;
-  return MOODLE_SYSTEM_USER_ID;
-}
+/** Số lớp LIÊN TIẾP không đọc được vì Moodle không trả lời → dừng cả lần đồng bộ. */
+export const MAX_UNREACHABLE_COURSES = 2;
 
 /** ID number = MSSV (không phân biệt hoa thường); trống/không khớp → email đã lưu (không suy MSSV từ email). */
 export async function buildStudentResolver(): Promise<StudentResolver> {
@@ -121,37 +74,7 @@ export async function buildStudentResolver(): Promise<StudentResolver> {
     null;
 }
 
-async function batchesOf(runs: MoodleSyncRun[]): Promise<Map<string, ImportBatch>> {
-  const ids = runs.flatMap((r) => batchIdList(r.batchIds));
-  if (ids.length === 0) return new Map();
-  const batches = await (await getDataSource()).getRepository(ImportBatch).find({
-    select: { id: true, status: true, summary: true },
-    where: { id: In(ids) },
-  });
-  return new Map(batches.map((b) => [b.id, b]));
-}
-
-const runLinkIds = (run: MoodleSyncRun) => (run.stats?.courses ?? []).map((c) => c.linkId);
-
-/**
- * Lần đồng bộ Chạy tay còn lô chờ xác nhận — chặn đồng bộ mới chồng lên. `linkId`: chỉ tính lần có
- * khóa này (đổi khóa sang Tự động).
- */
-export async function hasPendingRun(termId: string, linkId?: string): Promise<boolean> {
-  const runs = await (await getDataSource()).getRepository(MoodleSyncRun).find({
-    where: { termId, status: 'STAGED', mode: 'MANUAL' },
-    order: { createdAt: 'DESC' },
-    take: 10,
-  });
-  const relevant = linkId ? runs.filter((r) => runLinkIds(r).includes(linkId)) : runs;
-  const batches = await batchesOf(relevant);
-  return relevant.some((r) =>
-    batchIdList(r.batchIds).some((id) => {
-      const b = batches.get(id);
-      return b ? isPendingBatch(b) : false;
-    }),
-  );
-}
+// ── Tạo lần đồng bộ ─────────────────────────────────────────────────────────────────────
 
 export interface CreateSyncRunInput {
   termId: string;
@@ -170,8 +93,9 @@ export async function createSyncRun(input: CreateSyncRunInput, courses: number):
         ...input,
         status: 'QUEUED',
         batchIds: {},
-        stats: null,
+        stats: { courses: [], total: courses },
         errorMessage: null,
+        heartbeatAt: null,
         finishedAt: null,
       }),
     );
@@ -191,47 +115,87 @@ export async function createSyncRun(input: CreateSyncRunInput, courses: number):
   });
 }
 
+/** Lớp đã nằm trong lần đồng bộ chưa xong cùng chế độ (`RUNNING` chỉ tính với Thủ công). */
+async function linksInOpenRuns(
+  termId: string,
+  mode: MoodleSyncMode,
+  all: readonly string[],
+): Promise<Set<string>> {
+  const runs = await (await getDataSource()).getRepository(MoodleSyncRun).findBy({
+    termId,
+    mode,
+    status: In(mode === 'MANUAL' ? [...OPEN_RUN_STATUSES] : ['QUEUED']),
+  });
+  return new Set(runs.flatMap((r) => r.linkIds ?? all));
+}
+
+export interface RequestSyncResult {
+  runIds: string[];
+  /** Số lớp sẽ đọc. */
+  courses: number;
+  /** Lớp bỏ qua vì đang đọc hoặc còn dữ liệu chờ xác nhận. */
+  skipped: { sectionCode: string; reason: 'SYNC_RUNNING' | 'SYNC_PENDING' }[];
+}
+
+const SKIP_MESSAGES = {
+  SYNC_RUNNING: 'Các lớp này đang được đồng bộ, chờ xong rồi thử lại.',
+  SYNC_PENDING:
+    'Lần đồng bộ trước còn dữ liệu chờ xác nhận, hãy Xác nhận nhập hoặc Hủy trước khi đồng bộ lại.',
+} as const;
+
 /**
- * Admin bấm "Đồng bộ ngay": tối đa 2 lần đồng bộ — khóa Chạy tay (lô chờ xác nhận) và khóa Tự động
- * (nạp luôn). Chặn khi lần Chạy tay trước còn chạy / còn lô chờ.
+ * Admin bấm "Đồng bộ" (mọi lớp đang bật hoặc các lớp được chọn): tối đa 2 lần đồng bộ — lớp Thủ công
+ * (chờ xác nhận) và lớp Tự động (nhập luôn). Lớp Thủ công đang vướng bị bỏ qua, không chặn lớp khác.
  */
 export async function requestMoodleSync(
   termId: string,
   actorId: string,
   enqueue: MoodleSyncEnqueuer = enqueueMoodleSync,
-): Promise<{ runIds: string[] }> {
+  linkIds?: readonly string[],
+): Promise<RequestSyncResult> {
   const dataSource = await getDataSource();
   const term = await dataSource.getRepository(Term).findOneBy({ termId });
   if (!term) throw new AppError('TERM_NOT_FOUND', 'Không tìm thấy học kỳ.');
   if (term.closedAt)
     throw new AppError('TERM_CLOSED', `${term.termName} đã chốt, không nhận thêm dữ liệu.`);
-  const links = await dataSource.getRepository(MoodleCourseLink).findBy({ termId, enabled: true });
+  const links = await dataSource.getRepository(MoodleCourseLink).find({
+    where: { termId, enabled: true, ...(linkIds ? { id: In([...linkIds]) } : {}) },
+    order: { sectionCode: 'ASC' },
+  });
   if (links.length === 0)
-    throw new AppError('NO_LINKED_COURSE', 'Chưa bật khóa học Moodle nào cho học kỳ này.');
-  const count = (mode: MoodleSyncMode) => links.filter((l) => l.syncMode === mode).length;
-  const runs = dataSource.getRepository(MoodleSyncRun);
-  const created: string[] = [];
-  if (count('MANUAL') > 0) {
-    if (await runs.existsBy({ termId, mode: 'MANUAL', status: In([...OPEN_RUN_STATUSES]) })) {
-      throw new AppError('SYNC_RUNNING', 'Đang có lần đồng bộ chạy cho học kỳ này, chờ xong.');
-    }
-    if (await hasPendingRun(termId)) {
-      throw new AppError(
-        'SYNC_PENDING',
-        'Lần đồng bộ trước còn dữ liệu chờ xác nhận, hãy Xác nhận nhập hoặc Hủy trước.',
-      );
-    }
-    const input = { termId, mode: 'MANUAL', trigger: 'MANUAL', requestedBy: actorId } as const;
-    created.push(await createSyncRun({ ...input, linkIds: null }, count('MANUAL')));
+    throw new AppError('NO_LINKED_COURSE', 'Chưa có lớp học phần nào được đồng bộ ở học kỳ này.');
+  const allIds = links.map((l) => l.id);
+  const waiting = await sectionsAwaitingConfirm(termId);
+  const skipped: RequestSyncResult['skipped'] = [];
+  const result: RequestSyncResult = { runIds: [], courses: 0, skipped };
+  for (const mode of ['MANUAL', 'AUTO'] as const) {
+    const open = await linksInOpenRuns(termId, mode, allIds);
+    const ready = links.filter((l) => {
+      if (l.syncMode !== mode) return false;
+      const reason = open.has(l.id)
+        ? ('SYNC_RUNNING' as const)
+        : mode === 'MANUAL' && waiting.has(l.sectionCode)
+          ? ('SYNC_PENDING' as const)
+          : null;
+      if (reason) skipped.push({ sectionCode: l.sectionCode, reason });
+      return !reason;
+    });
+    if (ready.length === 0) continue;
+    result.runIds.push(
+      await createSyncRun(
+        { termId, mode, trigger: 'MANUAL', requestedBy: actorId, linkIds: ready.map((l) => l.id) },
+        ready.length,
+      ),
+    );
+    result.courses += ready.length;
   }
-  // Khóa Tự động: lần đang chờ chạy đã bao gồm mọi khóa → không tạo thêm.
-  if (count('AUTO') > 0 && !(await runs.existsBy({ termId, mode: 'AUTO', status: 'QUEUED' }))) {
-    const input = { termId, mode: 'AUTO', trigger: 'MANUAL', requestedBy: actorId } as const;
-    created.push(await createSyncRun({ ...input, linkIds: null }, count('AUTO')));
-  }
-  for (const runId of created) await enqueue(runId);
-  return { runIds: created };
+  const reason = skipped[0]?.reason;
+  if (result.courses === 0 && reason) throw new AppError(reason, SKIP_MESSAGES[reason]);
+  for (const runId of result.runIds) await enqueue(runId);
+  return result;
 }
+
+// ── Chạy lần đồng bộ ────────────────────────────────────────────────────────────────────
 
 export interface RunMoodleSyncDeps {
   client?: MoodleClient;
@@ -264,27 +228,33 @@ interface CollectedCourse {
   stat: MoodleSyncCourseStats;
   dueJobs: MoodleDueJob[];
   files: ImportFileInput[];
+  tables: DatasetTables | null;
+  /** Lỗi vì Moodle không trả lời (khác lỗi riêng của lớp). */
+  unreachable: boolean;
 }
 
 const datasetRows = (d: MoodleDataset) =>
   DATASET_FILE_KEYS.reduce((n, key) => n + d.tables[key].length, 0);
 
-/** Kéo đủ 1 khóa → 14 file bộ dữ liệu chuẩn + cập nhật liên kết (dấu vân tay, rời khóa / bài đã xóa). */
+const emptyStat = (link: MoodleCourseLink): MoodleSyncCourseStats => ({
+  linkId: link.id,
+  sectionCode: link.sectionCode,
+  courseId: link.courseId,
+  rows: 0,
+  students: 0,
+  sessions: 0,
+  activities: 0,
+  unknownStudents: 0,
+  notes: [],
+  unchanged: false,
+  error: null,
+  changes: null,
+});
+
+/** Kéo đủ 1 lớp → 14 file bộ dữ liệu chuẩn + cập nhật liên kết (dấu vân tay, rời khóa / bài đã xóa). */
 async function collectCourse(link: MoodleCourseLink, deps: CollectDeps): Promise<CollectedCourse> {
   const repo = (await getDataSource()).getRepository(MoodleCourseLink);
-  const stat: MoodleSyncCourseStats = {
-    linkId: link.id,
-    sectionCode: link.sectionCode,
-    courseId: link.courseId,
-    rows: 0,
-    students: 0,
-    sessions: 0,
-    activities: 0,
-    unknownStudents: 0,
-    notes: [],
-    unchanged: false,
-    error: null,
-  };
+  const stat = emptyStat(link);
   const startedAt = new Date();
   try {
     const snapshot = await fetchCourseSnapshot(deps.client, link.moodleCourseId);
@@ -314,6 +284,7 @@ async function collectCourse(link: MoodleCourseLink, deps: CollectDeps): Promise
         lastSyncAt: deps.now,
         lastCheckedAt: deps.now,
         lastError: null,
+        moodleChangedAt: null,
         fingerprint: courseFingerprint(snapshot, dataset.studentIds),
         // Đã kéo đủ → sự kiện đến TRƯỚC lần kéo này đã được xử lý.
         ...(link.pendingEventAt && link.pendingEventAt <= startedAt
@@ -325,6 +296,8 @@ async function collectCourse(link: MoodleCourseLink, deps: CollectDeps): Promise
     );
     return {
       stat,
+      unreachable: false,
+      tables: dataset.tables,
       dueJobs: activities.flatMap((a) =>
         (a.dues ?? []).map((dueAt) => ({ linkId: link.id, kind: a.kind, activityId: a.id, dueAt })),
       ),
@@ -337,43 +310,8 @@ async function collectCourse(link: MoodleCourseLink, deps: CollectDeps): Promise
     stat.error = describeMoodleError(error);
     logger.warn({ linkId: link.id, err: stat.error }, 'đồng bộ Moodle: lỗi đọc khóa học');
     await repo.update({ id: link.id }, { lastSyncAt: deps.now, lastError: stat.error });
-    return { stat, dueJobs: [], files: [] };
+    return { stat, dueJobs: [], files: [], tables: null, unreachable: isMoodleUnreachable(error) };
   }
-}
-
-/** Mỗi khóa có dữ liệu đổi → 1 đợt nhập (đủ 14 file: file sau tham chiếu file trước). */
-async function stageCourses(
-  run: MoodleSyncRun,
-  collected: CollectedCourse[],
-  enqueueImport: ImportEnqueuer,
-): Promise<MoodleSyncBatchIds> {
-  const batchIds: MoodleSyncBatchIds = {};
-  for (const { stat, files } of collected) {
-    if (files.length === 0) continue;
-    const latest = await findLatestFileChecksums(
-      files.map((f) => f.fileName),
-      DATA_TYPE,
-      run.termId,
-    );
-    if (files.every((f) => latest.get(f.fileName) === fileChecksum(f.data))) {
-      stat.unchanged = true;
-      continue;
-    }
-    const { batchId } = await createImportBatch(
-      {
-        dataType: DATA_TYPE,
-        termId: run.termId,
-        courseId: null,
-        parentBatchId: null,
-        source: ImportSource.MOODLE,
-        files,
-      },
-      run.requestedBy,
-      enqueueImport,
-    );
-    batchIds[stat.sectionCode] = batchId;
-  }
-  return batchIds;
 }
 
 async function linksOf(run: MoodleSyncRun): Promise<MoodleCourseLink[]> {
@@ -388,9 +326,164 @@ async function linksOf(run: MoodleSyncRun): Promise<MoodleCourseLink[]> {
   });
 }
 
+/** Tiến độ + kết quả của 1 lần đồng bộ, ghi xuống DB sau mỗi lớp. */
+class RunProgress {
+  readonly courses: MoodleSyncCourseStats[];
+  readonly batchIds: Record<string, string>;
+
+  constructor(
+    private readonly run: MoodleSyncRun,
+    private readonly total: number,
+  ) {
+    // Job chạy lại sau khi worker dừng: giữ các lớp đã đọc xong, đọc tiếp lớp còn lại.
+    this.courses = (run.stats?.courses ?? []).filter((c) => !c.error);
+    this.batchIds = { ...run.batchIds };
+  }
+
+  has(linkId: string): boolean {
+    return this.courses.some((c) => c.linkId === linkId);
+  }
+
+  add(stat: MoodleSyncCourseStats): void {
+    this.courses.push({ ...stat, readAt: new Date().toISOString() });
+  }
+
+  async save(extra: Partial<MoodleSyncRun> = {}): Promise<void> {
+    await (await getDataSource()).getRepository(MoodleSyncRun).update(
+      { id: this.run.id },
+      {
+        batchIds: this.batchIds,
+        stats: { courses: this.courses, total: this.total },
+        heartbeatAt: new Date(),
+        ...extra,
+      },
+    );
+  }
+}
+
+/** Lớp có dữ liệu đổi → 1 đợt nhập (đủ 14 file: file sau tham chiếu file trước) vào hàng đợi ngay. */
+async function stageCourse(
+  run: MoodleSyncRun,
+  course: CollectedCourse,
+  progress: RunProgress,
+  enqueueImport: ImportEnqueuer,
+): Promise<void> {
+  const { stat, files, tables } = course;
+  if (!tables) {
+    progress.add(stat);
+    return progress.save();
+  }
+  const latest = await findLatestFileChecksums(
+    files.map((f) => f.fileName),
+    DATA_TYPE,
+    run.termId,
+  );
+  if (files.every((f) => latest.get(f.fileName) === fileChecksum(f.data))) {
+    stat.unchanged = true;
+    progress.add(stat);
+    return progress.save();
+  }
+  stat.changes = await computeMoodleChanges(run.termId, stat.sectionCode, tables);
+  const { batchId } = await createImportBatch(
+    {
+      dataType: DATA_TYPE,
+      termId: run.termId,
+      courseId: null,
+      parentBatchId: null,
+      source: ImportSource.MOODLE,
+      files,
+    },
+    run.requestedBy,
+    // Ghi `batchIds` TRƯỚC khi vào hàng đợi: bước tự xác nhận (sau kiểm tra) tra lần đồng bộ theo id
+    // đợt nhập — kiểm tra chạy nhanh hơn thì không thấy (Phase 10c).
+    async (step, id) => {
+      progress.batchIds[stat.sectionCode] = id;
+      progress.add(stat);
+      await progress.save();
+      await enqueueImport(step, id);
+    },
+  );
+  // Mỗi đợt là ảnh chụp đủ của lớp → đợt cũ còn chờ Admin đã được đợt này thay.
+  if (run.mode === 'AUTO') {
+    await discardWaitingBatches(run.termId, [stat.sectionCode], MOODLE_SYSTEM_USER_ID, {
+      except: batchId,
+    });
+  }
+}
+
+const NOT_READ = 'Chưa đọc: mất kết nối Moodle. Hệ thống tự đọc bù khi có lại kết nối.';
+
+/** Đánh dấu các lớp chưa đọc được để lịch dò đọc bù ngay khi Moodle hoạt động lại. */
+async function markForRetry(links: readonly MoodleCourseLink[]): Promise<void> {
+  if (links.length === 0) return;
+  await (
+    await getDataSource()
+  )
+    .getRepository(MoodleCourseLink)
+    .update({ id: In(links.map((l) => l.id)), syncMode: 'AUTO' }, { pendingEventAt: new Date() });
+}
+
+async function readCourses(
+  run: MoodleSyncRun,
+  links: MoodleCourseLink[],
+  progress: RunProgress,
+  deps: CollectDeps & Pick<RunMoodleSyncDeps, 'enqueueImport' | 'scheduleDue'>,
+): Promise<{ unreachable: boolean }> {
+  let failures = 0;
+  const missed: MoodleCourseLink[] = [];
+  for (const link of links) {
+    if (progress.has(link.id)) continue;
+    if (failures >= MAX_UNREACHABLE_COURSES) {
+      missed.push(link);
+      progress.add({ ...emptyStat(link), error: NOT_READ, skipped: true });
+      continue;
+    }
+    const course = await collectCourse(link, deps);
+    failures = course.unreachable ? failures + 1 : 0;
+    if (course.unreachable) missed.push(link);
+    try {
+      await stageCourse(run, course, progress, deps.enqueueImport ?? enqueueImportJob);
+    } catch (error) {
+      // Lỗi khi tạo đợt nhập của lớp này không được làm dừng các lớp sau.
+      logger.error({ linkId: link.id, err: String(error) }, 'đồng bộ Moodle: lỗi tạo đợt nhập');
+      if (!progress.has(link.id))
+        progress.add({ ...course.stat, error: 'Không tạo được đợt nhập.' });
+      await progress.save();
+    }
+    if (run.mode === 'AUTO') {
+      await (deps.scheduleDue ?? scheduleMoodleDueJobs)(course.dueJobs, deps.now);
+    }
+  }
+  const unreachable = failures >= MAX_UNREACHABLE_COURSES;
+  if (unreachable) await recordMoodleDown('Moodle không trả lời khi đang đọc dữ liệu.');
+  await markForRetry(missed);
+  return { unreachable };
+}
+
+async function finishRun(run: MoodleSyncRun, progress: RunProgress): Promise<void> {
+  const { courses, batchIds } = progress;
+  const failed = courses.filter((c) => c.error).length;
+  const allFailed = courses.length > 0 && failed === courses.length;
+  const status = Object.keys(batchIds).length > 0 ? 'STAGED' : allFailed ? 'FAILED' : 'NO_CHANGE';
+  await progress.save({
+    status,
+    errorMessage: failed > 0 ? `Không đọc được ${failed}/${courses.length} lớp học phần.` : null,
+    finishedAt: new Date(),
+  });
+  if (run.mode === 'AUTO' && status === 'STAGED') {
+    await writeAuditLog({
+      actorId: MOODLE_SYSTEM_USER_ID,
+      action: 'MOODLE_SYNC_AUTO',
+      targetType: 'MoodleSyncRun',
+      targetId: run.id,
+      detail: { termId: run.termId, trigger: run.trigger, batchIds, courses: courses.length },
+    });
+  }
+}
+
 /**
- * Job `moodle-sync`: chạy 1 lần đồng bộ. Idempotent theo trạng thái (chỉ chạy lần `QUEUED`/`RUNNING`
- * chưa tạo lô). Khóa Tự động: đặt job hạn nộp cho các hạn còn ở tương lai.
+ * Job `moodle-sync`: chạy 1 lần đồng bộ (`QUEUED` / `RUNNING` dở dang). Gọi thử Moodle trước: không trả
+ * lời → `FAILED` ngay, không thử từng lớp. Lớp Tự động: đặt job hạn nộp cho các hạn còn ở tương lai.
  */
 export async function runMoodleSync(
   runId: string,
@@ -398,306 +491,68 @@ export async function runMoodleSync(
 ): Promise<MoodleSyncRun> {
   const runs = (await getDataSource()).getRepository(MoodleSyncRun);
   const run = await runs.findOneByOrFail({ id: runId });
-  if (!(OPEN_RUN_STATUSES as readonly string[]).includes(run.status)) return run;
-  await runs.update({ id: runId }, { status: 'RUNNING' });
-  const now = deps.now ?? new Date();
+  if (!OPEN_RUN_STATUSES.includes(run.status)) return run;
+  await runs.update({ id: runId }, { status: 'RUNNING', heartbeatAt: new Date() });
   try {
-    const collectDeps: CollectDeps = {
-      client: deps.client ?? getMoodleClientFromEnv(),
-      now,
+    const client = deps.client ?? getMoodleClientFromEnv();
+    const links = await linksOf(run);
+    const progress = new RunProgress(run, links.length);
+    if (!(await probeMoodle(client))) {
+      await markForRetry(links);
+      const left = links.filter((l) => !progress.has(l.id));
+      for (const l of left) progress.add({ ...emptyStat(l), error: NOT_READ, skipped: true });
+      await finishRun(run, progress);
+      return await runs.findOneByOrFail({ id: runId });
+    }
+    const { unreachable } = await readCourses(run, links, progress, {
+      ...deps,
+      client,
+      now: deps.now ?? new Date(),
       resolver: deps.resolver ?? (await buildStudentResolver()),
       fileNamePrefix: deps.fileNamePrefix ?? '',
-    };
-    const collected: CollectedCourse[] = [];
-    for (const link of await linksOf(run)) collected.push(await collectCourse(link, collectDeps));
-    const courses = collected.map((c) => c.stat);
-    // Hoãn đưa lô vào hàng đợi kiểm tra tới khi lần đồng bộ đã ghi `batchIds`: bước tự xác nhận
-    // (sau kiểm tra) tra lần đồng bộ theo id lô — kiểm tra chạy nhanh hơn thì không thấy (Phase 10c).
-    const deferred: Parameters<ImportEnqueuer>[] = [];
-    const batchIds = await stageCourses(run, collected, (step, batchId) => {
-      deferred.push([step, batchId]);
-      return Promise.resolve();
     });
-    if (run.mode === 'AUTO') {
-      await (deps.scheduleDue ?? scheduleMoodleDueJobs)(
-        collected.flatMap((c) => c.dueJobs),
-        now,
-      );
-    }
-    const allFailed = courses.length > 0 && courses.every((c) => c.error);
-    const status = Object.keys(batchIds).length > 0 ? 'STAGED' : allFailed ? 'FAILED' : 'NO_CHANGE';
-    await runs.update(
-      { id: runId },
-      {
-        status,
-        batchIds,
-        stats: { courses },
-        errorMessage: allFailed ? 'Không đọc được khóa học nào từ Moodle.' : null,
-        finishedAt: new Date(),
-      },
-    );
-    const enqueueImport = deps.enqueueImport ?? enqueueImportJob;
-    for (const [step, batchId] of deferred) await enqueueImport(step, batchId);
-    if (run.mode === 'AUTO' && status === 'STAGED') {
-      await writeAuditLog({
-        actorId: MOODLE_SYSTEM_USER_ID,
-        action: 'MOODLE_SYNC_AUTO',
-        targetType: 'MoodleSyncRun',
-        targetId: runId,
-        detail: { termId: run.termId, trigger: run.trigger, batchIds, courses: courses.length },
-      });
-    }
+    await finishRun(run, progress);
+    // Mất kết nối đã có chuông riêng; lỗi của từng lớp thì báo ở đây.
+    if (!unreachable && progress.courses.some((c) => c.error)) await notifyMoodleReview(run.termId);
   } catch (error) {
-    await runs.update(
-      { id: runId },
-      { status: 'FAILED', errorMessage: describeMoodleError(error), finishedAt: new Date() },
-    );
+    await failMoodleSync(runId, describeMoodleError(error));
     throw error;
   }
   return runs.findOneByOrFail({ id: runId });
 }
 
-/** Hết số lần thử của job → đánh dấu lỗi để trang không hiện "đang đồng bộ" mãi. */
+/** Hết số lần thử của job / lỗi giữa chừng → đánh dấu lỗi; lớp đã có đợt nhập vẫn giữ. */
 export async function failMoodleSync(runId: string, reason: string | undefined): Promise<void> {
-  await (await getDataSource()).getRepository(MoodleSyncRun).update(
-    { id: runId, status: In([...OPEN_RUN_STATUSES]) },
-    {
-      status: 'FAILED',
-      errorMessage: reason?.slice(0, 500) ?? 'Lỗi không rõ',
-      finishedAt: new Date(),
-    },
+  await (
+    await getDataSource()
+  ).query(
+    `UPDATE moodle_sync_runs
+     SET status = CASE WHEN batch_ids <> '{}'::jsonb THEN 'STAGED' ELSE 'FAILED' END,
+         error_message = $2, finished_at = now()
+     WHERE id = $1 AND status = ANY($3::text[])`,
+    [runId, reason?.slice(0, 500) ?? 'Lỗi không rõ', OPEN_RUN_STATUSES],
   );
 }
 
-/** 1 lần đồng bộ không chạy quá thời gian này — quá là bị gián đoạn (worker dừng giữa chừng). */
+/** Không có nhịp nào quá thời gian này = lần đồng bộ bị gián đoạn (worker dừng giữa chừng). */
 export const INTERRUPTED_RUN_MINUTES = 15;
 
 /**
- * Lần đồng bộ treo `QUEUED`/`RUNNING` quá 15 phút (worker bị tắt khi đang chạy job gom / dò / hạn nộp
- * — job chạy lại không tạo lại đúng lần đó) → `FAILED`. Dữ liệu không mất: dấu vân tay của khóa chưa
- * cập nhật nên lần dò sau tự kéo lại. Gọi ở lịch dò thay đổi.
+ * Lần đồng bộ treo `QUEUED`/`RUNNING` không có nhịp > 15 phút → kết thúc (đã có đợt nhập → `STAGED`, chưa
+ * có → `FAILED`). Dữ liệu không mất: dấu vân tay của lớp chưa cập nhật nên lần dò sau tự kéo lại. Gọi ở
+ * lịch dò thay đổi.
  */
 export async function failInterruptedMoodleRuns(now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - INTERRUPTED_RUN_MINUTES * 60_000);
-  const result = await (await getDataSource()).getRepository(MoodleSyncRun).update(
-    { status: In([...OPEN_RUN_STATUSES]), createdAt: LessThan(cutoff) },
-    {
-      status: 'FAILED',
-      errorMessage: 'Bị gián đoạn, lần dò thay đổi sau sẽ kéo lại.',
-      finishedAt: now,
-    },
+  const rows = await (
+    await getDataSource()
+  ).query<[unknown[], number]>(
+    `UPDATE moodle_sync_runs
+     SET status = CASE WHEN batch_ids <> '{}'::jsonb THEN 'STAGED' ELSE 'FAILED' END,
+         error_message = 'Bị gián đoạn, lần dò thay đổi sau sẽ đọc lại.', finished_at = $2
+     WHERE status = ANY($3::text[]) AND COALESCE(heartbeat_at, created_at) < $1
+     RETURNING id`,
+    [cutoff, now, OPEN_RUN_STATUSES],
   );
-  return result.affected ?? 0;
-}
-
-async function runBatches(runId: string): Promise<{ run: MoodleSyncRun; batches: ImportBatch[] }> {
-  const dataSource = await getDataSource();
-  const run = await dataSource.getRepository(MoodleSyncRun).findOneBy({ id: runId });
-  if (!run) throw new AppError('SYNC_NOT_FOUND', 'Không tìm thấy lần đồng bộ.');
-  const ids = batchIdList(run.batchIds);
-  const batches = ids.length
-    ? await dataSource.getRepository(ImportBatch).find({ where: { id: In(ids) } })
-    : [];
-  return { run, batches };
-}
-
-/**
- * Đã có lần đồng bộ MỚI HƠN cùng học kỳ, chung khóa, có lô đã xác nhận / đã nạp → dữ liệu chờ của
- * lần này đã cũ (xác nhận sẽ ghi đè dữ liệu mới bằng dữ liệu cũ — Phase 10c).
- */
-export async function isSyncRunStale(run: MoodleSyncRun): Promise<boolean> {
-  const mine = new Set(runLinkIds(run));
-  const later = (
-    await (await getDataSource()).getRepository(MoodleSyncRun).find({
-      // Loại chính nó: `createdAt` của JS chỉ tới mili-giây, cột timestamptz tới micro-giây → chính lần
-      // này cũng "lớn hơn" mốc của nó.
-      where: {
-        id: Not(run.id),
-        termId: run.termId,
-        status: 'STAGED',
-        createdAt: MoreThanOrEqual(run.createdAt),
-      },
-    })
-  ).filter((r) => runLinkIds(r).some((id) => mine.has(id)));
-  const batches = await batchesOf(later);
-  return later.some((r) =>
-    batchIdList(r.batchIds).some((id) => {
-      const b = batches.get(id);
-      return b
-        ? LOADED_STATUSES.includes(b.status) || Boolean(readSummary(b.summary).confirmedAt)
-        : false;
-    }),
-  );
-}
-
-const sectionOfBatch = (run: MoodleSyncRun, batchId: string) =>
-  Object.entries(run.batchIds).find(([, id]) => id === batchId)?.[0] ?? batchId;
-
-/** Xác nhận nạp mọi đợt nhập của lần đồng bộ (đã xác nhận ký hiệu điểm danh của từng lớp học phần). */
-export async function confirmMoodleSync(
-  runId: string,
-  actorId: string,
-  enqueue: ImportEnqueuer = enqueueImportJob,
-): Promise<{ confirmed: number }> {
-  const { run, batches } = await runBatches(runId);
-  if (run.status !== 'STAGED')
-    throw new AppError('INVALID_STATUS', 'Lần đồng bộ không có dữ liệu chờ xác nhận.');
-  if (
-    batches.some(
-      (b) => b.status === ImportBatchStatus.UPLOADING || b.status === ImportBatchStatus.VALIDATING,
-    )
-  ) {
-    throw new AppError('SYNC_VALIDATING', 'Dữ liệu đang được kiểm tra, chờ vài giây rồi xác nhận.');
-  }
-  const pending = batches.filter(
-    (b) => b.status === ImportBatchStatus.STAGED && !readSummary(b.summary).confirmedAt,
-  );
-  if (pending.length === 0)
-    throw new AppError('INVALID_STATUS', 'Không còn đợt nhập nào chờ xác nhận.');
-  if (await isSyncRunStale(run)) {
-    throw new AppError(
-      'SYNC_STALE',
-      'Đã có lần đồng bộ mới hơn được nhập cho khóa học này, dữ liệu đang chờ đã cũ. Hãy Hủy rồi Đồng bộ lại.',
-    );
-  }
-  const needMap: string[] = [];
-  for (const batch of pending) {
-    if ((await listBatchStatusMaps(batch)).some((m) => !m.confirmedMark)) {
-      needMap.push(sectionOfBatch(run, batch.id));
-    }
-  }
-  if (needMap.length > 0) {
-    throw new AppError(
-      'STATUS_MAP_UNCONFIRMED',
-      `Chưa xác nhận ký hiệu điểm danh của ${needMap.join(', ')}. Mở đợt nhập của lớp học phần đó, xác nhận ký hiệu rồi quay lại.`,
-    );
-  }
-  for (const batch of pending) await confirmImportBatch(batch.id, actorId, enqueue);
-  await writeAuditLog({
-    actorId,
-    action: 'MOODLE_SYNC_CONFIRMED',
-    targetType: 'MoodleSyncRun',
-    targetId: runId,
-    detail: { batchIds: pending.map((b) => b.id) },
-  });
-  return { confirmed: pending.length };
-}
-
-/** "Hủy": hủy mọi lô chưa xác nhận của lần đồng bộ. */
-export async function discardMoodleSync(
-  runId: string,
-  actorId: string,
-): Promise<{ discarded: number }> {
-  const { batches } = await runBatches(runId);
-  const pending = batches.filter(
-    (b) => b.status === ImportBatchStatus.STAGED && !readSummary(b.summary).confirmedAt,
-  );
-  if (pending.length === 0) throw new AppError('INVALID_STATUS', 'Không còn đợt nhập nào để hủy.');
-  for (const batch of pending) await discardImportBatch(batch.id, actorId);
-  await writeAuditLog({
-    actorId,
-    action: 'MOODLE_SYNC_DISCARDED',
-    targetType: 'MoodleSyncRun',
-    targetId: runId,
-    detail: { batchIds: pending.map((b) => b.id) },
-  });
-  return { discarded: pending.length };
-}
-
-export interface MoodleSyncBatchDto {
-  sectionCode: string;
-  batchId: string;
-  status: ImportBatchStatus;
-  /** Còn ký hiệu điểm danh chưa xác nhận → phải mở đợt nhập để xác nhận trước. */
-  needsStatusMap: boolean;
-  totalRows: number;
-  successRows: number;
-  errorRows: number;
-  confirmed: boolean;
-}
-
-export interface MoodleSyncRunDto {
-  id: string;
-  status: MoodleSyncRun['status'];
-  trigger: MoodleSyncTrigger;
-  mode: MoodleSyncMode;
-  createdAt: string;
-  finishedAt: string | null;
-  errorMessage: string | null;
-  courses: MoodleSyncCourseStats[];
-  batches: MoodleSyncBatchDto[];
-  canConfirm: boolean;
-  canDiscard: boolean;
-  /** Tự động nhưng lô nhiều lỗi (> 10%) hoặc có ký hiệu điểm danh lạ → chờ Admin. */
-  needsReview: boolean;
-  /** Còn lô đang tải lên / kiểm tra → trang tự làm mới. */
-  busy: boolean;
-}
-
-async function toBatchDto(batch: ImportBatch, sectionCode: string): Promise<MoodleSyncBatchDto> {
-  const confirmed = Boolean(readSummary(batch.summary).confirmedAt);
-  const maps =
-    batch.status === ImportBatchStatus.STAGED && !confirmed ? await listBatchStatusMaps(batch) : [];
-  return {
-    sectionCode,
-    batchId: batch.id,
-    status: batch.status,
-    needsStatusMap: maps.some((m) => !m.confirmedMark),
-    totalRows: batch.totalRows,
-    successRows: batch.successRows,
-    errorRows: batch.errorRows,
-    confirmed,
-  };
-}
-
-function toRunDto(run: MoodleSyncRun, list: MoodleSyncBatchDto[]): MoodleSyncRunDto {
-  const loading = (b: MoodleSyncBatchDto) =>
-    b.status === ImportBatchStatus.UPLOADING || b.status === ImportBatchStatus.VALIDATING;
-  const validating = list.some(loading);
-  const pending = list.filter((b) => b.status === ImportBatchStatus.STAGED && !b.confirmed);
-  const canConfirm = run.status === 'STAGED' && pending.length > 0 && !validating;
-  return {
-    id: run.id,
-    status: run.status,
-    trigger: run.trigger,
-    mode: run.mode,
-    createdAt: run.createdAt.toISOString(),
-    finishedAt: run.finishedAt?.toISOString() ?? null,
-    errorMessage: run.errorMessage,
-    courses: run.stats?.courses ?? [],
-    batches: list,
-    canConfirm,
-    canDiscard: run.status === 'STAGED' && pending.length > 0,
-    needsReview: run.mode === 'AUTO' && canConfirm,
-    busy:
-      (OPEN_RUN_STATUSES as readonly string[]).includes(run.status) ||
-      validating ||
-      list.some((b) => b.confirmed && b.status === ImportBatchStatus.STAGED),
-  };
-}
-
-/** Các lần đồng bộ gần nhất của học kỳ (mới nhất trước) — DTO thuần cho Client Component. */
-export async function listMoodleSyncRuns(termId: string, limit = 5): Promise<MoodleSyncRunDto[]> {
-  const dataSource = await getDataSource();
-  const runs = await dataSource.getRepository(MoodleSyncRun).find({
-    where: { termId },
-    order: { createdAt: 'DESC' },
-    take: limit,
-  });
-  const ids = runs.flatMap((r) => batchIdList(r.batchIds));
-  const batches = ids.length
-    ? await dataSource.getRepository(ImportBatch).find({ where: { id: In(ids) } })
-    : [];
-  const byId = new Map(batches.map((b) => [b.id, b]));
-  return Promise.all(
-    runs.map(async (run) => {
-      const list = await Promise.all(
-        Object.entries(run.batchIds).flatMap(([sectionCode, id]) => {
-          const batch = byId.get(id);
-          return batch ? [toBatchDto(batch, sectionCode)] : [];
-        }),
-      );
-      return toRunDto(run, list);
-    }),
-  );
+  return rows[1];
 }

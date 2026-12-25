@@ -40,9 +40,19 @@ export interface MoodleRemovedActivity extends MoodleSeenActivity {
   detectedAt: string;
 }
 
+/** Số đếm của khóa trên Moodle ở lần đọc danh sách gần nhất (Phase 18b — đối chiếu 2 bên). */
+export interface MoodleCourseCounts {
+  students: number;
+  sessions: number;
+  activities: number;
+  /** ISO — lúc đọc. */
+  at: string;
+}
+
 /**
  * Liên kết 1 khóa học Moodle (= 1 lớp học phần) với 1 học kỳ EWARS (Phase 10b — docs/rules/12,
- * docs/tich-hop-moodle.md). Admin bật từng khóa (mặc định tắt); chỉ khóa có Course ID number 12 số.
+ * docs/tich-hop-moodle.md). Hệ thống tự nhận theo quy tắc của học kỳ (`MoodleTermRule`) hoặc Admin bật
+ * riêng; chỉ khóa có Course ID number 12 số.
  */
 @Entity('moodle_course_links')
 @Index(['moodleCourseId', 'termId'], { unique: true })
@@ -75,8 +85,20 @@ export class MoodleCourseLink {
   @Column({ type: 'varchar', length: 255 })
   moodleFullname!: string;
 
+  /** Danh mục của khóa trên Moodle (đường dẫn tên) ở lần đọc danh sách gần nhất. */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  moodleCategory!: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  moodleCounts!: MoodleCourseCounts | null;
+
+  /** Admin tắt riêng được; quy tắc tự nhận không bật lại lớp đã tắt. */
   @Column({ type: 'boolean', default: false })
   enabled!: boolean;
+
+  /** `true` = hệ thống tự nhận theo quy tắc của học kỳ (Phase 18b). */
+  @Column({ type: 'boolean', default: false })
+  autoLinked!: boolean;
 
   @Column({ type: 'timestamptz', nullable: true })
   lastSyncAt!: Date | null;
@@ -99,6 +121,10 @@ export class MoodleCourseLink {
   /** Lần dò thay đổi gần nhất của lịch 10 phút. */
   @Column({ type: 'timestamptz', nullable: true })
   lastCheckedAt!: Date | null;
+
+  /** Lớp Thủ công: lịch dò thấy Moodle có dữ liệu mới chưa nhập (NULL = không). */
+  @Column({ type: 'timestamptz', nullable: true })
+  moodleChangedAt!: Date | null;
 
   /** Có sự kiện Moodle chưa xử lý (NULL = không) — job gom 30 giây kéo các khóa này. */
   @Column({ type: 'timestamptz', nullable: true })

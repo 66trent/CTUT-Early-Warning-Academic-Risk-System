@@ -19,6 +19,7 @@ import {
   NotificationStatus,
 } from '@/db/enums';
 import { writeAuditLog } from '@/lib/audit';
+import { toVnIsoDate, vnEndOfDay } from '@/lib/dates';
 import { getEnv } from '@/lib/env';
 import { isSystemAccount } from '@/lib/system-accounts';
 import { AppError } from '@/lib/errors';
@@ -177,21 +178,36 @@ export async function requestEvaluation(
 }
 
 /**
- * Sau khi lô dữ liệu học tập đạt RECONCILED (hoặc được hoàn tác): đánh giá lại học kỳ của lô
- * với asOf = bây giờ (docs/rules/08, 12). Học kỳ đã chốt → bỏ qua.
+ * Mốc của lần chạy TỰ ĐỘNG: bây giờ, nhưng không vượt quá ngày kết thúc học kỳ (docs/rules/08, Phase
+ * 18b). Học kỳ đã kết thúc mà chưa chốt vẫn nhận dữ liệu bổ sung; lấy mốc bây giờ thì buổi học cuối thành
+ * quá hạn và mất hết luật điểm danh.
+ */
+export function automaticAsOf(term: Pick<Term, 'endDate'>, now = new Date()): Date {
+  const end = vnEndOfDay(toVnIsoDate(term.endDate));
+  return now > end ? end : now;
+}
+
+/**
+ * Sau khi lô dữ liệu học tập đạt RECONCILED (hoặc được hoàn tác): đánh giá lại học kỳ của lô với mốc
+ * tự động (docs/rules/08, 12). Học kỳ đã chốt → bỏ qua.
  */
 export async function requestAutoEvaluation(
   batch: { id: string; termId: string | null },
   enqueue: EvaluationEnqueuer = enqueueEvaluationJob,
 ): Promise<string | null> {
   if (!batch.termId) return null;
+  const term = await (
+    await getDataSource()
+  )
+    .getRepository(Term)
+    .findOneByOrFail({ termId: batch.termId });
   try {
     return await requestEvaluation(
       {
         termId: batch.termId,
         courseId: null,
         trigger: EvaluationTrigger.AUTO_AFTER_IMPORT,
-        asOf: new Date(),
+        asOf: automaticAsOf(term),
         actorId: null,
         importBatchId: batch.id,
       },
@@ -205,7 +221,7 @@ export async function requestAutoEvaluation(
 }
 
 /**
- * Lịch mỗi đêm (docs/rules/05): chạy cả học kỳ hiện tại với asOf = bây giờ — bắt bài LMS mới đến
+ * Lịch mỗi đêm (docs/rules/05): chạy cả học kỳ hiện tại với mốc tự động — bắt bài LMS mới đến
  * hạn và điểm danh quá hạn khi không có file mới. Không có học kỳ hiện tại / đã chốt → bỏ qua.
  */
 export async function requestScheduledEvaluation(
@@ -218,7 +234,7 @@ export async function requestScheduledEvaluation(
       termId: term.termId,
       courseId: null,
       trigger: EvaluationTrigger.SCHEDULED,
-      asOf: new Date(),
+      asOf: automaticAsOf(term),
       actorId: null,
       importBatchId: null,
     },
@@ -331,7 +347,34 @@ export async function requestEvaluationAfterImport(
   enqueue: EvaluationEnqueuer = enqueueEvaluationJob,
 ): Promise<string | null> {
   if (getEnv().DEMO_MODE && !isSystemAccount(batch.summary?.confirmedBy)) return null;
-  return requestAutoEvaluation(batch, enqueue);
+  const delayMs = (await hasMoreMoodleWork(batch)) ? BULK_EVALUATION_DELAY_MS : 0;
+  return requestAutoEvaluation(batch, (runId) => enqueue(runId, delayMs));
+}
+
+/** Nhiều lớp học phần cùng vào (VD vừa bật nhận lớp tự động): chờ ngần này để gom chung 1 lần chạy. */
+const BULK_EVALUATION_DELAY_MS = 15_000;
+
+/**
+ * Còn lớp học phần khác của học kỳ đang được đọc / kiểm tra / nhập từ Moodle không (Phase 18b — mỗi lớp 1
+ * đợt nhập). Có → lần đánh giá chờ thêm; các đợt nhập xong trong lúc chờ dùng chung lần `QUEUED` đó. 1 lớp
+ * đổi lẻ thì đánh giá ngay.
+ */
+async function hasMoreMoodleWork(batch: { id: string; termId: string | null }): Promise<boolean> {
+  const rows = await (
+    await getDataSource()
+  ).query<{ busy: boolean }[]>(
+    `SELECT EXISTS (
+       SELECT 1 FROM moodle_sync_runs
+       WHERE term_id = $1 AND status = 'RUNNING' AND created_at > now() - interval '15 minutes'
+     ) OR EXISTS (
+       SELECT 1 FROM import_batches
+       WHERE term_id = $1 AND source = 'MOODLE' AND id <> $2 AND created_at > now() - interval '15 minutes'
+         AND (status IN ('UPLOADING', 'VALIDATING')
+              OR (status = 'STAGED' AND summary->>'confirmedAt' IS NOT NULL))
+     ) AS busy`,
+    [batch.termId, batch.id],
+  );
+  return rows[0]?.busy ?? false;
 }
 
 /** Khóa theo phạm vi (học kỳ, học phần): 2 lần chạy cùng phạm vi chạy lần lượt. */

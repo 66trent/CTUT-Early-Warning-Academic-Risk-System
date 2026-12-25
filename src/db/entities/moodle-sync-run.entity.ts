@@ -11,6 +11,35 @@ import {
 import { type MoodleSyncMode, type MoodleSyncStatus, type MoodleSyncTrigger } from '../enums';
 import { Term } from './term.entity';
 
+/** 1 thay đổi của 1 sinh viên so với dữ liệu đang có trong hệ thống (Phase 18b — chỉ Admin xem). */
+export interface MoodleChangeItem {
+  studentId: string;
+  kind: 'ATTENDANCE' | 'SUBMISSION' | 'ATTEMPT' | 'GRADE';
+  /** Buổi học (ISO) khi `ATTENDANCE`; tên bài khi khác. */
+  target: string;
+  before: string | null;
+  after: string | null;
+}
+
+/** Khác biệt giữa dữ liệu vừa đọc và dữ liệu đang có, tính lúc tạo đợt nhập. */
+export interface MoodleChanges {
+  /** Lớp chưa có dữ liệu nào trong hệ thống → chỉ nêu tổng số, không liệt kê từng em. */
+  first: boolean;
+  attendance: number;
+  submissions: number;
+  attempts: number;
+  grades: number;
+  newStudents: number;
+  newSessions: number;
+  newActivities: number;
+  /** Số bài đổi hạn nộp. */
+  dueChanged: number;
+  /** Số (sinh viên, ngày) có lượt truy cập mới. */
+  accessDays: number;
+  /** ≤ 50 dòng. */
+  items: MoodleChangeItem[];
+}
+
 /** Kết quả đọc 1 khóa học trong 1 lần đồng bộ. */
 export interface MoodleSyncCourseStats {
   linkId: string;
@@ -27,10 +56,17 @@ export interface MoodleSyncCourseStats {
   /** true = dữ liệu y hệt đợt nhập gần nhất của khóa → không tạo đợt nhập. */
   unchanged: boolean;
   error: string | null;
+  /** Dừng giữa chừng vì Moodle không trả lời → lớp này chưa được đọc (Phase 18b). */
+  skipped?: boolean;
+  changes?: MoodleChanges | null;
+  /** ISO — lúc đọc xong lớp này. */
+  readAt?: string;
 }
 
 export interface MoodleSyncStats {
   courses: MoodleSyncCourseStats[];
+  /** Số lớp phải đọc của lần này (tiến độ x/N). */
+  total?: number;
 }
 
 /** Mã lớp học phần → đợt nhập (mỗi khóa 1 đợt `COURSE_DATASET`). */
@@ -79,6 +115,10 @@ export class MoodleSyncRun {
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
+
+  /** Nhịp: cập nhật sau mỗi lớp đọc xong — quá 15 phút không có nhịp = bị gián đoạn (Phase 18b). */
+  @Column({ type: 'timestamptz', nullable: true })
+  heartbeatAt!: Date | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   finishedAt!: Date | null;

@@ -143,7 +143,7 @@ npm run restore -- backups/<file>.dump
 | `npm run perf:seed`, `npm run perf:measure` | Đo hiệu năng trên DB riêng `*_perf` (`docs/bao-cao/02-hieu-nang.md`) |
 | `npm run backup`, `npm run restore` | Sao lưu / khôi phục |
 | `npm run screenshots` | Chụp lại ảnh màn hình (mục 6) |
-| `npm run moodle:up`, `moodle:setup`, `moodle:hoc-ky` | Moodle 5.3 ở http://localhost:8080, web service chỉ đọc, dựng học kỳ mô phỏng (`docs/huong-dan-moodle.md`) |
+| `npm run moodle:up`, `moodle:setup`, `moodle:hoc-ky` | Moodle 4.1.22+ (cùng bản với trường) ở http://localhost:8080, web service chỉ đọc, dựng học kỳ mô phỏng (`docs/huong-dan-moodle.md`) |
 
 ## 6. Ảnh màn hình
 

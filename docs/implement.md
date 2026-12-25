@@ -452,7 +452,7 @@ Thứ tự: 13 → (14 ∥ 15) → 16 → 17 → 18 → 19 → diễn tập tr�
 
 ### Phase 15 — Lệnh ghép 4 file của giảng viên ⚑
 
-- [ ] Moodle demo đúng phiên bản Moodle + Attendance của trường, gói tiếng Việt (chờ biết phiên bản) — để sinh file mẫu và chụp ảnh hướng dẫn giảng viên. **HOÃN** (người dùng chốt 2026-12-20: làm lệnh trước với file diễn tập Moodle 5.3; lệnh đọc nhãn tiếng Việt dự kiến, kiểm lại khi có file thật).
+- [x] (2026-12-25, Moodle 4.1.22+ và gói tiếng Việt; bản plugin Attendance của trường chưa biết) Moodle demo đúng phiên bản Moodle + Attendance của trường, gói tiếng Việt — để sinh file mẫu và chụp ảnh hướng dẫn giảng viên. **HOÃN** (người dùng chốt 2026-12-20: làm lệnh trước với file diễn tập Moodle 5.3; lệnh đọc nhãn tiếng Việt dự kiến, kiểm lại khi có file thật).
 - [x] (2026-12-20, TypeScript — `npm run ghep`, chi tiết `12`) Lệnh terminal (phát triển từ `dung_lai.py`, chuyển vào `scripts/`; hỏi đầu phase: giữ Python hay viết lại TypeScript): vào = thư mục 4 file của 1 khóa; ra = bộ dữ liệu chuẩn (Phase 14) + **báo cáo kiểm tra chéo**: số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh (bị hủy ghi danh); file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ. Đọc nhãn tiếng Việt và tiếng Anh; nhật ký CSV/xlsx; điểm danh xlsx; sổ điểm xlsx/ods/csv; sao lưu `.mbz` (đọc XML bên trong, không cần khôi phục vào Moodle).
 - [x] (2026-12-20) Dữ liệu cá nhân: dữ liệu thật chỉ đặt ở `du-lieu-that/`; ~~IP chỉ dùng tính cờ "trong / ngoài mạng trường" rồi bỏ~~ bỏ hẳn cờ IP (người dùng chốt, migration `Phase15DropOffCampus`); không ghi họ tên vào bộ dữ liệu chuẩn.
 - [x] (2026-12-20) Test so khớp với dữ liệu gốc của diễn tập (bộ fixture nhỏ, chạy được trong CI) — `tests/fixtures/ghep-4-file/`, khớp mốc `dung_lai.py` (điểm danh 997, tự bấm 780/780, nộp bài, trắc nghiệm 98/98 cả điểm, truy cập theo ngày, mở tài liệu); nạp được qua `COURSE_DATASET`. Còn: ghép 4 file thật của khóa GVHD (chưa có file).
@@ -496,6 +496,46 @@ Người dùng chốt đầu phase: cấu trúc lớp mô phỏng nhưng dùng �
 **DoD:** nghiệm thu xanh trên trọn đường đi — đạt.
 
 **Chuyển sang Phase 19:** ngưỡng luật báo rộng (tuần 15: 64% sinh viên có dấu hiệu, nhãn nguy cơ khoảng 30–35% tùy định nghĩa Đ3) — hỏi GVHD, chỉnh bằng dữ liệu thật.
+
+### Phase 18b — Nâng cấp kết nối Moodle (người dùng duyệt 2026-12-23)
+
+Lý do: trang Kết nối Moodle là trang hội đồng xem kỹ nhất nhưng khó hình dung; khoa có nhiều lớp học phần thì mỗi lớp mới mất khoảng 7 lần bấm. Đợt 3 (mở bài trên Moodle từ cảnh báo, trang cho giảng viên phía Moodle) — người dùng: chưa cần.
+
+**3 quyết định cũ được thay** (ghi `05`–`07`, `10`–`12`):
+
+| Trước | Từ Phase 18b |
+|---|---|
+| Admin bật từng lớp | Tự nhận lớp theo danh mục Moodle, mã 12 chữ số, ngày trong học kỳ; vẫn tắt riêng được |
+| Phải xác nhận tay lần đầu mới bật được Tự động | Tự nhập nếu lỗi ≤ 10% và ký hiệu đã rõ; không đạt thì chờ Admin |
+| Xác nhận ký hiệu điểm danh ở từng lớp | 1 bảng ký hiệu chung của trường, chỉ hỏi ký hiệu lạ |
+
+**Đợt 1 — Quy trình**
+
+- [x] Bảng mới `moodle_term_rules`, `attendance_symbols`, `moodle_connection_state`; cột mới ở liên kết, lần đồng bộ, thông báo chuông (migration chỉ thêm).
+- [x] Plugin `local_ewars`: danh sách khóa kèm danh mục và số đếm sinh viên / buổi / bài.
+- [x] Tự nhận lớp theo quy tắc; ký hiệu chung; chọn nhiều lớp thao tác 1 lần; mỗi lớp chạy độc lập.
+- [x] Sửa 3 lỗi: Moodle treo làm nghẽn hàng đợi · đồng bộ lỗi không báo chuông · dòng lỗi cũ còn hiện khi Moodle đã chạy lại.
+
+**Đợt 2 — Trang mới**
+
+- [x] Luồng 5 bước có lời nối đơn vị, dải dữ liệu ↔ luật, dòng an toàn dữ liệu, thời gian phản ứng đo thật.
+- [x] "Vừa diễn ra" bấm vào thấy từng sinh viên (dữ liệu đổi → dấu hiệu đổi), tự hiện dòng mới.
+- [x] Nhận lớp tự động, Cần xử lý, bảng lớp học phần có đối chiếu; trang chi tiết lớp.
+- [x] Mốc đánh giá tự động không vượt ngày kết thúc học kỳ (`08`) — nếu không, học kỳ đã kết thúc bị coi là dữ liệu quá hạn và mất hết luật điểm danh.
+
+- [x] Nhiều lớp cùng nhập → gom 1 lần đánh giá (chờ 15 giây), 1 lớp đổi lẻ → đánh giá ngay (`05`) — thêm khi thử tay, tránh 100 lớp thành 100 lần đánh giá và 100 chuông.
+
+**DoD (đạt 2026-12-23, thử trên bản sao dữ liệu):** bật quy tắc 1 lần → mọi lớp của danh mục tự nhập, không bấm từng lớp; sửa điểm danh 1 sinh viên trên Moodle → dòng mới tự hiện, bấm vào thấy đúng em đó và mức thay đổi; tắt Moodle → chuông báo, bật lại → tự đọc bù.
+
+### Phase 18c — Moodle đúng phiên bản của trường (người dùng yêu cầu 2026-12-25)
+
+Trường xác nhận bằng ảnh: Moodle **4.1.22+ (Build: 20251212)**, trang chủ mặc định tiếng Việt.
+
+- [x] Docker: Moodle 5.3 → 4.1.22+ (đúng commit), PHP 8.1, PostgreSQL 16, plugin Điểm danh nhánh 4.1, gói tiếng Việt; volume mới, dữ liệu 5.3 cũ giữ nguyên.
+- [x] Plugin `local_ewars` chạy từ Moodle 4.1 trở lên (`compat.php`); script mô phỏng theo API 4.1.
+- [x] Lệnh ghép đọc được file xuất tiếng Việt của 4.1 (nhãn cột, sổ điểm, nhật ký, giờ buổi — `12`).
+- [x] Dựng lại HK2_2025 trên 4.1, đối chiếu với bộ cũ; ghi lại `tep-giang-vien`, `bo-du-lieu`, fixture web service.
+- [ ] Hỏi trường bản plugin Điểm danh đang cài; chụp ảnh từng bước cho tin nhắn gửi giảng viên.
 
 ### Phase 19 — Công cụ nghiên cứu
 

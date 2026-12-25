@@ -57,7 +57,7 @@
 | 8 | 12 luật | 4 nhóm: Điểm danh · LMS · Học lực · Kết hợp | 1:20 |
 | 9 | Từ dấu hiệu đến cảnh báo | dữ liệu → luật → dấu hiệu → cảnh báo → cố vấn → sinh viên; tự mở lại | 0:50 |
 | 10 | Điểm ưu tiên và thiếu dữ liệu | 0,4 / 0,3 / 0,3 · Đủ / Một phần / Chưa đủ | 0:40 |
-| 11 | Kiến trúc | Next.js · PostgreSQL · Worker + Redis · MinIO · Docker · Moodle 5.3 | 0:50 |
+| 11 | Kiến trúc | Next.js · PostgreSQL · Worker + Redis · MinIO · Docker · Moodle 4.1 | 0:50 |
 | 12 | Bảo mật và pháp lý | Token chỉ đọc · chữ ký HMAC · phân quyền theo lớp · nhật ký · Luật 91/2025 | 0:50 |
 | 13 | Kiểm thử | 472 test · nghiệm thu Moodle khớp 100% · đo 34 giây | 0:40 |
 | 14 | Dữ liệu demo | Moodle: lớp KTPM2411, 2 khóa, HK1 2026–2027 · Bộ nhập file: 6 lớp, 110 SV | 0:30 |
@@ -176,7 +176,7 @@ Cảnh báo mới / tăng mức / mở lại → 🔔 chuông Admin + Cố vấn
 
 *"Next.js cho cả giao diện và máy chủ, PostgreSQL lưu dữ liệu. Việc nặng — đọc Moodle, nhập dữ liệu, chạy luật — nằm trong **hàng đợi** và một tiến trình chạy ngầm riêng, nên giao diện không bị treo. File gốc lưu ở MinIO."*
 
-*"Để demo, em tự dựng **Moodle 5.3** — bản ổn định mới nhất — cùng plugin điểm danh, chạy trong Docker cạnh hệ thống, giả lập Moodle của trường. Toàn bộ dựng lại được bằng vài lệnh."*
+*"Để demo, em tự dựng **Moodle 4.1.22+** — đúng phiên bản trường đang dùng — cùng plugin điểm danh, chạy trong Docker cạnh hệ thống, giả lập Moodle của trường. Toàn bộ dựng lại được bằng vài lệnh."*
 
 ### Slide 12 — Bảo mật và pháp lý (0:50)
 
@@ -186,7 +186,7 @@ Cảnh báo mới / tăng mức / mở lại → 🔔 chuông Admin + Cố vấn
 
 ### Slide 13 — Kiểm thử (0:40)
 
-*"Hệ thống có **472 test tự động** chạy trên cơ sở dữ liệu thật. Với Moodle, em ghi lại phản hồi thật của Moodle 5.3 làm dữ liệu mẫu, rồi dựng **máy chủ Moodle giả** để test không phụ thuộc mạng: đồng bộ phải ra đúng 480, 121, 120 dòng và đúng **12 dấu hiệu, 9 cảnh báo** tính tay trước. Có test cho cả các tình huống xấu: nhận trùng sự kiện, đợt nhập nhiều lỗi, dữ liệu cũ đè dữ liệu mới, máy chủ dừng giữa chừng."*
+*"Hệ thống có **472 test tự động** chạy trên cơ sở dữ liệu thật. Với Moodle, em ghi lại phản hồi thật của Moodle 4.1 làm dữ liệu mẫu, rồi dựng **máy chủ Moodle giả** để test không phụ thuộc mạng: đồng bộ phải ra đúng 480, 121, 120 dòng và đúng **12 dấu hiệu, 9 cảnh báo** tính tay trước. Có test cho cả các tình huống xấu: nhận trùng sự kiện, đợt nhập nhiều lỗi, dữ liệu cũ đè dữ liệu mới, máy chủ dừng giữa chừng."*
 
 *"Đo thực tế trên Moodle Docker: giảng viên điểm danh vắng đến lúc cảnh báo đổi mức là **34 giây**; hết hạn nộp đến lúc đánh giá lại là **đúng 5 phút**."*
 
@@ -252,7 +252,7 @@ Video quay sẵn trọn phần demo trong USB/desktop — máy trục trặc th�
 
 [Cửa sổ Firefox — Moodle, khóa Mạng máy tính.]
 
-*"Đây là Moodle 5.3 em dựng giống Moodle của trường. Khóa Mạng máy tính nhóm 01 — mã lớp học phần 010100089201 ghi ở ô Course ID number. Trong khóa có hoạt động **Điểm danh** — 15 buổi, mỗi buổi 200 phút tức 4 tiết, đã điểm danh 12 buổi; có **3 bài trắc nghiệm** và **3 bài thực hành**, mỗi bài có hạn nộp."*
+*"Đây là Moodle 4.1.22+ em dựng, cùng phiên bản với Moodle của trường. Khóa Mạng máy tính nhóm 01 — mã lớp học phần 010100089201 ghi ở ô Course ID number. Trong khóa có hoạt động **Điểm danh** — 15 buổi, mỗi buổi 200 phút tức 4 tiết, đã điểm danh 12 buổi; có **3 bài trắc nghiệm** và **3 bài thực hành**, mỗi bài có hạn nộp."*
 
 [Bấm Điểm danh → tab buổi học, chỉ cột trạng thái P / A / E / L.]
 
@@ -262,7 +262,7 @@ Video quay sẵn trọn phần demo trong USB/desktop — máy trục trặc th�
 
 [Chrome — Admin EWARS → **Kết nối Moodle**.]
 
-*"Đây là trang Kết nối Moodle của quản trị viên. Thẻ trên cùng: **Đã kết nối** Moodle 5.3, tài khoản đồng bộ, **11 hàm chỉ đọc** được cấp."*
+*"Đây là trang Kết nối Moodle của quản trị viên. Thẻ trên cùng: **Đã kết nối** Moodle 4.1.22+, tài khoản đồng bộ, **11 hàm chỉ đọc** được cấp."*
 
 [Chọn chip **Học kỳ 1, 2026–2027**. Bảng "Khóa học trên Moodle".]
 
@@ -516,7 +516,7 @@ Học kỳ Moodle = **Học kỳ 1, 2026–2027** (lớp KTPM2411). Bộ nhập 
 | Sự cố | Nói gì | Làm gì |
 |---|---|---|
 | M6: quá 2 phút chưa có chuông | *"Tác vụ nền của Moodle chạy mỗi phút, đôi khi lệch một nhịp; trong lúc chờ em cho thầy cô xem trang Kết nối…"* | Admin → Kết nối Moodle → **Đồng bộ ngay** (khóa Tự động nhập luôn) → chuông sau ~15 giây |
-| M6: không đăng nhập / không thao tác được Moodle | *"Em dùng lệnh mô phỏng đi đúng đường của Moodle."* | Terminal: `docker compose exec -u www-data moodle php /var/www/html/ewars-cli/ewars_simulate.php --course=010100089201 --absent=KTPM2411906` (Git Bash: thêm `MSYS_NO_PATHCONV=1` ở đầu) |
+| M6: không đăng nhập / không thao tác được Moodle | *"Em dùng lệnh mô phỏng đi đúng đường của Moodle."* | Terminal: `docker compose exec -u www-data moodle php /var/www/ewars-cli/ewars_simulate.php --course=010100089201 --absent=KTPM2411906` (Git Bash: thêm `MSYS_NO_PATHCONV=1` ở đầu) |
 | Chuông Moodle báo lỗi / trang Kết nối "Không kết nối được" | *"Kết nối Moodle đang gián đoạn — đây là lý do có chế độ Thủ công và lịch dò dự phòng."* | `docker compose --profile moodle up -d moodle` rồi tải lại; vẫn lỗi → mở video |
 | Trang tải lâu | *"Hệ thống đang xử lý, trong lúc chờ em xin giải thích…"* | Chờ tối đa 15 giây |
 | Lỗi / trắng trang | *"Dạ, máy demo đang gặp sự cố, em xin phép chuyển sang video quay sẵn từ đúng dữ liệu này."* | Mở video, nói theo Phần 3 |

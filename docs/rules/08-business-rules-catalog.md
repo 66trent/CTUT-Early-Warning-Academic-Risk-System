@@ -78,7 +78,7 @@ Mỗi lần chạy có mốc `asOf` (`EvaluationRun.asOf`); chạy lại cho NCK
 6. Chạy `ATT-*`, `LMS-*`, `ENG-*`; rồi `COMB-01` trên kết quả vừa có của cùng `Enrollment`.
 7. Gộp nguyên nhân (mục cuối). 8. Severity của `Alert` = max. 9. Tạo / cập nhật `Alert`. 10. Gửi thông báo theo `06`.
 
-Cách kích hoạt đánh giá (tự động sau nạp, thủ công, lịch đêm, cùng 1 job, chỉ `RuleVersion` `ACTIVE`). **Chốt học kỳ** không còn bước tính học lực: lần chạy cuối `TERM_CLOSING` tính như mọi lần chạy rồi đặt `Term.closedAt`.
+Cách kích hoạt đánh giá (tự động sau nạp, thủ công, lịch đêm, cùng 1 job, chỉ `RuleVersion` `ACTIVE`). **Chốt học kỳ** không còn bước tính học lực: lần chạy cuối `TERM_CLOSING` tính như mọi lần chạy rồi đặt `Term.closedAt`. **Mốc của lần chạy tự động** (sau nạp, lịch đêm, hạn nộp — Phase 18b, 2026-12-23): `asOf` = bây giờ, nhưng không vượt quá `Term.endDate`. Học kỳ đã kết thúc mà chưa chốt vẫn nhận dữ liệu bổ sung (giảng viên sửa điểm danh sau tuần cuối); nếu lấy mốc bây giờ thì buổi học cuối thành quá hạn (`freshnessDays`) và mất hết `ATT-*`. Admin bấm chạy thì giữ mốc Admin chọn.
 
 ## Tham số dùng chung — `condition` của `RISK-SCORE`
 

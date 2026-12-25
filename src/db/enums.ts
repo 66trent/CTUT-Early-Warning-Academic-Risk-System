@@ -220,6 +220,18 @@ export type MoodleSyncMode = (typeof MOODLE_SYNC_MODES)[number];
 /** Sự kiện đã nhận: `QUEUED` đã đặt job gom · `IGNORED` khóa không liên kết / không ở chế độ Tự động. */
 export const MOODLE_EVENT_OUTCOMES = ['QUEUED', 'IGNORED'] as const;
 export type MoodleEventOutcome = (typeof MOODLE_EVENT_OUTCOMES)[number];
+/** Trạng thái kết nối Moodle ở lần gọi gần nhất (Phase 18b). */
+export const MOODLE_CONNECTION_STATUSES = ['UP', 'DOWN'] as const;
+export type MoodleConnectionStatus = (typeof MOODLE_CONNECTION_STATUSES)[number];
+
+/** Loại thông báo chuông (docs/rules/11 `UpdateNotification`) — lưu varchar. */
+export const UPDATE_NOTIFICATION_KINDS = [
+  'EVALUATION',
+  'MOODLE_DOWN',
+  'MOODLE_UP',
+  'MOODLE_REVIEW',
+] as const;
+export type UpdateNotificationKind = (typeof UPDATE_NOTIFICATION_KINDS)[number];
 
 export enum ImportBatchStatus {
   UPLOADING = 'UPLOADING',

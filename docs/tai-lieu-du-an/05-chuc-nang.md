@@ -17,7 +17,7 @@ Menu bên trái xếp đúng theo thứ tự công việc:
 | | **Khoa và lớp sinh hoạt** | Tạo lớp, gán cố vấn cho lớp |
 | | **Sinh viên** | Tra cứu sinh viên |
 | Hằng tuần | **Nhập dữ liệu** | Tải file lên, xem trước, xác nhận |
-| | **Kết nối Moodle** | Đồng bộ thẳng từ Moodle của nhóm |
+| | **Kết nối Moodle** | Đặt quy tắc 1 lần, lớp học phần trên Moodle tự vào hệ thống; xem dữ liệu nào vừa đổi, của em nào, kéo theo cảnh báo gì |
 | | **Chạy đánh giá** | Chạy 14 luật, xem kết quả từng lần |
 | | **Cảnh báo sớm** | Xem mọi cảnh báo, chỉ đọc |
 | Cấu hình và giám sát | **Cấu hình luật** | Xem và sửa ngưỡng |

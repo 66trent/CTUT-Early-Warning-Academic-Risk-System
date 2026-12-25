@@ -157,11 +157,44 @@ export function selfMarks(
   return out;
 }
 
+/**
+ * File điểm danh mặc định chỉ có buổi đã điểm danh. Buổi chưa học thiếu cột là bình thường;
+ * buổi ĐÃ học mà thiếu cột, hoặc cột không khớp buổi nào, mới cần xem.
+ */
+function checkSessionCount(
+  columns: readonly (SessionInfo | null)[],
+  sessions: readonly SessionInfo[],
+  exportedAt: number | null,
+  checks: CheckList,
+): void {
+  const missing = sessions.filter((s) => !columns.includes(s));
+  const held = missing.filter((s) => exportedAt === null || s.end <= exportedAt);
+  const unmatched = columns.filter((s) => !s).length;
+  if (held.length || unmatched)
+    checks.add(
+      'WARN',
+      'SESSION_COUNT_MISMATCH',
+      'Số buổi trong file điểm danh khác sao lưu — ghép theo giờ ở tiêu đề cột',
+      [
+        `File ${columns.length} buổi, sao lưu ${sessions.length} buổi; ${unmatched} cột không ghép được`,
+        ...held.map((s) => `Buổi đã học nhưng không có trong file điểm danh: ${vnIso(s.start)}`),
+      ],
+    );
+  if (missing.length > held.length)
+    checks.add(
+      'INFO',
+      'SESSIONS_NOT_HELD_YET',
+      'Buổi chưa học lúc tải file — chưa có điểm danh là bình thường',
+      [`${missing.length - held.length} buổi`],
+    );
+}
+
 /** Cột buổi của file → buổi trong sao lưu: theo thứ tự nếu đủ cột, không thì theo giờ ở tiêu đề. */
 export function mapSessionColumns(
   att: AttendanceExport,
   sessions: readonly SessionInfo[],
   checks: CheckList,
+  exportedAt: number | null = null,
 ): (SessionInfo | null)[] {
   if (att.sessionHeaders.length === sessions.length) {
     const mismatch = att.sessionStarts.filter(
@@ -180,14 +213,7 @@ export function mapSessionColumns(
     const out = att.sessionStarts.map(
       (t) => sessions.find((s) => Math.abs(s.start - (t ?? 0)) <= 60) ?? null,
     );
-    checks.add(
-      'WARN',
-      'SESSION_COUNT_MISMATCH',
-      'Số buổi trong file điểm danh khác sao lưu — ghép theo giờ ở tiêu đề cột',
-      [
-        `File ${att.sessionHeaders.length} buổi, sao lưu ${sessions.length} buổi; ${out.filter((s) => !s).length} cột không ghép được`,
-      ],
-    );
+    checkSessionCount(out, sessions, exportedAt, checks);
     return out;
   }
   checks.add(

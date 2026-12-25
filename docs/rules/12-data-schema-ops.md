@@ -139,7 +139,11 @@ Bộ đồng bộ CHỈ ĐỌC Moodle (token `MOODLE_WS_TOKEN`, 3 hàm đọc c�
 | courseId | String(20) | NOT NULL | Mã học phần — mặc định bỏ 2 số cuối, Admin sửa được |
 | courseName | String(150) | NOT NULL | Mặc định từ tên khóa Moodle (bỏ phần "(nhóm …) — …") |
 | moodleShortname / moodleFullname | String(255) | NOT NULL | Hiển thị |
-| enabled | Boolean | NOT NULL | Mặc định `false` — Admin bật từng khóa |
+| enabled | Boolean | NOT NULL | Lớp có được đồng bộ không. Lớp do quy tắc tự nhận: `true` ngay; Admin tắt riêng được và quy tắc KHÔNG bật lại |
+| autoLinked | Boolean | NOT NULL | `true` = hệ thống tự nhận theo quy tắc của học kỳ (Phase 18b) |
+| moodleCategory | String(255) | NULL | Danh mục của khóa trên Moodle (đường dẫn tên) ở lần đọc danh sách gần nhất |
+| moodleCounts | Json | NULL | Số đếm trên Moodle ở lần đọc danh sách gần nhất `{ students, sessions, activities, at }` — đối chiếu khi Moodle không trả lời |
+| moodleChangedAt | DateTime | NULL | Lớp Thủ công: lịch dò thấy Moodle có dữ liệu mới chưa nhập |
 | lastSyncAt / lastError | DateTime / text | NULL | Lần đọc gần nhất; lỗi đọc khóa này (không chứa token) |
 | unknownStudents | Json | NOT NULL | Sinh viên Moodle chưa có trong EWARS ở lần gần nhất `[{ moodleUserId, idnumber, email }]` ≤ 500 |
 | updatedBy | String(20) | NOT NULL | Người sửa gần nhất (Audit Log `MOODLE_LINK_UPDATED`) |
@@ -151,21 +155,35 @@ Bộ đồng bộ CHỈ ĐỌC Moodle (token `MOODLE_WS_TOKEN`, 3 hàm đọc c�
 
 ### MoodleSyncRun — `moodle_sync_runs`
 
-1 lần đồng bộ của 1 học kỳ, 1 chế độ: `trigger` (`MANUAL` / `EVENT` / `SCHEDULED` / `NIGHTLY` / `DUE_DATE`), `mode` (`MANUAL`/`AUTO` — chỉ đọc khóa cùng chế độ), `linkIds` (NULL = mọi khóa cùng chế độ), `requestedBy` (tự động = tài khoản hệ thống `SYSTEM_MOODLE`), `status` `QUEUED` → `RUNNING` → `STAGED` (đã tạo lô) / `NO_CHANGE` / `FAILED`, `batchIds` (1 lô / khóa có thay đổi, khóa = mã lớp học phần — 14 file / khóa nên nhiều khóa sẽ vượt trần 50 file / lô), `stats` (theo khóa: số dòng sinh, số SV chưa có, ghi chú, lỗi; số file không đổi theo loại), `errorMessage`, `createdAt`, `finishedAt`. Queue `moodle-sync`, `jobId` = id, chạy 1 job/lần.
+1 lần đồng bộ của 1 học kỳ, 1 chế độ: `trigger` (`MANUAL` / `EVENT` / `SCHEDULED` / `NIGHTLY` / `DUE_DATE`), `mode` (`MANUAL`/`AUTO` — chỉ đọc khóa cùng chế độ), `linkIds` (NULL = mọi khóa cùng chế độ), `requestedBy` (tự động = tài khoản hệ thống `SYSTEM_MOODLE`), `status` `QUEUED` → `RUNNING` → `STAGED` (đã tạo lô) / `NO_CHANGE` / `FAILED`, `batchIds` (1 lô / khóa có thay đổi, khóa = mã lớp học phần — 14 file / khóa nên nhiều khóa sẽ vượt trần 50 file / lô), `stats` (theo khóa: số dòng sinh, số SV chưa có, ghi chú, lỗi; số file không đổi theo loại), `errorMessage`, `heartbeatAt` (cập nhật sau MỖI lớp đọc xong — Phase 18b), `createdAt`, `finishedAt`. Queue `moodle-sync`, `jobId` = id, chạy 1 job/lần. Phase 18b: `stats.total` = số lớp phải đọc (tiến độ x/N), `stats.courses[].changes` = khác biệt so với dữ liệu ĐANG CÓ trong hệ thống lúc tạo lô (số ô điểm danh / bài nộp / lượt làm / điểm đổi, buổi, bài, sinh viên mới; tối đa 50 dòng chi tiết theo MSSV — chỉ Admin xem).
+
+### MoodleTermRule — `moodle_term_rules` (Phase 18b)
+
+Quy tắc tự nhận lớp của 1 học kỳ: `termId` (PK, FK → Term, xóa theo), `autoLink` (Boolean), `categoryIds` (Json — id danh mục Moodle, gồm cả danh mục con; NULL = mọi danh mục), `updatedBy`, `updatedAt`. Không có dòng = chưa bật. Audit Log `MOODLE_RULE_UPDATED`.
+
+### MoodleConnectionState — `moodle_connection_state` (Phase 18b)
+
+Đúng 1 dòng (`id = 1`): `status` (`UP`/`DOWN`), `since` (từ lúc nào), `lastOkAt`, `lastError` (không chứa token), `siteUrl` (địa chỉ mở được bằng trình duyệt, Moodle tự khai — địa chỉ trong `MOODLE_BASE_URL` có thể chỉ gọi được trong mạng Docker).
 
 ### Quy tắc
 
-- Chỉ khóa `enabled` của học kỳ (chưa chốt). Chạy tay: chặn đồng bộ mới khi đang có lần Chạy tay `QUEUED`/`RUNNING` hoặc lần trước còn lô chưa xác nhận/hủy. "Đồng bộ ngay" tạo tối đa 2 lần: khóa Chạy tay + khóa Tự động.
+- Chỉ khóa `enabled` của học kỳ (chưa chốt). "Đồng bộ" nhận danh sách lớp (không chọn = mọi lớp đang bật), tạo tối đa 2 lần: lớp Thủ công + lớp Tự động. Lớp Thủ công còn dữ liệu chờ xác nhận hoặc đang được đọc thì BỎ QUA lớp đó và báo số lượng, không chặn lớp khác (Phase 18b — trước đây chặn cả học kỳ).
+- **Tự nhận lớp (Phase 18b, người dùng chốt 2026-12-23, thay "Admin bật từng lớp")**: Admin bật quy tắc 1 lần / học kỳ. Khóa Moodle được nhận khi đủ: thuộc danh mục đã chọn (gồm danh mục con) · Course ID number 12 chữ số · ngày bắt đầu nằm trong học kỳ · chưa nối học kỳ khác · mã lớp chưa có ở học kỳ này. Nhận xong → `enabled`, `AUTO`, đọc ngay. Chạy ở lịch dò, khi lưu quy tắc và khi Admin bấm "Tìm lớp mới". Lớp Admin đã tắt hoặc đã đặt Thủ công thì giữ nguyên. Không áp dụng cho học kỳ đã chốt / học kỳ chạy lại. Audit Log `MOODLE_COURSES_AUTO_LINKED`.
+- **Mỗi lớp độc lập (Phase 18b)**: đọc xong lớp nào tạo lô lớp đó ngay (ghi `batchIds` TRƯỚC khi đưa vào hàng đợi). Job chạy lại sau khi worker dừng thì bỏ qua lớp đã đọc. Xác nhận chỉ nhập các lớp sẵn sàng, lớp vướng ký hiệu / dữ liệu cũ được giữ lại và nêu tên.
+- **Ngắt khi Moodle không trả lời (Phase 18b)**: trước mỗi lần đồng bộ / dò gọi thử 1 hàm nhẹ (chờ 8 giây, thử lại 1 lần); 2 lớp LIÊN TIẾP lỗi mạng / quá giờ → dừng, lớp còn lại ghi "chưa đọc". Ghi `MoodleConnectionState` `DOWN`, chuông Admin 1 lần / đợt sự cố, 1 lần khi nối lại. Lần dò sau tự đọc bù. Trước đây 100 lớp × 61 giây ≈ 1 giờ 42 phút nghẽn hàng đợi.
+- `lastError` của lớp được xóa ngay khi lần dò đọc được lớp đó (cả lớp Thủ công), không chờ lần đồng bộ sau.
 - Khớp sinh viên: `user.idnumber` = MSSV (không phân biệt hoa thường); trống/không khớp → email đã lưu của sinh viên. KHÔNG suy MSSV từ email. Chỉ người có vai `student` trong khóa.
 - **Ngoại lệ của `00` (từ chối + ghi `ImportErrorRow`)**: sinh viên Moodle chưa có trong EWARS bị BỎ QUA và đếm riêng (`MoodleCourseLink.unknownStudents`, `stats`) — 1 khóa Moodle có thể có sinh viên khoa khác chưa nhập; ghi dòng lỗi sẽ lặp lại mỗi lần đồng bộ và đẩy tỷ lệ lỗi > 10%.
 - File sinh ra: `<mã lớp học phần>_<tên chuẩn>.csv`, UTF-8 có BOM. Bộ file giống hệt lô MỚI NHẤT còn hiệu lực của khóa → bỏ qua; mọi khóa không đổi → `NO_CHANGE`, không tạo lô. `sao_luu_luc`, `nhat_ky_toi` làm tròn về đầu ngày giờ Việt Nam — nếu ghi giờ thật thì lần nào cũng khác và lịch 10 phút sẽ sinh lô rác. KHÔNG so với mọi lô cũ (sửa điểm danh A → P rồi lại → A sinh file giống 1 lô cũ mà vẫn phải nạp) → lô `MOODLE` không bị chặn "file đã nạp", checksum lô gắn id lô.
 - Chạy tay: lô `STAGED` → "Xác nhận nhập" (`MOODLE_SYNC_CONFIRMED`, mỗi lô vẫn ghi `IMPORT_CONFIRMED`) hoặc "Hủy" (`MOODLE_SYNC_DISCARDED`). Đánh giá sau nạp như nạp file (DEMO_MODE: Admin bấm chạy).
 - **Lô nguồn `MOODLE` không hoàn tác** — Moodle là nguồn gốc: sửa trên Moodle rồi đồng bộ lại.
 - Lỗi 1 khóa (mạng, quyền, Moodle) không chặn khóa khác; client thử lại lỗi tạm thời (mạng, quá giờ, HTTP 5xx, Moodle "Unable to acquire a lock") 2 lần; gọi Moodle TUẦN TỰ (gọi song song làm Moodle tranh khóa cache — gặp khi kiểm tay Phase 10b).
-- Ký hiệu điểm danh: Admin xác nhận ghép ở lần đầu (`AttendanceStatusMap`). Chế độ Tự động gặp ký hiệu chưa ghép (giảng viên thêm trạng thái mới) → KHÔNG tự đoán, lô chờ Admin ("Cần Admin xem").
+- Ký hiệu điểm danh: tra bảng ký hiệu CHUNG của trường trước (`AttendanceSymbol`, `10`); chỉ ký hiệu chưa từng gặp mới hỏi Admin, hỏi 1 lần cho mọi lớp đang chờ. KHÔNG tự đoán: lớp có ký hiệu lạ chờ Admin, các lớp khác vẫn nhập.
 - Khóa nối nhầm học kỳ: buổi và hạn nộp ngoài học kỳ bị loại `TERM_MISMATCH` — vượt 10% dòng nên chế độ Tự động không bao giờ tự nạp.
-- **Tự động (Phase 10c)**: Admin bật theo khóa sau khi đã xác nhận nạp ≥ 1 lần và không còn lô chờ. Nguồn kích hoạt: sự kiện plugin `local_ewars` (gom 30 giây / học kỳ, chỉ kéo khóa có sự kiện), lịch `MOODLE_SYNC_INTERVAL_MINUTES` (mặc định 10) chỉ DÒ dấu vân tay (1 lần gọi ảnh chụp / khóa) rồi kéo khóa đổi, mỗi đêm `MOODLE_NIGHTLY_SCHEDULE` kéo đủ + đánh giá, job hạn nộp `hạn + 5 phút` (cả hạn gia hạn riêng; hạn đã đổi → job bỏ qua) kéo khóa + đánh giá (không có gì mới vẫn đánh giá). Lô tự xác nhận (tài khoản `SYSTEM_MOODLE`) khi tỷ lệ lỗi ≤ 10% (`HIGH_ERROR_RATE`); > 10% → chờ Admin ("Cần Admin xem"). Nạp xong tự đánh giá kể cả `DEMO_MODE=true`. Chạy cả khi `DEMO_MODE=true`. Audit `MOODLE_SYNC_AUTO` khi lần tự động tạo lô. Bền vững: sự kiện chờ > 2 phút (job gom mất khi Redis khởi động lại) → lịch dò coi là có thay đổi; lần đồng bộ treo `QUEUED`/`RUNNING` > 15 phút (worker dừng giữa chừng) → lịch dò đánh dấu `FAILED` (dấu vân tay chưa đổi nên lần dò tự kéo lại).
-- **Chặn xác nhận dữ liệu cũ**: lần đồng bộ chờ xác nhận mà đã có lần mới hơn, chung khóa, có lô đã xác nhận/nạp → `SYNC_STALE`.
+- **Tự động (Phase 10c, sửa Phase 18b)**: KHÔNG còn bắt buộc xác nhận tay lần đầu — mọi lần (kể cả lần đầu) đi qua cùng 1 cổng: lỗi ≤ 10% VÀ mọi ký hiệu điểm danh đã rõ. Chuyển lớp đang có dữ liệu chờ xác nhận sang Tự động → hủy lô chờ của lớp đó, đọc lại bản mới nhất. Nguồn kích hoạt: sự kiện plugin `local_ewars` (gom 30 giây / học kỳ, chỉ kéo khóa có sự kiện), lịch `MOODLE_SYNC_INTERVAL_MINUTES` (mặc định 10) chỉ DÒ dấu vân tay (1 lần gọi ảnh chụp / khóa) rồi kéo khóa đổi, mỗi đêm `MOODLE_NIGHTLY_SCHEDULE` kéo đủ + đánh giá, job hạn nộp `hạn + 5 phút` (cả hạn gia hạn riêng; hạn đã đổi → job bỏ qua) kéo khóa + đánh giá (không có gì mới vẫn đánh giá). Lô tự xác nhận (tài khoản `SYSTEM_MOODLE`) khi tỷ lệ lỗi ≤ 10% (`HIGH_ERROR_RATE`); > 10% → chờ Admin ("Cần Admin xem"). Nạp xong tự đánh giá kể cả `DEMO_MODE=true`. Chạy cả khi `DEMO_MODE=true`. Audit `MOODLE_SYNC_AUTO` khi lần tự động tạo lô. Bền vững: sự kiện chờ > 2 phút (job gom mất khi Redis khởi động lại) → lịch dò coi là có thay đổi; lần đồng bộ `QUEUED`/`RUNNING` không có nhịp (`heartbeatAt`, chưa có thì `createdAt`) > 15 phút (worker dừng giữa chừng) → lịch dò đánh dấu `FAILED` (dấu vân tay chưa đổi nên lần dò tự kéo lại); lô đã tạo của các lớp đọc xong vẫn giữ.
+- **Chặn xác nhận dữ liệu cũ** (xét theo TỪNG LỚP từ Phase 18b): lô chờ của lớp mà lần mới hơn đã xác nhận/nạp cho chính lớp đó → `SYNC_STALE`; lịch dò tự hủy lô cũ của lần Tự động.
+- **Chuông Admin (Phase 18b)**: mất / có lại kết nối Moodle; lớp cần Admin xem (lỗi > 10%, ký hiệu lạ) hoặc đọc lỗi — gộp thành 1 thông báo chưa đọc / học kỳ, không dồn 100 chuông (`11` `UpdateNotification`).
+- **Mốc đánh giá tự động**: `asOf` = bây giờ nhưng KHÔNG vượt quá ngày kết thúc học kỳ (`08`, Phase 18b).
 - **Dữ liệu xóa trên Moodle** (người dùng chốt 2026-11-08): sinh viên rời khóa / bài bị xóa KHÔNG tự xóa ở EWARS — liệt kê ở trang Kết nối (`leftStudents`, `removedActivities`) để Admin đánh dấu Rút học phần.
 - Plugin bỏ sự kiện cũ hơn 30 phút (`06`).
 
@@ -210,7 +228,7 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 - Mã lớp học phần = `--ma-lop-hoc-phan`, không có thì Course ID number của khóa (viết hoa); thiếu cả hai → lỗi. Giờ trong file xuất của Moodle = giờ Việt Nam (người tải đặt múi giờ VN — giả định, ghi ở báo cáo).
 - MSSV: cột ID number của file điểm danh (nhận nhãn Anh / Việt, `--cot-mssv` khi lạ); file không có cột mã → ghép theo họ tên với sổ điểm, tên trùng thì BỎ em đó + cảnh báo (không đoán). id Moodle trong nhật ký ghép qua cột "Student ID" của file điểm danh (hoặc theo tên).
 - Buổi: từ sao lưu (giờ + thời lượng + nhóm), đối chiếu tiêu đề cột của file điểm danh theo giờ bắt đầu. `tao_luc` để trống (sao lưu chỉ có lúc sửa gần nhất). Ô trước ngày ghi danh (`User enrolment starts …`, `←`) không tạo dòng. Tự điểm danh: lần `took attendance` của em trong [bắt đầu − max(mở sớm, 15 phút), kết thúc] → `ghi_luc` + `tu_bam = 1`.
-- Bài / tài liệu: bỏ hoạt động ẩn; giới hạn truy cập (nhóm, tổ nhóm, ngày mở, `&` / `|`) → `ap_dung` + ngày đăng; mục tên "… nhóm k" mà KHÔNG đặt giới hạn → đoán áp cho nhóm k + cảnh báo (`--khong-doan-nhom` để tắt). Lúc thêm: `added` của sao lưu nếu không muộn hơn lúc mở / hạn / lần dùng đầu, không thì lúc "đã tạo" trong nhật ký, không thì trống (tài liệu lấy lần mở đầu tiên). Tên trùng → thêm nhóm áp dụng rồi `|cm<id>` vào mã + cảnh báo.
+- Bài / tài liệu: bỏ hoạt động ẩn; giới hạn truy cập (nhóm, tổ nhóm, ngày mở, `&` / `|`) → `ap_dung` + ngày đăng; mục tên "… nhóm k" mà KHÔNG đặt giới hạn → đoán áp cho nhóm k + cảnh báo (`--khong-doan-nhom` để tắt). Lúc thêm: `added` của sao lưu nếu không muộn hơn NGÀY mở / hạn / lần dùng đầu, không thì lúc "đã tạo" trong nhật ký (chỉ so với hạn + lần dùng đầu), không thì trống (tài liệu lấy lần mở đầu tiên). MUST NOT so với GIỜ mở: Moodle tự điền "Cho phép bài nộp từ" = 00:00 ngày tạo bài, nên bài tạo bằng cài đặt mặc định luôn được thêm sau giờ mở (thử tay 2026-12-25). Tên trùng → thêm nhóm áp dụng rồi `|cm<id>` vào mã + cảnh báo.
 - Điểm: cột sổ điểm ghép với bài theo tên (trùng tên → theo thứ tự); `cham_luc` = lần chấm cuối trong nhật ký (nộp bài) hoặc lần nộp lượt cuối (trắc nghiệm).
 - Gia hạn cá nhân: nhật ký không ghi hạn mới → KHÔNG ghi `han-rieng`, báo cáo liệt kê để hỏi giảng viên (thêm tay).
 - Truy cập theo ngày: bảng ghép sự kiện ở `10` (`DailyActivity`).
@@ -223,7 +241,15 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 
 **Báo cáo kiểm tra chéo** (Markdown, giữ ở máy cạnh dữ liệu thật — có thể nêu họ tên người KHÔNG có trong file điểm danh để giảng viên nhận ra): đối chiếu số sinh viên / buổi / bài / tài liệu / nhóm; em có nhật ký mà không có trong điểm danh (hủy ghi danh); chênh danh sách điểm danh ↔ sổ điểm; ký hiệu lạ; gia hạn; nhóm đoán theo tên mục; mã gỡ trùng; thời lượng buổi ngoài 1–600 phút; dòng nhật ký hỏng giờ.
 
-**Kiểm thử:** fixture diễn tập (Moodle 5.3, dữ liệu giả) `tests/fixtures/ghep-4-file/` + đáp án rút gọn `ket-qua-mong-doi.json`; `tests/unit/data-import/teacher-files-{merge,parsers,same-course}.test.ts`, nạp qua `COURSE_DATASET` ở `tests/integration/merge-teacher-files.test.ts`.
+**File tiếng Việt của Moodle trường** (4.1.22+, kiểm bằng file xuất thật từ Moodle Docker cùng bản, 2026-12-25) khác bản tiếng Anh, lệnh ghép MUST đọc được cả hai:
+- Nhãn cột: "Mã số ID" (MSSV), "Họ" / "Tên đệm và tên", "Tên đầy đủ" (nhật ký), "Thời gian", "Mô tả". Plugin Điểm danh không có bản dịch nên cột "Student ID" giữ tiếng Anh.
+- Sổ điểm: `Bài tập:Tên bài (Thực)` — KHÔNG có khoảng trắng sau dấu hai chấm (tiếng Anh có).
+- Nhật ký: ô mô tả ở dạng HTML (`&#039;2&#039;`) → giải mã trước khi nhận sự kiện; nội dung mô tả luôn là tiếng Anh.
+- Tiêu đề cột buổi: `7 thg 1 2026 7.00AM …`.
+- Dòng tiêu đề của file điểm danh = dòng đầu tiên có ô đọc được thành giờ buổi. MUST NOT lấy "dòng ngay trên ô trạng thái đầu tiên": em đứng đầu danh sách có thể chưa có điểm danh buổi nào (`?`). Buổi mà cả lớp `?` vẫn là 1 cột buổi. Tick "Include remarks" → tiêu đề buổi gộp 2 cột, đọc ra lặp nhãn ở cột ghi chú.
+- File điểm danh mặc định chỉ có buổi đã điểm danh. Buổi trong sao lưu mà file không có: chưa học lúc sao lưu → chỉ ghi "Thông tin"; đã học → "Cần xem", nêu rõ ngày giờ từng buổi.
+
+**Kiểm thử:** `docs/du-lieu/HK2_2025/tep-giang-vien/` là file tiếng Việt xuất từ Moodle 4.1.22+; fixture diễn tập (Moodle 5.3, tiếng Anh, dữ liệu giả) `tests/fixtures/ghep-4-file/` + đáp án rút gọn `ket-qua-mong-doi.json`; `tests/unit/data-import/teacher-files-{merge,parsers,same-course}.test.ts`, nạp qua `COURSE_DATASET` ở `tests/integration/merge-teacher-files.test.ts`.
 
 Thiết kế ban đầu — Vào: thư mục 4 file của 1 khóa (sao lưu `.mbz` không kèm sinh viên — đọc XML bên trong, không khôi phục vào Moodle; điểm danh `.xlsx`; sổ điểm `.xlsx`/`.ods`/`.csv`; nhật ký `.csv`/`.xlsx`; nhãn tiếng Việt và tiếng Anh). Ra: bộ dữ liệu chuẩn + **báo cáo kiểm tra chéo** (số sinh viên / buổi / bài khớp giữa các file; em có nhật ký mà không có trong điểm danh; file điểm danh thiếu ô mã; có gia hạn; ký hiệu lạ). Dữ liệu thật chỉ đặt ở `du-lieu-that/` (`.gitignore`), không lên repo.
 
