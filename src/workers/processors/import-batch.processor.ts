@@ -7,7 +7,10 @@ import {
   validateImportBatch,
 } from '@/modules/data-import/services/import-processor.service';
 import { IMPORT_JOB } from '@/modules/data-import/services/import-queue';
-import { autoConfirmMoodleBatch } from '@/modules/data-import/services/moodle-auto.service';
+import {
+  autoConfirmMoodleBatch,
+  notifyIfBatchNeedsReview,
+} from '@/modules/data-import/services/moodle-auto.service';
 
 const jobData = z.object({ batchId: z.uuid() });
 
@@ -17,8 +20,10 @@ export async function processImportJob(job: Job): Promise<unknown> {
     case IMPORT_JOB.validate: {
       const { batchId } = jobData.parse(job.data);
       await validateImportBatch(batchId);
-      // Lô Moodle của lần đồng bộ Tự động: lỗi ≤ 10% → hệ thống tự xác nhận (Phase 10c).
-      return { autoConfirm: await autoConfirmMoodleBatch(batchId) };
+      // Lô Moodle của lần đồng bộ Tự động: lỗi ≤ 10%, ký hiệu đã rõ → hệ thống tự xác nhận (Phase 10c).
+      const autoConfirm = await autoConfirmMoodleBatch(batchId);
+      await notifyIfBatchNeedsReview(batchId, autoConfirm);
+      return { autoConfirm };
     }
     case IMPORT_JOB.load:
       return loadImportBatch(jobData.parse(job.data).batchId, { retried: job.attemptsMade > 0 });

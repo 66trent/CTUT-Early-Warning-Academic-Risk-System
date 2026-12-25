@@ -6,6 +6,7 @@
 import { labelKey } from '../parsing/values';
 import { cellText, type SheetRows } from './sheet';
 import { parseLogTime } from './time';
+import { decodeEntities } from './xml';
 
 export type LogKind =
   | 'course_viewed'
@@ -42,10 +43,16 @@ export interface LogEvent {
   enrolMethod: string | null;
 }
 
-/** Nhãn cột nhật ký: tiếng Anh (Moodle 4.5–5.3) + tiếng Việt (dự kiến — kiểm lại với Moodle trường). */
+/** Nhãn cột nhật ký: tiếng Anh + gói tiếng Việt của Moodle 4.1 ("Thời gian", "Tên đầy đủ", "Mô tả"). */
 const LOG_COLUMNS = {
   time: ['time', 'thoi_gian'],
-  actorName: ['user_full_name', 'ho_ten_nguoi_dung', 'ten_day_du_nguoi_dung', 'ho_va_ten'],
+  actorName: [
+    'user_full_name',
+    'ten_day_du',
+    'ho_ten_nguoi_dung',
+    'ten_day_du_nguoi_dung',
+    'ho_va_ten',
+  ],
   description: ['description', 'mo_ta'],
 } as const;
 
@@ -188,6 +195,9 @@ export interface ParsedLogs {
   badTimeRows: number;
 }
 
+/** Moodle 4.1 ghi ô nhật ký ở dạng HTML (`&#039;2&#039;`), bản mới ghi chữ thường → giải mã trước khi đọc. */
+const plainText = (cell: SheetRows[number][number] | undefined) => decodeEntities(cellText(cell));
+
 /** Sheet nhật ký → sự kiện xếp theo giờ (file tải về thường mới nhất trước). */
 export function parseLogs(rows: SheetRows): ParsedLogs {
   const header = (rows[0] ?? []).map((c) => cellText(c));
@@ -200,7 +210,7 @@ export function parseLogs(rows: SheetRows): ParsedLogs {
   const events: LogEvent[] = [];
   let badTimeRows = 0;
   for (const row of rows.slice(1)) {
-    const description = cellText(row[cols.description]);
+    const description = plainText(row[cols.description]);
     if (!description && !cellText(row[cols.time])) continue;
     const t = parseLogTime(row[cols.time]);
     if (t === null) {
@@ -209,7 +219,7 @@ export function parseLogs(rows: SheetRows): ParsedLogs {
     }
     events.push({
       t,
-      actorName: cellText(row[cols.actorName]),
+      actorName: plainText(row[cols.actorName]),
       ...classifyDescription(description),
     });
   }

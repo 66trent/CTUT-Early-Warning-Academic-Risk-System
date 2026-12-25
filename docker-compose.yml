@@ -115,11 +115,11 @@ services:
       - '127.0.0.1:1025:1025'
       - '127.0.0.1:8025:8025'
 
-  # ── Moodle 5.3 demo (Phase 10a — docs/tich-hop-moodle.md) ─────────────────────────
-  # Giả lập Moodle của trường để thử đồng bộ: `npm run moodle:up` → http://localhost:8080
+  # ── Moodle 4.1.22+ (docs/tich-hop-moodle.md) ──────────────────────────────────────
+  # Cùng phiên bản với Moodle của trường, để thử đồng bộ: `npm run moodle:up` → http://localhost:8080
   # DB riêng (không dùng chung DB EWARS); cổng chỉ mở 127.0.0.1.
   moodle-db:
-    image: postgres:17-alpine
+    image: postgres:16-alpine
     profiles: ['moodle']
     restart: unless-stopped
     environment:
@@ -127,7 +127,7 @@ services:
       POSTGRES_PASSWORD: ${MOODLE_DB_PASSWORD:-}
       POSTGRES_DB: moodle
     volumes:
-      - moodle_db_data:/var/lib/postgresql/data
+      - moodle41_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U moodle -d moodle']
       interval: 5s
@@ -151,10 +151,10 @@ services:
     ports:
       - '127.0.0.1:8080:80'
     volumes:
-      - moodle_data:/var/www/moodledata
-      - ./integrations/moodle/cli:/var/www/html/ewars-cli:ro
+      - moodle41_data:/var/www/moodledata
+      - ./integrations/moodle/cli:/var/www/ewars-cli:ro
       # Plugin local_ewars (Phase 10c) — container khởi động chạy upgrade → tự cài / nâng cấp plugin.
-      - ./integrations/moodle/local_ewars:/var/www/html/public/local/ewars:ro
+      - ./integrations/moodle/local_ewars:/var/www/html/local/ewars:ro
     depends_on:
       moodle-db:
         condition: service_healthy
@@ -163,5 +163,6 @@ volumes:
   postgres_data:
   redis_data:
   minio_data:
-  moodle_db_data:
-  moodle_data:
+  # Tên riêng cho Moodle 4.1: DB Moodle không hạ phiên bản được, nên không dùng lại volume của bản 5.3 cũ.
+  moodle41_db_data:
+  moodle41_data:

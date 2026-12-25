@@ -33,7 +33,7 @@ function moodlePhp(script: string, extra: string[] = [], input?: string): string
       'www-data',
       'moodle',
       'php',
-      `/var/www/html/ewars-cli/${script}`,
+      `/var/www/ewars-cli/${script}`,
       ...extra,
     ],
     { encoding: 'utf8', input, env: { ...process.env, MSYS_NO_PATHCONV: '1' } },

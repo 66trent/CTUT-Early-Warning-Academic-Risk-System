@@ -20,14 +20,14 @@ Lớp nào cũng có thêm vài sinh viên lớp khác đăng ký học lại v�
 
 `integrations/moodle/cli/ewars_hoc_ky.php` dựng khóa trên Moodle rồi thực hiện từng thao tác (mở tài liệu, tự điểm danh, nộp bài, làm trắc nghiệm, chấm điểm) qua đúng mã của Moodle, sau đó lùi thời gian. Nhật ký, sổ điểm, file điểm danh vì vậy có đúng dạng của khóa thật.
 
-Mỗi sinh viên có đặc điểm riêng (chăm chỉ, năng lực, thói quen nộp bài) với nhiễu ngẫu nhiên, theo 1 trong 6 kiểu diễn biến: đều, sát giờ, nước rút, thất thường, sa sút, bỏ môn. **Luật cảnh báo không được dùng khi sinh dữ liệu**, nên cảnh báo và nhãn cuối kỳ không bị khớp sẵn với nhau. Chạy lại cùng hạt giống ra cùng hành vi.
+Mỗi sinh viên có đặc điểm riêng (chăm chỉ, năng lực, thói quen nộp bài) với nhiễu ngẫu nhiên, theo 1 trong 6 kiểu diễn biến: đều, sát giờ, nước rút, thất thường, sa sút, bỏ môn. **Luật cảnh báo không được dùng khi sinh dữ liệu**, nên cảnh báo và nhãn cuối kỳ không bị khớp sẵn với nhau. Chạy lại cùng hạt giống ra cùng hành vi, kể cả khi đổi phiên bản Moodle (từ 25/12/2026 dựng trên Moodle 4.1.22+, cùng bản với trường; bộ dữ liệu trùng khớp bản dựng trên 5.3).
 
 ## Các file
 
 | Đường dẫn | Nội dung |
 |---|---|
 | `sinh-vien.csv` | danh sách sinh viên, nhập ở trang Nhập dữ liệu |
-| `tep-giang-vien/<mã>/` | 4 file như giảng viên gửi: sao lưu khóa (không kèm sinh viên), điểm danh, sổ điểm, nhật ký |
+| `tep-giang-vien/<mã>/` | 4 file như giảng viên gửi (giao diện tiếng Việt): sao lưu khóa (không kèm sinh viên), điểm danh, sổ điểm, nhật ký |
 | `bo-du-lieu/<mã>/` | 14 file CSV do `npm run ghep` ghép ra + `bao-cao-kiem-tra.md` (kiểm tra chéo) |
 | `tinh_ket_qua.py` | tính độc lập kết quả 14 luật từ `bo-du-lieu` |
 | `ket-qua-mong-doi.json`, `bang-doi-chieu.csv`, `KET_QUA_MONG_DOI.md` | kết quả mong đợi theo tuần |

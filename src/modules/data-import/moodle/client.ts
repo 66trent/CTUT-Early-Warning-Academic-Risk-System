@@ -46,8 +46,14 @@ export interface MoodleClientOptions {
   fetchImpl?: typeof fetch;
 }
 
+/** Ghi đè cho 1 lần gọi (VD gọi thử kết nối: chờ ngắn hơn). */
+export interface MoodleCallOptions {
+  timeoutMs?: number;
+  retries?: number;
+}
+
 export interface MoodleClient {
-  call<T>(wsfunction: string, params?: MoodleParams): Promise<T>;
+  call<T>(wsfunction: string, params?: MoodleParams, options?: MoodleCallOptions): Promise<T>;
 }
 
 /** Trải tham số lồng nhau thành cặp khóa kiểu PHP (bỏ `undefined`/`null`, boolean → 1/0). */
@@ -85,14 +91,26 @@ export function isTransientMoodleError(error: unknown): boolean {
   );
 }
 
+/** Moodle không trả lời (mạng, quá giờ, máy chủ lỗi 5xx) — khác lỗi riêng của 1 khóa (quyền, dữ liệu). */
+export function isMoodleUnreachable(error: unknown): boolean {
+  return (
+    error instanceof MoodleError &&
+    (error.code === 'TIMEOUT' || error.code === 'NETWORK' || /^HTTP_5\d\d$/.test(error.code))
+  );
+}
+
 export function createMoodleClient(options: MoodleClientOptions): MoodleClient {
   const endpoint = new URL('webservice/rest/server.php', options.baseUrl.replace(/\/?$/, '/'));
   const fetchImpl = options.fetchImpl ?? fetch;
-  const timeoutMs = options.timeoutMs ?? 20_000;
-  const retries = options.retries ?? 2;
+  const defaultTimeoutMs = options.timeoutMs ?? 20_000;
+  const defaultRetries = options.retries ?? 2;
   const retryDelayMs = options.retryDelayMs ?? 500;
 
-  async function callOnce<T>(wsfunction: string, params: MoodleParams): Promise<T> {
+  async function callOnce<T>(
+    wsfunction: string,
+    params: MoodleParams,
+    timeoutMs: number,
+  ): Promise<T> {
     const body = new URLSearchParams([
       ['wstoken', options.token],
       ['wsfunction', wsfunction],
@@ -142,10 +160,16 @@ export function createMoodleClient(options: MoodleClientOptions): MoodleClient {
   }
 
   return {
-    async call<T>(wsfunction: string, params: MoodleParams = {}): Promise<T> {
+    async call<T>(
+      wsfunction: string,
+      params: MoodleParams = {},
+      callOptions: MoodleCallOptions = {},
+    ): Promise<T> {
+      const retries = callOptions.retries ?? defaultRetries;
+      const timeoutMs = callOptions.timeoutMs ?? defaultTimeoutMs;
       for (let attempt = 0; ; attempt += 1) {
         try {
-          return await callOnce<T>(wsfunction, params);
+          return await callOnce<T>(wsfunction, params, timeoutMs);
         } catch (error) {
           if (attempt >= retries || !isTransientMoodleError(error)) throw error;
           await new Promise((resolve) => setTimeout(resolve, retryDelayMs * (attempt + 1)));

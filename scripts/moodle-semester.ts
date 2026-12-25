@@ -45,7 +45,7 @@ function run(command: string, args: string[], shell = false): Promise<Buffer> {
 const moodle = (...args: string[]) =>
   run('docker', [
     ...['compose', '--profile', 'moodle', 'exec', '-T', '-u', 'www-data', 'moodle'],
-    ...['php', '/var/www/html/ewars-cli/ewars_hoc_ky.php', `--hoc-ky=${TERM}`, ...args],
+    ...['php', '/var/www/ewars-cli/ewars_hoc_ky.php', `--hoc-ky=${TERM}`, ...args],
   ]);
 
 async function build(codes: string[], all: boolean): Promise<void> {

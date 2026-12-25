@@ -100,17 +100,19 @@ const MONTHS: Record<string, number> = {
   dec: 12,
 };
 
+const SESSION_HEADER =
+  /^(\d{1,2}) ([a-z]{3,4}\.?|(?:thg|th|tháng) ?\d{1,2}),? (\d{4}),? (\d{1,2})[.:](\d{2}) ?(am|pm|sa|ch)/i;
+
 /**
- * Tiêu đề cột buổi của file điểm danh tiếng Anh: `10 Sept 2025 1.20PM …` → giây Unix. Định dạng
- * khác (gói tiếng Việt chưa kiểm) → null, lệnh ghép ghép cột theo thứ tự buổi.
+ * Tiêu đề cột buổi của file điểm danh → giây Unix. Tiếng Anh `10 Sept 2025 1.20PM …`, gói tiếng Việt của
+ * Moodle 4.1 `7 thg 1 2026 7.00AM …`. Định dạng khác → null, lệnh ghép ghép cột theo thứ tự buổi.
  */
 export function parseSessionHeader(text: string): number | null {
-  const m = /^(\d{1,2}) ([A-Za-z]{3,4})\.? (\d{4}),? (\d{1,2})[.:](\d{2}) ?([AaPp][Mm])/.exec(
-    text.trim(),
-  );
-  const month = m ? MONTHS[(m[2] ?? '').toLowerCase()] : undefined;
+  const m = SESSION_HEADER.exec(text.trim().normalize('NFC'));
+  const name = (m?.[2] ?? '').toLowerCase().replace('.', '');
+  const month = MONTHS[name] ?? Number(/\d+$/.exec(name)?.[0] ?? 0);
   if (!m || !month) return null;
   let hour = Number(m[4]) % 12;
-  if ((m[6] ?? '').toLowerCase() === 'pm') hour += 12;
+  if (['pm', 'ch'].includes((m[6] ?? '').toLowerCase())) hour += 12;
   return vnWallClockToSeconds(Number(m[3]), month, Number(m[1]), hour, Number(m[5]));
 }

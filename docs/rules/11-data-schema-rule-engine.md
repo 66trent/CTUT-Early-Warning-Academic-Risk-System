@@ -127,6 +127,8 @@ RÀNG BUỘC chuyển trạng thái (MUST validate ở service, không chỉ ở
 
 Chuông "dữ liệu vừa cập nhật / đánh giá đã cập nhật": 1 dòng / lần đánh giá xong (`COMPLETED`) / người nhận. Trường: `id` (uuid), `recipientId` (FK `users`, xóa theo), `evaluationRunId` (FK, xóa theo), `termId`, `title` (≤ 200, theo nguồn: "Moodle: Điểm danh — Mạng máy tính vừa cập nhật" / "Nạp file: …" / "Admin chạy đánh giá" / "Đánh giá tự động theo lịch" / "Chốt học kỳ — đánh giá lần cuối"), `body` (≤ 300, số đếm: "Đánh giá xong 20 sinh viên · 1 cảnh báo mới · 1 tăng mức" hoặc "Lớp KTPM2411: …"), `link`, `readAt`, `createdAt`. UNIQUE (`evaluationRunId`, `recipientId`) — idempotent. Người nhận: mọi `ADMIN` `ACTIVE` (tài khoản hệ thống `SUSPENDED` không nhận) + `ADVISOR` `ACTIVE` của lớp có cảnh báo mới / mở lại / tăng mức trong lần chạy HOẶC có sinh viên học các học phần của lô vừa nạp (lô Moodle: gộp mọi lô cùng lần đồng bộ). Chỉ trong ứng dụng, không email, không dữ liệu cá nhân sinh viên.
 
+Phase 18b thêm `kind` String(20): `EVALUATION` (mặc định, như trên) / `MOODLE_DOWN` / `MOODLE_UP` / `MOODLE_REVIEW` — 3 loại sau chỉ gửi `ADMIN`, `evaluationRunId` NULL, `termId` NULL được với 2 loại kết nối. Mỗi loại tối đa 1 thông báo CHƯA ĐỌC / người / học kỳ, có việc mới thì cập nhật nội dung + thời điểm của chính dòng đó.
+
 RÀNG BUỘC: không có cơ chế chống gửi trùng / giới hạn tần suất (người dùng quyết định bỏ). `Notification` chỉ được tạo khi có sự kiện ở `06-security.md` (mục "Thông báo và email sinh viên"); index `(alertId, createdAt)`.
 
 ## AlertStateHistory — append-only

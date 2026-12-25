@@ -8,7 +8,8 @@
 //   --chuan-bi                 xóa khóa của lần dựng trước, tạo danh mục + tài khoản
 //   --khoa=<mã lớp học phần>   dựng 1 khóa + mô phỏng (các khóa chạy song song được)
 //   --ket-thuc                 bật lại cron + ghi nhật ký theo gói sau khi dựng xong mọi khóa
-//   --khoa=<mã> --xuat=logs|att-full|grades   in 1 file như giảng viên tải (stdout)
+//   --khoa=<mã> --xuat=logs|att-full|grades [--ngon-ngu=en]   in 1 file như giảng viên tải (stdout), mặc định giao
+//                              diện tiếng Việt như Moodle của trường
 //   --khoa=<mã> --xuat=backup                 sao lưu như giảng viên (không kèm sinh viên) → stdout
 // KHÔNG dùng cho Moodle thật.
 
@@ -21,7 +22,7 @@ require(__DIR__ . '/lib_mo_phong.php');
 /** Tiền tố Course ID number khi đang dựng → plugin local_ewars chưa gửi hàng chục nghìn sự kiện sang EWARS. */
 const H_TAM = 'TAM-';
 
-[$options] = cli_get_params(['hoc-ky' => 'HK2_2025', 'chuan-bi' => false, 'ket-thuc' => false, 'khoa' => '', 'xuat' => '', 'hat-giong' => 2026], []);
+[$options] = cli_get_params(['hoc-ky' => 'HK2_2025', 'chuan-bi' => false, 'ket-thuc' => false, 'khoa' => '', 'xuat' => '', 'ngon-ngu' => 'vi', 'hat-giong' => 2026], []);
 set_exception_handler(function (Throwable $e): void {
     fwrite(STDERR, 'LỖI: ' . $e->getMessage() . PHP_EOL . $e->getTraceAsString() . PHP_EOL);
     exit(1);
@@ -48,7 +49,7 @@ if (!$cfg) {
     throw new coding_exception('Không có khóa ' . $options['khoa'] . ' trong khoa-hoc.json');
 }
 if ($options['xuat'] !== '') {
-    h_export($cfg, $options['xuat']);
+    h_export($cfg, $options['xuat'], $options['ngon-ngu']);
 } else {
     h_seed($spec, $cfg, $roster, (int) $options['hat-giong']);
 }
@@ -96,7 +97,7 @@ function h_prepare(stdClass $spec, array $roster): void {
     }
     $generator = new testing_data_generator();
     $upsert = function (string $username, array $fields) use ($DB, $generator): void {
-        $fields += ['timezone' => DRILL_TZ, 'lang' => 'en'];
+        $fields += ['timezone' => DRILL_TZ, 'lang' => 'vi'];
         if ($id = $DB->get_field('user', 'id', ['username' => $username])) {
             $DB->update_record('user', (object) (['id' => $id] + $fields));
         } else {
@@ -273,7 +274,9 @@ function h_seed(stdClass $spec, stdClass $k, array $roster, int $seed): void {
     foreach ($k->tai_lieu as $i => $name) {
         $w = $i + 1;
         $r = $generator->create_module('resource', ['course' => $course->id, 'section' => 1, 'name' => "Tuần {$w}: {$name}", 'intro' => $name]);
-        $added = h_at($spec, $w, $k->thu, $k->gio) - d_rint(1, 3) * DAYSECS + d_rint(0, 6) * HOURSECS;
+        // Giờ đăng ghi sẵn trong khoa-hoc.json, không bốc ngẫu nhiên: Moodle cũng dùng mt_rand() khi tạo hoạt động, nên
+        // bốc ở đây thì mỗi phiên bản Moodle ra một bộ dữ liệu khác.
+        $added = d_ts($k->tai_lieu_dang[$i]);
         $resources[$w] = (object) ['cmid' => (int) $r->cmid, 'added' => $added];
         h_added($ctx, $resources[$w]->cmid, $added);
     }
@@ -614,7 +617,7 @@ function h_run(stdClass $ctx, array $a, string $ip): void {
 // XUẤT 4 FILE NHƯ GIẢNG VIÊN
 // ═════════════════════════════════════════════════════════════════════════════════════════════════
 
-function h_export(stdClass $k, string $what): void {
+function h_export(stdClass $k, string $what, string $lang): void {
     global $DB, $CFG;
     $course = $DB->get_record('course', ['idnumber' => $k->ma], '*', MUST_EXIST);
     $teacher = $DB->get_record('user', ['username' => $k->gv->ten_dang_nhap], '*', MUST_EXIST);
@@ -625,5 +628,6 @@ function h_export(stdClass $k, string $what): void {
         readfile($path);
         return;
     }
+    force_current_language($lang);
     d_export($course, $teacher, $what);
 }

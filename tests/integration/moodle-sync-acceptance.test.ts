@@ -18,7 +18,9 @@ import {
 } from '@/modules/data-import/services/moodle-link.service';
 import {
   confirmMoodleSync,
-  listMoodleSyncRuns,
+  listReviewBatches,
+} from '@/modules/data-import/services/moodle-review.service';
+import {
   requestMoodleSync,
   runMoodleSync,
 } from '@/modules/data-import/services/moodle-sync.service';
@@ -38,7 +40,7 @@ import {
   noEnqueue,
   useMemoryStorage,
 } from '../helpers/import-helpers';
-import { createFixtureMoodleClient } from '../helpers/moodle-fixtures';
+import { createFixtureMoodleClient, fixtureCourseId } from '../helpers/moodle-fixtures';
 
 /**
  * Nghiệm thu đồng bộ Moodle: máy chủ Moodle giả trả phản hồi đã ghi của 2 khóa học HK2_2025 (14 sinh
@@ -47,8 +49,16 @@ import { createFixtureMoodleClient } from '../helpers/moodle-fixtures';
 let ds: DataSource;
 const TERM = 'TSTHK2_25';
 const OFFSET = 900_000;
-const HDH = { moodleId: OFFSET + 54, section: 'TST100089102', course: 'TST1000891' };
-const TTNT = { moodleId: OFFSET + 56, section: 'TST100089601', course: 'TST1000896' };
+const HDH = {
+  moodleId: OFFSET + fixtureCourseId('010100089102'),
+  section: 'TST100089102',
+  course: 'TST1000891',
+};
+const TTNT = {
+  moodleId: OFFSET + fixtureCourseId('010100089601'),
+  section: 'TST100089601',
+  course: 'TST1000896',
+};
 /** 1 người dùng Moodle KHÔNG có trong EWARS ở cả 2 khóa → bỏ qua, đếm riêng. */
 const OUTSIDER = {
   userid: 99999,
@@ -58,6 +68,7 @@ const OUTSIDER = {
 };
 const client = createFixtureMoodleClient({
   transform: toTestStudents,
+  newSymbols: true,
   courseIdOffset: OFFSET,
   patch: (s) => ({ ...s, students: [...s.students, OUTSIDER] }),
 });
@@ -136,9 +147,16 @@ describe('Đồng bộ Moodle: chế độ Chạy tay', () => {
     expect(link.unknownStudents).toEqual([
       { moodleUserId: OUTSIDER.userid, idnumber: OUTSIDER.idnumber, email: OUTSIDER.email },
     ]);
-    const [dto] = await listMoodleSyncRuns(TERM);
-    expect(dto).toMatchObject({ id: runId, canConfirm: true, canDiscard: true });
-    expect(Object.getPrototypeOf(dto)).toBe(Object.prototype);
+    // Lần đầu có dữ liệu → "lần đầu nhận dữ liệu", không liệt kê từng em.
+    expect(run.stats?.courses.map((c) => [c.changes?.first, c.changes?.items.length])).toEqual([
+      [true, 0],
+      [true, 0],
+    ]);
+    const review = await listReviewBatches(TERM);
+    expect(review.map((b) => [b.runId, b.reason])).toEqual([
+      [runId, 'SYMBOL'],
+      [runId, 'SYMBOL'],
+    ]);
   });
 
   it('chưa ghép ký hiệu điểm danh → chưa xác nhận được', async () => {
@@ -150,7 +168,10 @@ describe('Đồng bộ Moodle: chế độ Chạy tay', () => {
   it('ghép ký hiệu → xác nhận → đánh giá hết tuần 10 và 15: khớp kết quả tính độc lập', async () => {
     const run = await ds.getRepository(MoodleSyncRun).findOneByOrFail({ id: runId });
     for (const id of Object.values(run.batchIds)) await confirmGuessedMarks(await batchOf(id));
-    expect(await confirmMoodleSync(runId, IMPORT_ACTOR, noEnqueue)).toEqual({ confirmed: 2 });
+    expect(await confirmMoodleSync(runId, IMPORT_ACTOR, noEnqueue)).toEqual({
+      confirmed: 2,
+      held: [],
+    });
     for (const id of Object.values(run.batchIds)) {
       await loadImportBatch(id, { retried: false, afterReconciled: noEnqueue });
     }

@@ -6,6 +6,8 @@ namespace local_ewars\external;
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once(__DIR__ . '/../../compat.php');
+
 use context_course;
 use core_external\external_api;
 use core_external\external_function_parameters;

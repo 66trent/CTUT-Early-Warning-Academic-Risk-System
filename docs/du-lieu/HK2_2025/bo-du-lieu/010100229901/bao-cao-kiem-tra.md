@@ -1,6 +1,6 @@
 # Báo cáo kiểm tra chéo — Phân tích cơ sở dữ liệu lớn
 
-Mã lớp học phần: **010100229901** · Moodle 5.3 (Build: 20261005) · bộ ghép 1.0.0
+Mã lớp học phần: **010100229901** · Moodle 4.1.22+ (Build: 20251212) · bộ ghép 1.0.0
 
 ## Nguồn
 
@@ -8,7 +8,7 @@ Mã lớp học phần: **010100229901** · Moodle 5.3 (Build: 20261005) · bộ
 - Điểm danh: `docs\du-lieu\HK2_2025\tep-giang-vien\010100229901\diem-danh.xlsx`
 - Sổ điểm: `docs\du-lieu\HK2_2025\tep-giang-vien\010100229901\so-diem.xlsx`
 - Nhật ký: `docs\du-lieu\HK2_2025\tep-giang-vien\010100229901\nhat-ky.xlsx`
-- Sao lưu lúc: 2026-12-22 16:25 · nhật ký phủ 2025-12-26 09:00 → 2026-12-22 16:25 (10169 sự kiện) · sổ điểm tải lúc 2026-12-22 16:25
+- Sao lưu lúc: 2026-12-25 12:41 · nhật ký phủ 2025-12-26 09:00 → 2026-12-25 12:41 (10069 sự kiện) · sổ điểm tải lúc 2026-12-25 12:41
 
 ## Đối chiếu số lượng
 
@@ -35,8 +35,8 @@ Mã: `EXTENSION_GRANTED`
 
 Mã: `LOG_WITHOUT_ATTENDANCE`
 
-- id Moodle 356 – Tín Dương Bảo: 32 thao tác (có sự kiện hủy ghi danh)
-- id Moodle 357 – Phát Nguyễn Minh: 67 thao tác (có sự kiện hủy ghi danh)
+- id Moodle 294 – Tín Dương Bảo: 32 thao tác (có sự kiện hủy ghi danh)
+- id Moodle 295 – Phát Nguyễn Minh: 67 thao tác (có sự kiện hủy ghi danh)
 
 ## Thông tin (1)
 
@@ -47,7 +47,7 @@ Mã: `ATTENDANCE_NOTES`
 - "User enrolment starts ##.##.####": 1 ô
 - "←": 1 ô
 
-## Bộ dữ liệu chuẩn đã ghi
+## Bộ dữ liệu đã ghi
 
 | File | Số dòng |
 |---|---:|

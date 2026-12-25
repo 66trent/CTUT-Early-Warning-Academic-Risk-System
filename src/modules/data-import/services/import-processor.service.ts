@@ -24,6 +24,7 @@ import {
   type RowWarning,
 } from '../types/definition';
 import { getImportDefinition } from '../types/registry';
+import { applySchoolSymbols } from './attendance-symbol.service';
 import { addToCard, buildCourseCards, type CardAccumulators } from './import-cards';
 import {
   type ImportSummary,
@@ -431,6 +432,10 @@ export async function validateImportBatch(batchId: string): Promise<void> {
       summary: writeSummary(summary),
       stagedAt: new Date(),
     });
+    // Ký hiệu điểm danh trường đã xác nhận trước đó → ghép sẵn, màn xem trước chỉ hỏi ký hiệu lạ.
+    await applySchoolSymbols(
+      await dataSource.getRepository(ImportBatch).findOneByOrFail({ id: batchId }),
+    );
   } catch (error) {
     if (error instanceof FileRejectedError) return rejectBatch(batchId, error.message);
     throw error;

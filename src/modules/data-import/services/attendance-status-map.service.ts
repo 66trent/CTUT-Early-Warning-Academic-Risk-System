@@ -6,6 +6,7 @@ import { type AttendanceMark, ImportBatchStatus } from '@/db/enums';
 import { writeAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors';
 import { keyOf } from '../types/dataset/context';
+import { rememberSymbols } from './attendance-symbol.service';
 import { readSummary } from './import-summary';
 
 type Mark = 'P' | 'L' | 'E' | 'A';
@@ -59,7 +60,8 @@ export async function listBatchStatusMaps(
 /**
  * Admin xác nhận ký hiệu điểm danh của 1 lô đang chờ xác nhận (docs/rules/10 `AttendanceStatusMap`).
  * Chỉ ký hiệu có trong lô và CHƯA xác nhận — đã xác nhận thì giữ (điểm danh đã nạp lưu trạng thái
- * theo ghép cũ; đổi ghép phải hoàn tác các lô liên quan). Ghi Audit Log.
+ * theo ghép cũ; đổi ghép phải hoàn tác các lô liên quan). Ghi nhớ vào bảng ký hiệu chung của trường để
+ * lớp khác không phải hỏi lại (Phase 18b). Ghi Audit Log.
  */
 export async function confirmStatusMaps(
   batchId: string,
@@ -112,6 +114,7 @@ export async function confirmStatusMaps(
     });
     if (rows.length === 0) return { confirmed: 0 };
     await em.insert(AttendanceStatusMap, rows);
+    await rememberSymbols(em, batch.termId, rows, actorId);
     await writeAuditLog(
       {
         actorId,

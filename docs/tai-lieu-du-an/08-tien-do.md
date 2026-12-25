@@ -14,7 +14,7 @@ Dự án chia thành các **phase** (giai đoạn nhỏ). Mỗi phase xong phả
 | 3–4 | Nhập dữ liệu, bộ luật đầu tiên | |
 | 5–7 | Cảnh báo, màn hình cố vấn và sinh viên, vận hành | |
 | 8–9 | Chỉnh theo dữ liệu thực tế của trường, làm lại giao diện | |
-| 10 | Kết nối Moodle | |
+| 10 | Kết nối Moodle | Trang này làm lại ở phase 18b (23/12/2026): tự nhận lớp, tự nhập |
 | 11–12 | Làm mới giao diện, cố vấn gửi email cho sinh viên | Hết chặng Đồ án 3, mốc `v1-do-an-3` |
 | 13 | Dọn dẹp, viết lại bộ luật cho nghiên cứu | Bắt đầu chặng nghiên cứu |
 | 14 | Lưu dữ liệu theo từng buổi, từng bài, từng ngày | |
@@ -24,7 +24,7 @@ Dự án chia thành các **phase** (giai đoạn nhỏ). Mỗi phase xong phả
 | 18 | Bộ dữ liệu mô phỏng 5 lớp, bỏ hẳn bộ luật cũ | Vừa xong |
 | **19** | **Công cụ nghiên cứu** | **Việc tiếp theo** |
 
-Có 512 bài kiểm thử tự động. Kết quả của 14 luật được đối chiếu với một chương trình Python viết độc lập, khớp 100% ở cả 19 tuần.
+Có 545 bài kiểm thử tự động. Kết quả của 14 luật được đối chiếu với một chương trình Python viết độc lập, khớp 100% ở cả 19 tuần.
 
 ## 8.2. Việc tiếp theo: Phase 19
 
@@ -57,7 +57,7 @@ Những câu này nhóm **không tự quyết được**:
 | "3 tuần cuối" của Đ3 tính theo tuần có dạy hay tuần trên lịch? | Giảng viên hướng dẫn | Tỷ lệ em có vấn đề đổi từ 29,9% tới 34,9% |
 | Báo hai con số (a) và (b) như chương 7 có được không? | Giảng viên hướng dẫn | Cách trình bày kết quả |
 | Bộ luật đang báo rộng, chỉnh ngưỡng theo hướng nào? | Giảng viên hướng dẫn | Bước L1 |
-| Moodle của trường phiên bản mấy, giao diện tiếng Việt đặt tên nút ra sao? | Giảng viên hoặc quản trị Moodle | Hướng dẫn tải file, lệnh ghép |
+| Moodle của trường cài phần mở rộng Điểm danh bản nào? (Đã biết: Moodle 4.1.22+, tiếng Việt) | Giảng viên hoặc quản trị Moodle | Hướng dẫn tải file, lệnh ghép |
 | Danh sách lớp thật khi nào có? | Nhà trường | Nhập sinh viên trước khi nhập dữ liệu |
 | Dữ liệu thật đặt ở máy nào, ai giữ bảng ghép mã? | Cả nhóm và giảng viên hướng dẫn | Bảo vệ dữ liệu cá nhân |
 

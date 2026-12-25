@@ -123,6 +123,10 @@ UNIQUE `(enrollmentId, sessionId)` — 2 trạng thái cho 1 em 1 buổi trong c
 
 `(termId, sectionCode, acronym String(10), description String(100) NULL, mark AttendanceMark, guessed Boolean, confirmedBy String(20) NULL → User, confirmedAt DateTime NOT NULL)`, UNIQUE `(termId, sectionCode, acronym)`. **Chỉ có dòng khi Admin ĐÃ xác nhận** (chốt khi cài 2026-12-20) — là cấu hình, KHÔNG có `importBatchId`, hoàn tác lô không xóa; `guessed = true` khi Admin giữ đúng gợi ý. Gói tiếng Việt / giảng viên có thể đổi ký hiệu → hệ thống gợi ý theo cột `trang_thai` của file, rồi mô tả, rồi ký hiệu (tiếng Việt + tiếng Anh; bảng gợi ý ở `12` — kiểm lại khi có Moodle demo tiếng Việt), Admin xác nhận ở màn xem trước; còn ký hiệu chưa xác nhận thì không xác nhận nạp được. Ghép đã xác nhận không sửa trên giao diện. Chế độ Tự động gặp ký hiệu chưa ghép → lô chờ Admin (Phase 18). Ghi Audit Log `ATTENDANCE_STATUS_MAP_CONFIRMED`.
 
+### AttendanceSymbol — `attendance_symbols`, bảng ký hiệu chung của trường (Phase 18b, người dùng chốt 2026-12-23)
+
+`(id, acronym String(10), descriptionKey String(100) NOT NULL, description String(100) NULL, mark AttendanceMark, confirmedBy String(20) NULL → User, confirmedAt DateTime NOT NULL)`, UNIQUE `(acronym, descriptionKey)`. Admin xác nhận 1 ký hiệu 1 lần, mọi lớp dùng cùng ký hiệu CÙNG MÔ TẢ được ghép theo — hệ thống ghi sẵn dòng `AttendanceStatusMap` cho lớp (`guessed = false`, `confirmedBy` = người đã xác nhận ký hiệu chung). `descriptionKey` = mô tả bỏ khoảng trắng thừa, chữ thường: "P = Present" và "P = Có phép" là 2 ký hiệu khác nhau nên vẫn hỏi. Ghép riêng của lớp luôn thắng bảng chung. Học kỳ chạy lại KHÔNG đọc và KHÔNG ghi bảng này (lệnh có cờ `--ky-hieu` riêng). Migration điền sẵn từ các ghép đã xác nhận nếu không mâu thuẫn.
+
 ### LmsActivity — thêm cột (bản 3)
 
 | Field | Kiểu | Null? | Ghi chú |

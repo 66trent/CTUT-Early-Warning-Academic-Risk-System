@@ -6,7 +6,7 @@
 // GHI DANH. Mô phỏng cả HK1 2025–2026 (10/09–31/12/2025) bằng ĐÚNG mã của Moodle (sự kiện thật → nhật ký
 // thật), rồi lùi thời gian từng thao tác về đúng lúc nó "xảy ra".
 //
-// Chạy trong container (MSYS_NO_PATHCONV=1 docker compose exec -T moodle php /var/www/html/ewars-cli/…):
+// Chạy trong container (MSYS_NO_PATHCONV=1 docker compose exec -T moodle php /var/www/ewars-cli/…):
 //   --seed [--students=60] [--rng=2025]  dựng khóa + mô phỏng → /tmp/nckh-drill/truth.json (dữ liệu gốc)
 //   --export=logs|att-full|att-names|att-groups|grades   in 1 file như GIẢNG VIÊN tải (ra stdout)
 //   --backups                            sao lưu như GV (không kèm SV) + như quản trị → /tmp/nckh-drill/*.mbz

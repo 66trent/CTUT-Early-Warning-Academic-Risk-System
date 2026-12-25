@@ -1,6 +1,6 @@
 # Hướng dẫn Moodle của nhóm
 
-Moodle 5.3 LTS chạy bằng Docker ở máy, giả lập Moodle của trường: tạo dữ liệu mô phỏng, thử xuất 4 file như giảng viên, thử đồng bộ sang EWARS. Thiết kế: `docs/tich-hop-moodle.md`. Dữ liệu: `docs/du-lieu/HK2_2025/README.md`.
+Moodle **4.1.22+ (Build: 20251212)** chạy bằng Docker ở máy, cùng phiên bản với Moodle của trường (elearning.ctuet.edu.vn, xác nhận 2026-12-25), giao diện mặc định tiếng Việt: tạo dữ liệu mô phỏng, thử xuất 4 file như giảng viên, thử đồng bộ sang EWARS. Thiết kế: `docs/tich-hop-moodle.md`. Dữ liệu: `docs/du-lieu/HK2_2025/README.md`.
 
 ## 1. Khởi động
 
@@ -11,6 +11,8 @@ npm run moodle:up
 ```
 
 Lần đầu mất khoảng 5 phút (dựng image + cài Moodle). Xong khi http://localhost:8080 hiện trang đăng nhập.
+
+**Máy đã từng chạy Moodle 5.3 của nhóm (trước 25/12/2026):** Moodle không hạ phiên bản được, nên bản 4.1 dùng nơi lưu dữ liệu riêng và bắt đầu trống. Chạy lại đủ mục 1 và mục 2. Dữ liệu 5.3 cũ vẫn còn trong hai volume `ewars_moodle_db_data` và `ewars_moodle_data`; chắc chắn không cần nữa thì xóa tay.
 
 ```bash
 npm run moodle:setup
@@ -51,10 +53,10 @@ Dựng lại xong phải tính lại kết quả mong đợi (`python docs/du-li
 
 Quy ước để EWARS nhận đúng: **Course ID number** = mã lớp học phần 12 số; **ID number** của sinh viên = MSSV đã có trong EWARS; ngày học và hạn nộp nằm trong học kỳ.
 
-1. Admin → **Kết nối Moodle** → chọn học kỳ → **Bật đồng bộ** khóa cần lấy → **Đồng bộ ngay**. Khóa có ngày ngoài học kỳ đang chọn nằm sau nút "Xem N khóa ngoài học kỳ này".
-2. Mỗi khóa ra 1 đợt nhập "Dữ liệu lớp học phần". Mở xem; lần đầu xác nhận ký hiệu điểm danh (P / L / E / A) → **Xác nhận nhập**.
-3. **Chạy đánh giá**.
-4. Muốn tự động: **Bật Tự động** từng khóa (phải đã xác nhận nhập ít nhất 1 lần).
+1. Admin → **Kết nối Moodle** → chọn học kỳ → mục **Nhận lớp tự động** → **Bật nhận lớp tự động** → chọn danh mục Moodle của học kỳ → lưu. Mọi khóa trong danh mục, có mã 12 chữ số và bắt đầu trong học kỳ sẽ tự đọc, tự nhập, tự đánh giá.
+2. Gặp ký hiệu điểm danh lạ: mục **Cần xử lý** hỏi 1 lần cho cả trường (P / L / E / A đã có sẵn nghĩa thì không hỏi).
+3. Muốn xem trước rồi mới nhập: ở bảng **Lớp học phần**, chọn các lớp → **Thủ công** → **Đồng bộ lại** → xác nhận ở mục Cần xử lý. Lớp Thủ công không tự đánh giá khi đang bật chế độ trình diễn; bấm **Chạy đánh giá**.
+4. Bấm vào tên lớp để xem đối chiếu với Moodle và lịch sử thay đổi của lớp đó.
 
 Sửa trên Moodle rồi đồng bộ lại: khóa không đổi thì không sinh đợt nhập mới.
 
@@ -63,7 +65,7 @@ Sửa trên Moodle rồi đồng bộ lại: khóa không đổi thì không sin
 Moodle gọi EWARS ở `MOODLE_EVENTS_BASE_URL`: app chạy Docker thì `http://app:3000`, app chạy ở máy thì `http://host.docker.internal:3000`. Đổi xong chạy lại `npm run moodle:setup`.
 
 ```bash
-docker compose --profile moodle exec -u www-data moodle php /var/www/html/ewars-cli/ewars_simulate.php --course=010100089102 --absent=KTPM2411905 --status=A
+docker compose --profile moodle exec -u www-data moodle php /var/www/ewars-cli/ewars_simulate.php --course=010100089102 --absent=KTPM2411905 --status=A
 ```
 
 Trong 1–2 phút EWARS tự nhập, tự đánh giá, báo chuông. Trả lại: `--status=P`. Thử hết hạn nộp: `--due-in=3 --assign="Bài tập 3"` (hạn + 5 phút thì tự đánh giá). Git Bash: thêm `MSYS_NO_PATHCONV=1` phía trước.
@@ -82,4 +84,6 @@ Ghi câu trả lời thật của 3 hàm đọc vào `tests/fixtures/moodle/` (c
 
 ## 7. Giới hạn
 
-Chỉ để phát triển và trình bày: chạy http, không gửi email, Apache trong ảnh chính thức của MoodleHQ chạy tiến trình chính bằng root (ngoại lệ ở `docs/rules/06-security.md`). Chưa đúng phiên bản và gói tiếng Việt của Moodle trường (chờ thông tin từ trường).
+Chỉ để phát triển và trình bày: chạy http, không gửi email, Apache trong ảnh chính thức của MoodleHQ chạy tiến trình chính bằng root (ngoại lệ ở `docs/rules/06-security.md`). Đã đúng phiên bản Moodle và gói tiếng Việt của trường. Chưa giống ở 3 điểm: giao diện (trường dùng theme Fordson), bản plugin Điểm danh (chưa biết trường cài bản nào, nhóm dùng bản mới nhất cho 4.1), và cài đặt riêng của quản trị trường.
+
+Moodle 4.1 đã hết hạn vá bảo mật từ tháng 12/2025: chỉ chạy ở máy, không mở ra ngoài.

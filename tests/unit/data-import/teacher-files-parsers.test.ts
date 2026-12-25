@@ -8,8 +8,9 @@ import {
   uniqueKey,
 } from '@/modules/data-import/teacher-files/keys';
 import { classifyDescription, parseLogs } from '@/modules/data-import/teacher-files/logs';
-import { parseGradeValue } from '@/modules/data-import/teacher-files/gradebook';
+import { parseGradebook, parseGradeValue } from '@/modules/data-import/teacher-files/gradebook';
 import { sheetKind } from '@/modules/data-import/teacher-files/read-files';
+import { filePeople } from '@/modules/data-import/teacher-files/roster';
 import { audienceOf, guessGroupFromSection } from '@/modules/data-import/teacher-files/structure';
 import {
   parseLogTime,
@@ -36,6 +37,14 @@ describe('Thời gian (giờ Việt Nam)', () => {
     expect(parseSessionHeader('10 Sept 2025 1.20PM All students')).toBe(at(2025, 9, 10, 13, 20));
     expect(parseSessionHeader('3 Dec 2025 12.05AM Nhóm 1')).toBe(at(2025, 12, 3, 0, 5));
     expect(parseSessionHeader('Taken sessions')).toBeNull();
+  });
+
+  it('tiêu đề cột buổi theo gói tiếng Việt của Moodle 4.1: "thg 1"', () => {
+    expect(parseSessionHeader('7 thg 1 2026 7.00AM All students Buổi lý thuyết')).toBe(
+      at(2026, 1, 7, 7),
+    );
+    expect(parseSessionHeader('10 thg 12 2026 1.20PM Nhóm 1')).toBe(at(2026, 12, 10, 13, 20));
+    expect(parseSessionHeader('10 thg 13 2026 1.20PM Nhóm 1')).toBeNull();
   });
 });
 
@@ -119,6 +128,60 @@ describe('Nhật ký: phân loại theo cột Description (tiếng Anh, không p
     ]);
     expect(parsed.events.map((e) => e.actorId)).toEqual([1, 2]);
     expect(parsed.badTimeRows).toBe(1);
+  });
+});
+
+describe('File xuất tiếng Việt của Moodle 4.1 (bản trường đang dùng)', () => {
+  const logHeader = [
+    'Thời gian',
+    'Tên đầy đủ',
+    'người dùng bị ảnh hưởng',
+    'Bối cảnh của sự kiện',
+    'thành phần',
+    'Tên sự kiện',
+    'Mô tả',
+    'Nguyên thủy',
+    'Địa chỉ giao thức mạng(IP)',
+  ];
+
+  it('nhật ký: nhãn cột tiếng Việt, mô tả ở dạng HTML (&#039;) vẫn nhận đúng sự kiện', () => {
+    expect(sheetKind([logHeader])).toBe('logs');
+    const { events } = parseLogs([
+      logHeader,
+      [
+        '26/01/26, 09:00:05',
+        'Giang Bùi Kim',
+        '-',
+        'Tài liệu: Tuần 1',
+        'Tài liệu',
+        'Đã xem mô-đun khóa học',
+        'The user with id &#039;158&#039; viewed the &#039;resource&#039; activity with course module id &#039;7&#039;.',
+        'web',
+        '10.20.1.1',
+      ],
+    ]);
+    expect(events).toMatchObject([
+      { kind: 'module_viewed', actorId: 158, cmid: 7, moduleType: 'resource' },
+    ]);
+    expect(events[0]?.t).toBe(at(2026, 1, 26, 9, 0, 5));
+  });
+
+  it('sổ điểm: "Bài tập:Tên bài (Thực)" không có khoảng trắng sau dấu hai chấm', () => {
+    const book = parseGradebook([
+      [
+        'Tên đệm và tên',
+        'Họ',
+        'Mã số ID',
+        'Bài tập:Bài 1: Lệnh cơ bản (Thực)',
+        'Tổng khóa học (Thực)',
+      ],
+      ['Giang', 'Bùi Kim', 'HTTT2411910', '7,50', 7.5],
+    ]);
+    expect(book.columns.map((c) => c.itemName)).toEqual(['Bài 1: Lệnh cơ bản', 'Tổng khóa học']);
+    expect(book.rows[0]?.values[3]).toBe(7.5);
+    expect(filePeople(book.rows)).toMatchObject([
+      { id: 'HTTT2411910', firstName: 'Giang', lastName: 'Bùi Kim' },
+    ]);
   });
 });
 

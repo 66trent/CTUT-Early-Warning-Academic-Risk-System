@@ -1,7 +1,9 @@
 import ExcelJS from 'exceljs';
 import { readFileSync } from 'node:fs';
-import { type DataSource } from 'typeorm';
+import { type DataSource, In, IsNull, Not } from 'typeorm';
 import { expect } from 'vitest';
+import { getDataSource } from '@/db/data-source';
+import { AttendanceSymbol } from '@/db/entities/attendance-symbol.entity';
 import { ImportBatch } from '@/db/entities/import-batch.entity';
 import { ImportBatchStatus } from '@/db/enums';
 import { MemoryStorage, setStorage } from '@/lib/storage';
@@ -86,7 +88,12 @@ export async function stageDataset(
 /** Xác nhận các ký hiệu điểm danh đoán được của đợt nhập (P, L, E, A). */
 export async function confirmGuessedMarks(batch: ImportBatch): Promise<void> {
   const { entries } = resolveStatusMaps(await listBatchStatusMaps(batch), []);
-  if (entries.length > 0) await confirmStatusMaps(batch.id, entries, IMPORT_ACTOR);
+  if (entries.length === 0) return;
+  const symbols = (await getDataSource()).getRepository(AttendanceSymbol);
+  const known = (await symbols.find({ select: { id: true } })).map((s) => s.id);
+  await confirmStatusMaps(batch.id, entries, IMPORT_ACTOR);
+  // Bảng ký hiệu chung của trường không thuộc học kỳ nào → trả lại như trước, test sau vẫn hỏi ký hiệu.
+  await symbols.delete(known.length > 0 ? { id: Not(In(known)) } : { id: Not(IsNull()) });
 }
 
 /** Nạp trọn 1 đợt bộ dữ liệu chuẩn: kiểm tra (0 dòng lỗi) → xác nhận ký hiệu → nạp. */
@@ -114,6 +121,8 @@ export async function confirmAndLoad(ds: DataSource, batchId: string): Promise<I
 
 /** Dọn lô nhập của test (tên file bắt đầu bằng `tst-`) cùng dữ liệu nguồn và Enrollment lô tạo. */
 export async function cleanupImportBatches(ds: DataSource): Promise<void> {
+  await ds.query(`DELETE FROM attendance_symbols WHERE description LIKE '%(TST)%'`);
+  await ds.query(`DELETE FROM update_notifications WHERE term_id LIKE 'TST%'`);
   // Cảnh báo của sinh viên thử (Phase 5) trước, vì trỏ tới sinh viên / lần chạy / RiskScore.
   const tstAlerts = `SELECT alert_id FROM alerts WHERE student_id LIKE 'TST%'`;
   await ds.query(`DELETE FROM notifications WHERE alert_id IN (${tstAlerts})`);

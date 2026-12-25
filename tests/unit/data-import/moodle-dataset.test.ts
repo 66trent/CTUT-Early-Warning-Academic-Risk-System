@@ -7,7 +7,7 @@ import {
   type DatasetFileKey,
   DATASET_FILE_KEYS,
 } from '@/modules/data-import/teacher-files/dataset-files';
-import { createFixtureMoodleClient } from '../../helpers/moodle-fixtures';
+import { createFixtureMoodleClient, fixtureCourseId } from '../../helpers/moodle-fixtures';
 
 /**
  * 2 đường lấy dữ liệu của CÙNG 1 khóa học phải ra cùng 1 bộ dữ liệu chuẩn: web service (đồng bộ
@@ -63,7 +63,7 @@ function differences(section: string, ws: MoodleDataset) {
 describe('Web service Moodle → bộ dữ liệu chuẩn', () => {
   let hdh: MoodleDataset;
   beforeAll(async () => {
-    hdh = await fromWebService(54, '010100089102', 'Hệ điều hành');
+    hdh = await fromWebService(fixtureCourseId('010100089102'), '010100089102', 'Hệ điều hành');
   });
 
   it('Hệ điều hành: trùng khít bộ dữ liệu ghép từ 4 file (mọi bảng, mọi dòng của các em đang xét)', () => {
@@ -72,7 +72,11 @@ describe('Web service Moodle → bộ dữ liệu chuẩn', () => {
   });
 
   it('Trí tuệ nhân tạo: chỉ khác ở điều 4 file không biết (gia hạn cá nhân, dấu trước lúc ghi danh)', async () => {
-    const ws = await fromWebService(56, '010100089601', 'Trí tuệ nhân tạo');
+    const ws = await fromWebService(
+      fixtureCourseId('010100089601'),
+      '010100089601',
+      'Trí tuệ nhân tạo',
+    );
     const diff = differences('010100089601', ws);
     expect(diff.every((d) => /^\+ (han-rieng|diem-danh-buoi):/.test(d))).toBe(true);
   });
@@ -91,7 +95,9 @@ describe('Web service Moodle → bộ dữ liệu chuẩn', () => {
 
   it('đọc nhật ký theo từng trang tới hết', () => {
     const pages = client.calls.filter(
-      (c) => c.fn === 'local_ewars_get_course_logs' && c.params.courseid === 54,
+      (c) =>
+        c.fn === 'local_ewars_get_course_logs' &&
+        c.params.courseid === fixtureCourseId('010100089102'),
     );
     expect(pages).toHaveLength(3);
   });

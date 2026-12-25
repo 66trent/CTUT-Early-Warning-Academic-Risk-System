@@ -24,9 +24,12 @@ if [ "$installed" != "t" ]; then
   : "${MOODLE_ADMIN_PASSWORD:?Thiếu MOODLE_ADMIN_PASSWORD}"
   as_www php admin/cli/install_database.php --agree-license \
     --fullname="Moodle CTUT-EWARS" --shortname="moodle-ewars" \
-    --summary="Moodle 5.3 giả lập Moodle của trường để thử đồng bộ dữ liệu" \
+    --summary="Moodle 4.1 giả lập Moodle của trường để thử đồng bộ dữ liệu" \
     --adminuser=admin --adminpass="$MOODLE_ADMIN_PASSWORD" \
     --adminemail="${MOODLE_ADMIN_EMAIL:-admin@moodle.local}"
+  # Như Moodle của trường: giao diện mặc định tiếng Việt, giờ Việt Nam.
+  as_www php admin/cli/cfg.php --name=lang --set=vi
+  as_www php admin/cli/cfg.php --name=timezone --set=Asia/Ho_Chi_Minh
 else
   echo "[moodle] đã cài — kiểm tra nâng cấp / plugin mới…"
   as_www php admin/cli/upgrade.php --non-interactive

@@ -1,43 +1,42 @@
-# Moodle 5.3 LTS + plugin Attendance — CHỈ để phát triển / trình diễn đồ án (Phase 10a).
-# Giả lập Moodle của trường; KHÔNG phải cấu hình triển khai thật (docs/tich-hop-moodle.md).
-# Ảnh nền chính thức của MoodleHQ (PHP 8.3 + Apache + đủ extension Moodle cần).
-FROM moodlehq/moodle-php-apache:8.3-bookworm
+# Moodle 4.1.22+ (Build: 20251212) + plugin Attendance + gói tiếng Việt — CÙNG phiên bản với Moodle của trường
+# (elearning.ctuet.edu.vn, xác nhận 2026-12-25). CHỈ để phát triển / trình diễn đồ án, KHÔNG phải cấu hình
+# triển khai thật (docs/tich-hop-moodle.md). Ảnh nền chính thức của MoodleHQ (Moodle 4.1 chạy PHP 7.4–8.1).
+FROM moodlehq/moodle-php-apache:8.1-bookworm AS source
 
-# Phiên bản ghim + kiểm tra SHA-256 (mã nguồn tải về là dữ liệu ngoài — không tin nếu lệch).
-ARG MOODLE_VERSION=5.3
-ARG MOODLE_SHA256=7e5edf110555956571f40e42acffde0eb23681ebebd212a2fec0fe7d795dd511
-ARG ATTENDANCE_COMMIT=786991c95c0e02ba8893d9d0fc60ca157f2a8bf3
-
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Bản "4.1.22+" là bản cập nhật hằng tuần, không có gói tải riêng → lấy đúng commit của kho chính thức. Git tự kiểm
+# nội dung theo mã commit nên mã nguồn không thể lệch.
+ARG MOODLE_COMMIT=860bd3783d366fe3a5ec38b6df1412d065ba4211
+ARG MOODLE_RELEASE="4.1.22+ (Build: 20251212)"
+# Nhánh MOODLE_401_STABLE của mod_attendance (2023020109). Bản trường đang cài: chưa biết.
+ARG ATTENDANCE_COMMIT=8b6e7e429426d6f6f6a7f24131ea77896d5c8339
+# Gói tiếng Việt của Moodle 4.1. MoodleHQ cập nhật bản dịch thì mã này đổi: kiểm gói mới rồi sửa lại.
+ARG LANG_VI_SHA256=9d7b344bd91dddeb917fd130541857b2160033161e409d21c866bd411c6a2a3d
 
 RUN set -eux; \
-    curl -fsSL -o /tmp/moodle.tgz \
-      "https://download.moodle.org/download.php/direct/stable503/moodle-${MOODLE_VERSION}.tgz"; \
-    echo "${MOODLE_SHA256}  /tmp/moodle.tgz" | sha256sum -c -; \
-    rm -rf /var/www/html; \
-    tar -xzf /tmp/moodle.tgz -C /var/www; \
-    mv /var/www/moodle /var/www/html; \
-    rm /tmp/moodle.tgz; \
-    curl -fsSL -o /tmp/attendance.tar.gz \
-      "https://github.com/danmarsden/moodle-mod_attendance/archive/${ATTENDANCE_COMMIT}.tar.gz"; \
-    mkdir -p /var/www/html/public/mod/attendance; \
-    tar -xzf /tmp/attendance.tar.gz --strip-components=1 -C /var/www/html/public/mod/attendance; \
-    rm /tmp/attendance.tar.gz; \
-    cd /var/www/html; \
-    COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --classmap-authoritative; \
-    mkdir -p /var/www/moodledata; \
-    chown -R www-data:www-data /var/www/html /var/www/moodledata
+    fetch() { \
+      git init -q "$2"; \
+      git -C "$2" fetch -q --depth 1 "$1" "$3"; \
+      git -C "$2" checkout -q FETCH_HEAD; \
+      rm -rf "$2/.git"; \
+    }; \
+    fetch https://github.com/moodle/moodle.git /src/moodle "${MOODLE_COMMIT}"; \
+    fetch https://github.com/danmarsden/moodle-mod_attendance.git /src/moodle/mod/attendance "${ATTENDANCE_COMMIT}"; \
+    grep -qF "'${MOODLE_RELEASE}'" /src/moodle/version.php; \
+    curl -fsSL -o /tmp/vi.zip https://packaging.moodle.org/langpack/4.1/vi.zip; \
+    echo "${LANG_VI_SHA256}  /tmp/vi.zip" | sha256sum -c -; \
+    mkdir -p /src/lang; \
+    unzip -q /tmp/vi.zip -d /src/lang
 
-# Moodle ≥ 5.1: thư mục web là `public/`; định tuyến mới cần FallbackResource /r.php.
-ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
-RUN set -eux; \
-    printf '<Directory /var/www/html/public>\n  AllowOverride None\n  FallbackResource /r.php\n</Directory>\n' \
-      > /etc/apache2/conf-enabled/moodle.conf
+FROM moodlehq/moodle-php-apache:8.1-bookworm
 
+COPY --from=source --chown=www-data:www-data /src/moodle /var/www/html
+# Gói ngôn ngữ nằm trong image (config.php trỏ langotherroot), không phụ thuộc volume dữ liệu.
+COPY --from=source --chown=www-data:www-data /src/lang /var/www/moodle-lang
 COPY config.php /var/www/html/config.php
 COPY entrypoint.sh /usr/local/bin/ewars-moodle-entrypoint
-RUN chmod 0755 /usr/local/bin/ewars-moodle-entrypoint
-# Script CLI của EWARS (integrations/moodle/cli) được gắn vào /var/www/html/ewars-cli (docker-compose).
+RUN chmod 0755 /usr/local/bin/ewars-moodle-entrypoint; mkdir -p /var/www/moodledata
+# Script CLI của EWARS (integrations/moodle/cli) gắn vào /var/www/ewars-cli (docker-compose) — NGOÀI thư mục web,
+# vì Moodle 4.1 phục vụ thẳng cả /var/www/html.
 
 EXPOSE 80
 ENTRYPOINT ["/usr/local/bin/ewars-moodle-entrypoint"]
