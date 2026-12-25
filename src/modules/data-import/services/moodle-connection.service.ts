@@ -8,7 +8,7 @@ import {
   MoodleConnectionState,
 } from '@/db/entities/moodle-connection-state.entity';
 import { formatVnDateTime } from '@/lib/dates';
-import { getEnv, isMoodleConfigured } from '@/lib/env';
+import { getEnv, isMoodleConfigured, moodleBrowserUrl } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { notifyAdmins } from '@/modules/alerts/services/update-notification.service';
@@ -136,7 +136,7 @@ export async function getMoodleConnection(client?: MoodleClient): Promise<Moodle
   const base = {
     siteName: null,
     release: null,
-    siteUrl: state?.siteUrl ?? null,
+    siteUrl: moodleBrowserUrl(state?.siteUrl ?? null),
     downSince: state?.status === 'DOWN' ? state.since.toISOString() : null,
     lastOkAt: state?.lastOkAt?.toISOString() ?? null,
   };
@@ -153,7 +153,7 @@ export async function getMoodleConnection(client?: MoodleClient): Promise<Moodle
       ok: true,
       siteName: info.sitename,
       release: info.release.split(' ')[0] ?? info.release,
-      siteUrl: info.siteurl ?? base.siteUrl,
+      siteUrl: moodleBrowserUrl(info.siteurl ?? state?.siteUrl ?? null),
       downSince: null,
       error: null,
     };

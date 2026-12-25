@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isGoogleConfigured, parseEnv } from '@/lib/env';
+import { isGoogleConfigured, moodleBrowserUrl, parseEnv } from '@/lib/env';
 
 const VALID: Record<string, string> = {
   NEXT_PUBLIC_APP_NAME: 'CTUT-EWARS',
@@ -96,6 +96,26 @@ describe('env — STAFF_EMAIL_DOMAIN', () => {
   it('khi giới hạn đuôi, email Admin phải đúng đuôi', () => {
     expect(() => parseEnv({ ...VALID, ADMIN_SEED_EMAIL: 'me@gmail.com' })).toThrow(
       'ADMIN_SEED_EMAIL',
+    );
+  });
+});
+
+describe('moodleBrowserUrl — địa chỉ Moodle mở bằng trình duyệt', () => {
+  it('app trong Docker: dùng MOODLE_PUBLIC_URL thay tên máy nội bộ Moodle tự báo', () => {
+    const env = parseEnv({ ...VALID, MOODLE_PUBLIC_URL: 'http://localhost:8080/' });
+    expect(moodleBrowserUrl('http://moodle', env)).toBe('http://localhost:8080');
+    expect(moodleBrowserUrl(null, env)).toBe('http://localhost:8080');
+  });
+
+  it('không khai báo: giữ địa chỉ Moodle tự báo', () => {
+    const env = parseEnv({ ...VALID, MOODLE_PUBLIC_URL: '' });
+    expect(moodleBrowserUrl('https://moodle.example.edu', env)).toBe('https://moodle.example.edu');
+    expect(moodleBrowserUrl(null, env)).toBeNull();
+  });
+
+  it('từ chối địa chỉ không phải http / https', () => {
+    expect(() => parseEnv({ ...VALID, MOODLE_PUBLIC_URL: 'javascript:alert(1)' })).toThrow(
+      'MOODLE_PUBLIC_URL',
     );
   });
 });

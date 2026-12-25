@@ -438,5 +438,5 @@ Mỗi phase ghi tối đa ~15 dòng: đã làm gì, file chính, kết quả tes
 - File chính: `teacher-files/{attendance,structure,student-rows,merge}.ts`, `integrations/moodle/cli/ewars_hoc_ky.php`, `scripts/{moodle-semester,db-backup}.ts`.
 - Kiểm tra: 558 test (10 test mới; test tích hợp chạy trên bản sao DB), typecheck, lint, format, build xanh. Ghép lại 5 bộ file HK2_2025: dữ liệu không đổi.
 - Chưa kiểm: khóa EL thật, lớp 60–80 em, khóa có 2 nhóm thực hành hoặc video lớn, plugin Điểm danh bản của trường.
-- Phát hiện, chưa sửa: nút "Mở Moodle" ở Admin → Kết nối Moodle trỏ `http://moodle` (tên trong Docker) nên trình duyệt không mở được.
+- Đã sửa sau đó: nút "Mở Moodle" ở Admin → Kết nối Moodle trỏ `http://moodle` (tên trong Docker) nên trình duyệt không mở được → thêm biến `MOODLE_PUBLIC_URL` (Docker mặc định `http://localhost:8080`).
 - Tự kiểm tra: `npm run ghep -- du-lieu-that/thu-moodle-41 --hoc-ky HK1_2026 --ra du-lieu-that/thu-moodle-41/ket-qua-ghep`; ảnh từng bước ở `docs/nckh-sv/anh-huong-dan/`.
