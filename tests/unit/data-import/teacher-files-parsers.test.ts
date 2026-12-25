@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { CourseBackup } from '@/modules/data-import/teacher-files/backup';
+import { parseAttendanceExport } from '@/modules/data-import/teacher-files/attendance';
+import type { BackupModule, CourseBackup } from '@/modules/data-import/teacher-files/backup';
+import { CheckList } from '@/modules/data-import/teacher-files/checks';
 import {
   activityKeyOf,
   normalizeName,
@@ -11,7 +13,14 @@ import { classifyDescription, parseLogs } from '@/modules/data-import/teacher-fi
 import { parseGradebook, parseGradeValue } from '@/modules/data-import/teacher-files/gradebook';
 import { sheetKind } from '@/modules/data-import/teacher-files/read-files';
 import { filePeople } from '@/modules/data-import/teacher-files/roster';
-import { audienceOf, guessGroupFromSection } from '@/modules/data-import/teacher-files/structure';
+import {
+  audienceOf,
+  guessGroupFromSection,
+  plausibleAdded,
+  type SessionInfo,
+  type StructureContext,
+} from '@/modules/data-import/teacher-files/structure';
+import { mapSessionColumns } from '@/modules/data-import/teacher-files/student-rows';
 import {
   parseLogTime,
   parseSessionHeader,
@@ -185,6 +194,103 @@ describe('File xuất tiếng Việt của Moodle 4.1 (bản trường đang dù
   });
 });
 
+describe('File điểm danh xuất từ giao diện Moodle 4.1', () => {
+  const s1 = '25 thg 12 2026 1.45PM All students';
+  const s2 = '25 thg 12 2026 2.10PM All students';
+  const top = [['Khoá học', 'Khóa thử'], ['Nhóm', 'Tất cả thành viên'], []];
+  const id = ['Họ', 'Tên đệm và tên', 'Student ID', 'Mã số ID'];
+  const an = ['Bùi Chí', 'An', 12, 'CNTT2411904'];
+  const thy = ['Bùi Thị Mỹ', 'Thy', 9, 'CNTT2411901'];
+
+  it('em đứng đầu danh sách chưa có điểm danh buổi nào ("?") → vẫn nhận đúng dòng tiêu đề', () => {
+    const att = parseAttendanceExport([
+      ...top,
+      // Ô tiêu đề gộp 2 cột (buổi + ghi chú) đọc ra 2 lần cùng nhãn.
+      [...id, s1, s1, 'P', 'A'],
+      [...an, '?', null, 0, 0],
+      [...thy, 'P (2/2)', 'Self-recorded', 1, 0],
+    ]);
+    expect(att.identityHeaders).toEqual(id);
+    expect(att.sessionStarts).toEqual([at(2026, 12, 25, 13, 45)]);
+    expect(att.hasRemarks).toBe(true);
+    expect(att.rows.map((r) => [r.identity.ma_so_id, r.cells[0]?.acronym])).toEqual([
+      ['CNTT2411904', null],
+      ['CNTT2411901', 'P'],
+    ]);
+    expect(att.rows[1]?.cells[0]?.remark).toBe('Self-recorded');
+  });
+
+  it('buổi chưa em nào được điểm danh vẫn là 1 cột buổi, không lẫn với cột ghi chú', () => {
+    const att = parseAttendanceExport([
+      ...top,
+      [...id, s1, s1, s2, s2, 'P', 'A'],
+      [...an, '?', null, '?', null, 0, 0],
+      [...thy, '?', null, 'A (0/2)', 'system auto recorded', 0, 1],
+    ]);
+    expect(att.sessionHeaders).toEqual([s1, s2]);
+    expect(att.hasRemarks).toBe(true);
+    expect(att.rows[1]?.cells.map((c) => c.acronym)).toEqual([null, 'A']);
+  });
+
+  it('không tick "Include remarks": mỗi buổi 1 cột', () => {
+    const att = parseAttendanceExport([
+      ...top,
+      [...id, s1, s2, 'P', 'A'],
+      [...an, '?', '?', 0, 0],
+      [...thy, 'P (2/2)', '?', 1, 0],
+    ]);
+    expect(att.sessionHeaders).toEqual([s1, s2]);
+    expect(att.hasRemarks).toBe(false);
+  });
+
+  it('tiêu đề không đọc được giờ: bỏ qua các dòng toàn "?" khi tìm tiêu đề', () => {
+    const att = parseAttendanceExport([
+      ...top,
+      [...id, 'Buổi 1', '', 'P', 'A'],
+      [...an, '?', null, 0, 0],
+      [...thy, 'P (2/2)', 'Self-recorded', 1, 0],
+    ]);
+    expect(att.identityHeaders).toEqual(id);
+    expect(att.rows).toHaveLength(2);
+  });
+});
+
+describe('Lúc thêm bài vào khóa', () => {
+  const run = (m: Partial<BackupModule>, created?: number, firstUse?: number) => {
+    const checks = new CheckList();
+    const ctx = {
+      checks,
+      timeline: {
+        created: new Map(created ? [[5, created]] : []),
+        firstUse: new Map(firstUse ? [[5, firstUse]] : []),
+      },
+    } as unknown as StructureContext;
+    const added = plausibleAdded({ cmid: 5, name: 'Bài 1', ...m } as BackupModule, ctx);
+    return { added, warnings: checks.items.map((i) => i.code) };
+  };
+  const made = at(2026, 12, 25, 13, 46);
+  const due = at(2027, 1, 1);
+
+  it('Moodle tự điền giờ mở = 00:00 ngày tạo bài → vẫn lấy lúc tạo, không cảnh báo', () => {
+    const opens = at(2026, 12, 25);
+    expect(run({ added: made, opens, due })).toEqual({ added: made, warnings: [] });
+  });
+
+  it('giờ mở đặt lùi về ngày trước: tin lúc "đã tạo" trong nhật ký', () => {
+    const opens = at(2026, 12, 20);
+    expect(run({ added: made, opens, due }, made)).toEqual({ added: made, warnings: [] });
+    expect(run({ added: made, opens, due })).toEqual({
+      added: null,
+      warnings: ['ADDED_IMPLAUSIBLE'],
+    });
+  });
+
+  it('khóa khôi phục từ sao lưu khác: muộn hơn hạn hoặc lần dùng đầu → không tin', () => {
+    expect(run({ added: made, opens: 0, due: at(2026, 12, 1) }).added).toBeNull();
+    expect(run({ added: made, opens: 0, due }, made, at(2026, 12, 10)).added).toBeNull();
+  });
+});
+
 describe('Bảng tính', () => {
   it('nhận diện file theo nội dung', () => {
     expect(
@@ -278,5 +384,52 @@ describe('Sao lưu: XML và giới hạn truy cập', () => {
     const groupInfos = backup.groups.map((g) => ({ ...g, key: normalizeName(g.name) }));
     expect(guessGroupFromSection('Thực hành nhóm 2', groupInfos)).toBe(12);
     expect(guessGroupFromSection('Bài giảng', groupInfos)).toBeNull();
+  });
+});
+
+describe('Số buổi trong file điểm danh ít hơn sao lưu', () => {
+  const session = (id: number, d: number, mo = 12): SessionInfo => ({
+    id,
+    key: `B${id}`,
+    start: at(2026, mo, d, 7),
+    end: at(2026, mo, d, 9),
+    earlySeconds: 0,
+    groupId: 0,
+  });
+  const sessions = [session(1, 4), session(2, 11), session(3, 18), session(4, 25)];
+  const file = (starts: number[]) =>
+    ({
+      sessionHeaders: starts.map(String),
+      sessionStarts: starts,
+    }) as unknown as Parameters<typeof mapSessionColumns>[0];
+  const run = (starts: number[], exportedAt: number | null) => {
+    const checks = new CheckList();
+    const columns = mapSessionColumns(file(starts), sessions, checks, exportedAt);
+    return { keys: columns.map((c) => c?.key ?? null), items: checks.items };
+  };
+  const [s1, s2, s3] = sessions.map((s) => s.start) as [number, number, number, number];
+
+  it('tải giữa kỳ, buổi còn lại chưa học: chỉ là thông tin', () => {
+    const { keys, items } = run([s1, s2], at(2026, 12, 12));
+    expect(keys).toEqual(['B1', 'B2']);
+    expect(items.map((i) => [i.level, i.code])).toEqual([['INFO', 'SESSIONS_NOT_HELD_YET']]);
+    expect(items[0]?.details).toEqual(['2 buổi']);
+  });
+
+  it('buổi đã học mà thiếu trong file: cần xem, nêu đúng buổi', () => {
+    const { keys, items } = run([s1, s3], at(2026, 12, 20));
+    expect(keys).toEqual(['B1', 'B3']);
+    expect(items.map((i) => [i.level, i.code])).toEqual([
+      ['WARN', 'SESSION_COUNT_MISMATCH'],
+      ['INFO', 'SESSIONS_NOT_HELD_YET'],
+    ]);
+    expect(items[0]?.details[1]).toContain(vnIso(s2));
+  });
+
+  it('cột không khớp buổi nào, hoặc không biết giờ tải: cần xem', () => {
+    const { keys, items } = run([s1, s2 + 3600], at(2026, 12, 1));
+    expect(keys).toEqual(['B1', null]);
+    expect(items[0]?.details[0]).toContain('1 cột không ghép được');
+    expect(run([s1, s2], null).items.map((i) => i.level)).toEqual(['WARN']);
   });
 });

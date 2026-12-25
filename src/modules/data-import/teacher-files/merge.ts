@@ -314,7 +314,7 @@ export function mergeTeacherFiles(input: MergeInput, options: MergeOptions = {})
   });
   const tables = buildTables(ctx, sc, {
     members: S.membership(sc, attendance),
-    columns: S.mapSessionColumns(attendance, sc.sessions, checks),
+    columns: S.mapSessionColumns(attendance, sc.sessions, checks, backup.course.backupAt || null),
     grades: S.gradeRows(sc, gradebook),
   });
   S.extensionChecks(sc);

@@ -16,20 +16,12 @@ Mã lớp học phần: **010100089102** · Moodle 4.1.22+ (Build: 20251212) · 
 |---|---:|
 | Sinh viên trong file điểm danh | 70 |
 | Dòng sổ điểm | 70 |
-| Buổi trong sao lưu / cột buổi trong file điểm danh | 15 / 14 |
+| Buổi trong sao lưu / cột buổi trong file điểm danh | 15 / 15 |
 | Bài (trắc nghiệm + nộp bài) | 13 |
 | Tài liệu | 15 |
 | Nhóm | 0 |
 
 MSSV lấy từ: cột mã trong file điểm danh; id Moodle trong nhật ký ghép bằng: cột mã trong file điểm danh.
-
-## Cần xem (1)
-
-### Số buổi trong file điểm danh khác sao lưu — ghép theo giờ ở tiêu đề cột
-
-Mã: `SESSION_COUNT_MISMATCH`
-
-- File 14 buổi, sao lưu 15 buổi; 0 cột không ghép được
 
 ## Thông tin (1)
 
@@ -37,6 +29,7 @@ Mã: `SESSION_COUNT_MISMATCH`
 
 Mã: `ATTENDANCE_NOTES`
 
+- "?": 70 ô
 - "User enrolment starts ##.##.####": 2 ô
 - "←": 3 ô
 

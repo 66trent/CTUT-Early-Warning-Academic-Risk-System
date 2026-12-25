@@ -228,7 +228,7 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 - Mã lớp học phần = `--ma-lop-hoc-phan`, không có thì Course ID number của khóa (viết hoa); thiếu cả hai → lỗi. Giờ trong file xuất của Moodle = giờ Việt Nam (người tải đặt múi giờ VN — giả định, ghi ở báo cáo).
 - MSSV: cột ID number của file điểm danh (nhận nhãn Anh / Việt, `--cot-mssv` khi lạ); file không có cột mã → ghép theo họ tên với sổ điểm, tên trùng thì BỎ em đó + cảnh báo (không đoán). id Moodle trong nhật ký ghép qua cột "Student ID" của file điểm danh (hoặc theo tên).
 - Buổi: từ sao lưu (giờ + thời lượng + nhóm), đối chiếu tiêu đề cột của file điểm danh theo giờ bắt đầu. `tao_luc` để trống (sao lưu chỉ có lúc sửa gần nhất). Ô trước ngày ghi danh (`User enrolment starts …`, `←`) không tạo dòng. Tự điểm danh: lần `took attendance` của em trong [bắt đầu − max(mở sớm, 15 phút), kết thúc] → `ghi_luc` + `tu_bam = 1`.
-- Bài / tài liệu: bỏ hoạt động ẩn; giới hạn truy cập (nhóm, tổ nhóm, ngày mở, `&` / `|`) → `ap_dung` + ngày đăng; mục tên "… nhóm k" mà KHÔNG đặt giới hạn → đoán áp cho nhóm k + cảnh báo (`--khong-doan-nhom` để tắt). Lúc thêm: `added` của sao lưu nếu không muộn hơn lúc mở / hạn / lần dùng đầu, không thì lúc "đã tạo" trong nhật ký, không thì trống (tài liệu lấy lần mở đầu tiên). Tên trùng → thêm nhóm áp dụng rồi `|cm<id>` vào mã + cảnh báo.
+- Bài / tài liệu: bỏ hoạt động ẩn; giới hạn truy cập (nhóm, tổ nhóm, ngày mở, `&` / `|`) → `ap_dung` + ngày đăng; mục tên "… nhóm k" mà KHÔNG đặt giới hạn → đoán áp cho nhóm k + cảnh báo (`--khong-doan-nhom` để tắt). Lúc thêm: `added` của sao lưu nếu không muộn hơn NGÀY mở / hạn / lần dùng đầu, không thì lúc "đã tạo" trong nhật ký (chỉ so với hạn + lần dùng đầu), không thì trống (tài liệu lấy lần mở đầu tiên). MUST NOT so với GIỜ mở: Moodle tự điền "Cho phép bài nộp từ" = 00:00 ngày tạo bài, nên bài tạo bằng cài đặt mặc định luôn được thêm sau giờ mở (thử tay 2026-12-25). Tên trùng → thêm nhóm áp dụng rồi `|cm<id>` vào mã + cảnh báo.
 - Điểm: cột sổ điểm ghép với bài theo tên (trùng tên → theo thứ tự); `cham_luc` = lần chấm cuối trong nhật ký (nộp bài) hoặc lần nộp lượt cuối (trắc nghiệm).
 - Gia hạn cá nhân: nhật ký không ghi hạn mới → KHÔNG ghi `han-rieng`, báo cáo liệt kê để hỏi giảng viên (thêm tay).
 - Truy cập theo ngày: bảng ghép sự kiện ở `10` (`DailyActivity`).
@@ -246,6 +246,8 @@ Kiểm dòng: tham chiếu trong cùng lô (mã buổi / bài / tài liệu / nh
 - Sổ điểm: `Bài tập:Tên bài (Thực)` — KHÔNG có khoảng trắng sau dấu hai chấm (tiếng Anh có).
 - Nhật ký: ô mô tả ở dạng HTML (`&#039;2&#039;`) → giải mã trước khi nhận sự kiện; nội dung mô tả luôn là tiếng Anh.
 - Tiêu đề cột buổi: `7 thg 1 2026 7.00AM …`.
+- Dòng tiêu đề của file điểm danh = dòng đầu tiên có ô đọc được thành giờ buổi. MUST NOT lấy "dòng ngay trên ô trạng thái đầu tiên": em đứng đầu danh sách có thể chưa có điểm danh buổi nào (`?`). Buổi mà cả lớp `?` vẫn là 1 cột buổi. Tick "Include remarks" → tiêu đề buổi gộp 2 cột, đọc ra lặp nhãn ở cột ghi chú.
+- File điểm danh mặc định chỉ có buổi đã điểm danh. Buổi trong sao lưu mà file không có: chưa học lúc sao lưu → chỉ ghi "Thông tin"; đã học → "Cần xem", nêu rõ ngày giờ từng buổi.
 
 **Kiểm thử:** `docs/du-lieu/HK2_2025/tep-giang-vien/` là file tiếng Việt xuất từ Moodle 4.1.22+; fixture diễn tập (Moodle 5.3, tiếng Anh, dữ liệu giả) `tests/fixtures/ghep-4-file/` + đáp án rút gọn `ket-qua-mong-doi.json`; `tests/unit/data-import/teacher-files-{merge,parsers,same-course}.test.ts`, nạp qua `COURSE_DATASET` ở `tests/integration/merge-teacher-files.test.ts`.
 

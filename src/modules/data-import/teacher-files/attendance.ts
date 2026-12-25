@@ -36,20 +36,44 @@ export interface AttendanceExport {
 
 const isStatus = (text: string) => STATUS_CELL.test(text);
 
+/** Ô "chưa điểm danh" của mod_attendance. */
+const NOT_MARKED = '?';
+
+/**
+ * Dòng tiêu đề = dòng đầu tiên có ô đọc được thành giờ buổi. Không lấy "dòng ngay trên ô trạng thái đầu
+ * tiên": em đứng đầu danh sách có thể chưa có điểm danh buổi nào (đăng kí muộn) → cả dòng chỉ toàn "?".
+ * Tiêu đề không đọc được giờ thì lùi từ ô trạng thái đầu tiên lên, bỏ qua các dòng có "?".
+ */
 function findHeaderRow(rows: SheetRows): number {
-  for (let i = 0; i + 1 < rows.length; i += 1) {
-    if ((rows[i + 1] ?? []).some((c) => isStatus(cellText(c)))) return i;
-  }
-  return -1;
+  const firstStatus = rows.findIndex((r) => r.some((c) => isStatus(cellText(c))));
+  const byTime = rows
+    .slice(0, Math.max(firstStatus, 0))
+    .findIndex((r) => r.some((c) => parseSessionHeader(cellText(c)) !== null));
+  if (byTime !== -1) return byTime;
+  let h = firstStatus - 1;
+  while (h > 0 && (rows[h] ?? []).some((c) => cellText(c) === NOT_MARKED)) h -= 1;
+  return Math.max(h, -1);
 }
 
-function sessionColumns(rows: SheetRows, header: number): number[] {
-  const width = Math.max(...rows.slice(header).map((r) => r.length));
+/**
+ * Cột buổi: có ô trạng thái, hoặc tiêu đề là giờ buổi (buổi chưa em nào được điểm danh). Cột ghi chú
+ * đứng ngay sau cột buổi, tiêu đề trống hoặc lặp lại tiêu đề buổi (ô gộp), không có ô trạng thái.
+ */
+function sessionColumns(rows: SheetRows, h: number, header: readonly string[]): number[] {
+  const width = Math.max(...rows.slice(h).map((r) => r.length));
   const cols: number[] = [];
   for (let j = 0; j < width; j += 1) {
-    if (rows.slice(header + 1).some((r) => isStatus(cellText(r[j])))) cols.push(j);
+    const marked = rows.slice(h + 1).some((r) => isStatus(cellText(r[j])));
+    const remark = cols.at(-1) === j - 1 && header[j] === header[j - 1];
+    if (marked || (!remark && parseSessionHeader(header[j] ?? '') !== null)) cols.push(j);
   }
   return cols;
+}
+
+/** File có cột ghi chú không: cột ngay sau cột buổi đầu tiên không phải cột buổi và không có nhãn riêng. */
+function remarkColumns(cols: readonly number[], header: readonly string[]): boolean {
+  const next = (cols[0] ?? 0) + 1;
+  return !cols.includes(next) && (!header[next] || header[next] === header[next - 1]);
 }
 
 function readCell(row: SheetRows[number], col: number, remarks: boolean): AttendanceCell {
@@ -69,9 +93,9 @@ export function parseAttendanceExport(rows: SheetRows): AttendanceExport {
     throw new Error('File điểm danh không có ô trạng thái dạng "P (2/2)" — kiểm lại file xuất.');
   }
   const header = (rows[h] ?? []).map((c) => cellText(c));
-  const cols = sessionColumns(rows, h);
+  const cols = sessionColumns(rows, h, header);
   const first = cols[0] ?? 0;
-  const hasRemarks = cols.length > 1 ? (cols[1] ?? 0) - first === 2 : !header[first + 1];
+  const hasRemarks = remarkColumns(cols, header);
   const identityHeaders = header.slice(0, first);
   const identityKeys = identityHeaders.map((x) => labelKey(x));
   const out: AttendanceRow[] = [];
